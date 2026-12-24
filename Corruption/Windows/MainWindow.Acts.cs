@@ -20,7 +20,7 @@ public sealed partial class MainWindow
             acts.Save();
         }
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("与范围内的真人搭档建立 Slappy DPS 互动后，静止时也按双人场景计数。与已选动画不重复计数。");
+            ImGui.SetTooltip("双方都需使用 Corruption。能读取对方的 Corruption 标签时，范围内的 Slappy DPS 互动可替代动画识别，不重复计数。");
 
         if (!penumbra.IsAvailable)
         {

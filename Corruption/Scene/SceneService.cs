@@ -258,9 +258,6 @@ public sealed class SceneService : IDisposable, IEngineHost
         if (save.Paused) Notifier.Info("仍处于暂停状态，输入 /corr resume 继续。");
     }
 
-    /// Every nearby player with a Corruption tag, except those Corruption leaves out: everything that looks at who's
-    /// nearby starts here, so nothing further on has to check again. Reading a tag only touches this client's SimpleHeels, so it costs no
-    /// traffic. Tags are limited to what's close enough to matter.
     private ICallGateSubscriber<bool>? slappyEnabled, dpsEnabled;
 
     private HashSet<nint>? SlappyPartners(nint self)
@@ -281,6 +278,9 @@ public sealed class SceneService : IDisposable, IEngineHost
         }
     }
 
+    /// Every nearby player with a Corruption tag, except those Corruption leaves out: everything that looks at who's
+    /// nearby starts here, so nothing further on has to check again. Reading a tag only touches this client's SimpleHeels, so it costs no
+    /// traffic. Tags are limited to what's close enough to matter.
     private List<(uint EntityId, VisiblePlayer Player)> ReadNearby(IPlayerCharacter me, out VisiblePlayer? slappyPartner)
     {
         slappyPartner = null;
@@ -290,21 +290,14 @@ public sealed class SceneService : IDisposable, IEngineHost
         {
             if (obj is not IPlayerCharacter pc || pc.Address == me.Address) continue;
             var distance = Vector3.Distance(me.Position, pc.Position);
-            if (distance > TagReadRangeYalms) continue;
-            var dps = partners?.Contains(pc.Address) == true && distance <= balance.SceneRangeYalms
-                && (slappyPartner is null || distance < slappyPartner.Value.Distance);
-            var tag = heels.Read(pc.ObjectIndex);
-            if ((!dps && tag is null) || PoseReader.ExclusionOf(pc) != Exclusion.None) continue;
+            if (distance > TagReadRangeYalms || heels.Read(pc.ObjectIndex) is not { } tag) continue;
+            if (PoseReader.ExclusionOf(pc) != Exclusion.None) continue;
             var player = new PeerRecord { Name = pc.Name.TextValue, World = pc.HomeWorld.Value.Name.ExtractText() };
-            // An untagged DPS partner qualifies locally but must not appear as a Corruption user.
-            if (tag is null)
-            {
-                slappyPartner = new VisiblePlayer(player, distance, null, default);
-                continue;
-            }
-            nearby.Add((pc.EntityId, new VisiblePlayer(player, distance, PoseReader.Read(pc), tag.Value, heels.ReadExtra(pc.ObjectIndex),
+            nearby.Add((pc.EntityId, new VisiblePlayer(player, distance, PoseReader.Read(pc), tag, heels.ReadExtra(pc.ObjectIndex),
                 heels.ReadBody(pc.ObjectIndex), heels.ReadTitle(pc.ObjectIndex), heels.ReadPersona(pc.ObjectIndex), heels.ReadSignal(pc.ObjectIndex), heels.ReadLanding(pc.ObjectIndex), heels.ReadBonds(pc.ObjectIndex))));
-            if (dps) slappyPartner = nearby[^1].Player;
+            if (partners?.Contains(pc.Address) == true && distance <= balance.SceneRangeYalms
+                && (slappyPartner is null || distance < slappyPartner.Value.Distance))
+                slappyPartner = nearby[^1].Player;
         }
 #if DEBUG
         if (DebugPartnerActive)

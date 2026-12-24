@@ -32,11 +32,25 @@ public class SlappyDpsTests
         Assert.Null(SlappyDps.Partners(slappy, 7));
     }
 
-    private static SceneSample Dps(EngineRig r) => new(null, null, default, [],
-        SlappyPartner: new VisiblePlayer(r.Bob, 1, null, default));
+    private static SceneSample Dps(EngineRig r, double distance = 1)
+    {
+        var bob = new VisiblePlayer(r.Bob, distance, null, r.BobTag with { Pose = null });
+        return new(null, null, default, [bob], SlappyPartner: bob);
+    }
 
     [Fact]
-    public void StationaryUntaggedPartnerEarnsDuoOnlyAfterContinuousDps()
+    public void DpsRequiresTheActualPartnerToHaveACorruptionTag()
+    {
+        var r = new EngineRig();
+        var other = new PeerRecord { Name = "Other", World = "W" };
+        var sample = Dps(r) with { Visible = [new VisiblePlayer(other, 1, null, r.BobTag)] };
+        for (var i = 0; i <= 10; i++) r.Engine.Sample(r.Now.AddSeconds(i), sample);
+        Assert.False(r.Engine.IsVerified);
+        Assert.Equal(0, r.Save.Xp);
+    }
+
+    [Fact]
+    public void StationaryTaggedPartnerEarnsDuoOnlyAfterContinuousDps()
     {
         var r = new EngineRig();
         var sample = Dps(r);
@@ -59,7 +73,8 @@ public class SlappyDpsTests
     {
         var r = new EngineRig();
         var other = new PeerRecord { Name = "Closer", World = "W" };
-        var sample = Dps(r) with { OwnAct = r.Act, Visible = [new VisiblePlayer(other, 0.5, r.BobSeenPose, r.BobTag)] };
+        var sample = Dps(r);
+        sample = sample with { OwnAct = r.Act, Visible = [.. sample.Visible, new VisiblePlayer(other, 0.5, r.BobSeenPose, r.BobTag)] };
         r.Save.SeenActs.Add(r.Act.Key);
         r.Save.SeenPartners.Add(r.Bob.Key);
         r.Save.Goals.Achievements.Add("first_taste");
@@ -75,7 +90,7 @@ public class SlappyDpsTests
     {
         var r = new EngineRig();
         var sample = Dps(r);
-        r.Engine.Sample(r.Now, sample with { SlappyPartner = new VisiblePlayer(r.Bob, 4, null, default) });
+        r.Engine.Sample(r.Now, Dps(r, 4));
         Assert.False(r.Engine.IsVerified);
         r.Engine.Sample(r.Now.AddSeconds(1), sample with { Exclusion = Exclusion.Lalafell });
         Assert.False(r.Engine.IsVerified);
