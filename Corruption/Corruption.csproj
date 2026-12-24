@@ -2,6 +2,7 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
     <Version>0.4.1.0</Version>
+    <Version Condition="'$(ZhBuildNumber)' != ''">$([System.Version]::Parse('$(Version)').ToString(3)).$(ZhBuildNumber)</Version>
     <!-- Manifest fields -->
     <Author>Rayla Petal</Author>
     <Name>Corruption</Name>
@@ -9,7 +10,7 @@
     <Description>仅限成年人使用。与附近同样安装了本插件的玩家一起播放各自在 Penumbra 中选定的模组动作，即可获得经验和兴奋度。提升堕落阶段，与固定搭档建立羁绊，解锁并佩戴称号，在商店消费罪币。高潮时可通过 Cummy 添加涂层，也可自行开启怀孕系统。所有进度均保存在本机。
 需要 Penumbra、SimpleHeels 和 Lightless 等同步服务。Cummy、Glamourer、Moodles 和 Intiface Central 为可选插件。</Description>
     <Tags>nsfw;penumbra;scene;progression</Tags>
-    <IconUrl>https://raw.githubusercontent.com/RaylaPetal/corruption/main/Corruption/images/icon.png</IconUrl>
+    <IconUrl>https://raw.githubusercontent.com/wozaiha/corruption/zh-cn/Corruption/images/icon.png</IconUrl>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 

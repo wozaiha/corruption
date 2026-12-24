@@ -1,4 +1,4 @@
-name: Build Corruption
+name: Build and release Corruption
 
 on:
   workflow_dispatch:
@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: build-corruption-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -41,26 +41,65 @@ jobs:
           "DALAMUD_HOME=$homeDir" >> $env:GITHUB_ENV
 
       - name: Build plugin
-        run: dotnet build Corruption/Corruption.csproj --configuration Release -m:1 --disable-build-servers
+        run: dotnet build Corruption/Corruption.csproj --configuration Release -p:ZhBuildNumber=${{ github.run_number }} -m:1 --disable-build-servers
 
       - name: Run tests
         run: dotnet run --project Corruption.Tests --configuration Release --disable-build-servers
 
-      - name: Prepare plugin files
+      - name: Locate packaged plugin
         shell: pwsh
         run: |
           $packages = @(Get-ChildItem Corruption/bin -Recurse -File -Filter latest.zip)
           if ($packages.Count -ne 1) { throw "Expected one plugin package, found $($packages.Count)" }
-          # Actions wraps the artifact in a zip. Keep the plugin files at its root.
-          Expand-Archive -Path $packages[0].FullName -DestinationPath dist
-          foreach ($file in 'Corruption.dll', 'Corruption.json', 'balance.json') {
-            if (!(Test-Path "dist/$file" -PathType Leaf)) { throw "Missing $file in plugin package" }
-          }
+          Copy-Item $packages[0].FullName latest.zip
 
-      - name: Upload plugin
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: Corruption
-          path: dist/
+          path: latest.zip
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 1
+
+  release:
+    if: github.ref == 'refs/heads/zh-cn' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: Corruption
+          path: release-assets
+
+      - name: Prepare release and repo.json
+        id: package
+        run: |
+          git fetch origin zh-cn
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA" || { echo "Branch has advanced"; exit 1; }
+          python3 tools/prepare_release.py
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.package.outputs.tag }}
+        run: |
+          gh release create "$TAG" release-assets/Corruption.zip release-assets/latest.zip \
+            --target "$GITHUB_SHA" --title "Corruption 中文版 ${TAG#zh-cn-}" --generate-notes --latest
+
+      - name: Update plugin repository
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- repo.json
+          git commit -m "更新中文版插件仓库至 ${{ steps.package.outputs.tag }}" -- repo.json
+          git push origin HEAD:zh-cn
+
+      - name: Keep the five newest zh-cn releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CURRENT_TAG: ${{ steps.package.outputs.tag }}
+        run: |
+          gh release list --exclude-drafts --order desc --limit 1000 --json tagName,isPrerelease |
+            python3 tools/prepare_release.py --cleanup

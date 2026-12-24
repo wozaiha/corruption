@@ -48,6 +48,8 @@ jobs:
           Write-Host "Kept because repo.json links to them: $($referenced -join ', ')"
 
           $releases = gh release list --repo $env:REPO --limit 500 --json tagName,isPrerelease,createdAt | ConvertFrom-Json
+          # The zh-cn workflow maintains its own five releases.
+          $releases = @($releases | Where-Object { $_.tagName -notlike 'zh-cn-*' })
           $official = @($releases | Where-Object { -not $_.isPrerelease } | Sort-Object createdAt -Descending)
           $testing = @($releases | Where-Object { $_.isPrerelease } | Sort-Object createdAt -Descending)
 

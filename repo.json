@@ -8,8 +8,8 @@
     "ApplicableVersion": "any",
     "DalamudApiLevel": 15,
     "Punchline": "与附近玩家一起播放选定的动作，提升堕落进度。",
-    "RepoUrl": "https://github.com/RaylaPetal/corruption",
-    "IconUrl": "https://raw.githubusercontent.com/RaylaPetal/corruption/main/Corruption/images/icon.png",
+    "RepoUrl": "https://github.com/wozaiha/corruption",
+    "IconUrl": "https://raw.githubusercontent.com/wozaiha/corruption/zh-cn/Corruption/images/icon.png",
     "Tags": [
       "nsfw",
       "penumbra",
@@ -18,12 +18,9 @@
     ],
     "IsHide": false,
     "IsTestingExclusive": false,
-    "DownloadLinkInstall": "https://github.com/RaylaPetal/corruption/releases/download/v0.4.1.0/Corruption-0.4.1.0.zip",
-    "DownloadLinkUpdate": "https://github.com/RaylaPetal/corruption/releases/download/v0.4.1.0/Corruption-0.4.1.0.zip",
-    "Changelog": "- 保存时先将进度完整写入磁盘，再替换旧文件，降低意外中断造成的数据丢失风险。\n- 自动保留最近 7 天的每日备份。存档损坏或丢失时，自动恢复最近一次有效备份并提示日期。\n- 设置页新增备份功能，可导出当前角色的进度，或预览差异后导入。导入前自动备份当前进度。新角色也可在初始设置时导入。",
-    "LastUpdate": "1797427598",
-    "TestingAssemblyVersion": "0.4.0.1",
-    "TestingDalamudApiLevel": 15,
-    "DownloadLinkTesting": "https://github.com/RaylaPetal/corruption/releases/download/v0.4.0.1-testing/Corruption-0.4.0.1.zip"
+    "DownloadLinkInstall": "https://github.com/wozaiha/corruption/releases/latest/download/Corruption.zip",
+    "DownloadLinkUpdate": "https://github.com/wozaiha/corruption/releases/latest/download/Corruption.zip",
+    "Changelog": "简体中文界面、Moodles 图标适配，支持将与其他 Corruption 玩家的 Slappy DPS 互动计入双人场景。",
+    "LastUpdate": "1797427598"
   }
 ]
