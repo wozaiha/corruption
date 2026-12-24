@@ -69,6 +69,7 @@ public sealed class ActsFile
     /// and doesn't include the folders below it.
     public List<string> Folders { get; set; } = [];
     public List<ModPick> Mods { get; set; } = [];
+    public bool CountSlappyDps { get; set; }
 
     /// Mods the user has already seen; anything else in a ticked folder is "new, not yet picked".
     public HashSet<string> KnownMods { get; set; } = new(StringComparer.OrdinalIgnoreCase);

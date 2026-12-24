@@ -13,6 +13,15 @@ public sealed partial class MainWindow
 {
     private void DrawActs()
     {
+        var countDps = acts.File.CountSlappyDps;
+        if (ImGui.Checkbox("Slappy DPS互动视为计数", ref countDps))
+        {
+            acts.File.CountSlappyDps = countDps;
+            acts.Save();
+        }
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip("与范围内的真人搭档建立 Slappy DPS 互动后，静止时也按双人场景计数。与已选动画不重复计数。");
+
         if (!penumbra.IsAvailable)
         {
             ImGui.TextColored(Theme.Warning, "Penumbra 不可用。");

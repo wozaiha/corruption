@@ -87,7 +87,7 @@ public sealed partial class MainWindow
     /// On the scene card: the playing animation, to exclude or include in one click.
     private void DrawExcludeCurrent(SceneEngine engine)
     {
-        if (engine.Status.Act is { } act)
+        if (engine.Status.Act is { ModDirectory.Length: > 0 } act)
         {
             if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Ban, "排除此动画"))
                 acts.SetExcluded(act.ModDirectory, [act.ExclusionKey], true);
