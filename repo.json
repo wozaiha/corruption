@@ -3,7 +3,7 @@
     "Author": "Rayla Petal",
     "Name": "Corruption",
     "InternalName": "Corruption",
-    "AssemblyVersion": "0.4.2.3",
+    "AssemblyVersion": "0.4.2.4",
     "Description": "仅限成年人使用。与附近同样安装了本插件的玩家一起播放各自在 Penumbra 中选定的模组动作，即可获得经验和兴奋度。提升堕落阶段，与固定搭档建立羁绊，解锁并佩戴称号，在商店消费罪币。高潮时可通过 Cummy 添加涂层，也可自行开启怀孕系统。所有进度均保存在本机。\r\n需要 Penumbra、SimpleHeels 和 Lightless 等同步服务。Cummy、Glamourer、Moodles 和 Intiface Central 为可选插件。",
     "ApplicableVersion": "any",
     "DalamudApiLevel": 15,
@@ -18,9 +18,9 @@
     ],
     "IsHide": false,
     "IsTestingExclusive": false,
-    "DownloadLinkInstall": "https://github.com/wozaiha/corruption/releases/download/zh-cn-0.4.2.3/Corruption.zip",
-    "DownloadLinkUpdate": "https://github.com/wozaiha/corruption/releases/download/zh-cn-0.4.2.3/Corruption.zip",
+    "DownloadLinkInstall": "https://github.com/wozaiha/corruption/releases/download/zh-cn-0.4.2.4/Corruption.zip",
+    "DownloadLinkUpdate": "https://github.com/wozaiha/corruption/releases/download/zh-cn-0.4.2.4/Corruption.zip",
     "Changelog": "新增“本场持续同步”。双方更新并同意后，首次按所选时长倒计时。之后任一方兴奋度达到 100 且双方就绪时，自动开始 3 秒倒计时。等待期间保持满值，经验正常结算，等待不限时。任一方可随时取消。\n在“设置 → 同时高潮”中可开启“自身高潮时同步触发 Slappy Cum”，默认关闭。",
-    "LastUpdate": "1798116564"
+    "LastUpdate": "1798119930"
   }
 ]
