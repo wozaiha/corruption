@@ -15,7 +15,7 @@ public sealed class ChangelogWindow : Window
     private readonly Settings settings;
     private IReadOnlyList<ChangelogEntry> showing;
 
-    public ChangelogWindow(Settings settings) : base("What's new in Corruption###CorruptionChangelog")
+    public ChangelogWindow(Settings settings) : base("Corruption 更新内容###CorruptionChangelog")
     {
         this.settings = settings;
         Size = new Vector2(480, 360);
@@ -46,7 +46,7 @@ public sealed class ChangelogWindow : Window
         ImGui.BeginChild("##notes", new Vector2(0, -footer));
         foreach (var entry in showing)
         {
-            Theme.Heading(FontAwesomeIcon.Star, $"Version {entry.Version}");
+            Theme.Heading(FontAwesomeIcon.Star, $"版本 {entry.Version}");
             foreach (var note in entry.Notes)
             {
                 ImGui.Bullet();
@@ -57,6 +57,6 @@ public sealed class ChangelogWindow : Window
         }
         ImGui.EndChild();
 
-        if (Theme.PrimaryButton(FontAwesomeIcon.Check, "Got it")) IsOpen = false;
+        if (Theme.PrimaryButton(FontAwesomeIcon.Check, "知道了")) IsOpen = false;
     }
 }

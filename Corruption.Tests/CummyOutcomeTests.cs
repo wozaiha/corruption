@@ -27,7 +27,7 @@ public class CummyOutcomeTests
         var before = r.Save.Xp;
         r.BobClimaxes();
         Assert.Single(r.Host.Layers);
-        Assert.Contains(r.Host.Notes, n => n == "Bob B climaxed.");
+        Assert.Contains(r.Host.Notes, n => n == "Bob B 高潮了。");
         Assert.False(r.Save.Goals.Stats.ContainsKey("LayersReceived"));
     }
 

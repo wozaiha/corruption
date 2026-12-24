@@ -30,7 +30,7 @@ public sealed class RewardPopup : Window
     private GoalReward? showing;
     private DateTime shownAt;
 
-    public RewardPopup(Settings settings) : base("Corruption reward###CorruptionReward", PopupFlags)
+    public RewardPopup(Settings settings) : base("Corruption 奖励###CorruptionReward", PopupFlags)
     {
         this.settings = settings;
         RespectCloseHotkey = false;
@@ -92,12 +92,12 @@ public sealed class RewardPopup : Window
         var scale = ImGuiHelpers.GlobalScale;
         var (icon, color, heading) = reward.Kind switch
         {
-            RewardKind.Achievement => (FontAwesomeIcon.Trophy, Theme.Warning, "Achievement unlocked"),
-            RewardKind.Weekly => (FontAwesomeIcon.CalendarAlt, Theme.Violet, "Weekly goal complete"),
-            RewardKind.Tier => (FontAwesomeIcon.Fire, Theme.TierColor(Enum.TryParse<Tier>(reward.Title, out var tier) ? tier : Tier.Pure), "New tier"),
-            RewardKind.Title => (FontAwesomeIcon.Crown, Theme.Warning, "Title unlocked"),
-            RewardKind.Scene => (FontAwesomeIcon.Heart, Theme.Pink, "Scene over"),
-            _ => (FontAwesomeIcon.Sun, Theme.Pink, "Daily goal complete"),
+            RewardKind.Achievement => (FontAwesomeIcon.Trophy, Theme.Warning, "解锁成就"),
+            RewardKind.Weekly => (FontAwesomeIcon.CalendarAlt, Theme.Violet, "完成每周目标"),
+            RewardKind.Tier => (FontAwesomeIcon.Fire, Theme.TierColor(Zh.StageFromLabel(reward.Title)), "进入新阶段"),
+            RewardKind.Title => (FontAwesomeIcon.Crown, Theme.Warning, "解锁称号"),
+            RewardKind.Scene => (FontAwesomeIcon.Heart, Theme.Pink, "场景结束"),
+            _ => (FontAwesomeIcon.Sun, Theme.Pink, "完成每日目标"),
         };
 
         ImGui.Dummy(new Vector2(280 * scale, 0));
@@ -113,7 +113,7 @@ public sealed class RewardPopup : Window
             ImGui.TextUnformatted(reward.Title);
             ImGui.SetWindowFontScale(1f);
         }
-        if (reward.Xp > 0) Theme.MutedText($"+{reward.Xp:0} XP");
+        if (reward.Xp > 0) Theme.MutedText($"+{reward.Xp:0} 经验");
         if (reward.Detail is { } detail)
             foreach (var line in detail.Split('\n'))
                 Theme.MutedText(line);

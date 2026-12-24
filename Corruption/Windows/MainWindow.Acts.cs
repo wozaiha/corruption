@@ -15,29 +15,29 @@ public sealed partial class MainWindow
     {
         if (!penumbra.IsAvailable)
         {
-            ImGui.TextColored(Theme.Warning, "Penumbra is unavailable.");
+            ImGui.TextColored(Theme.Warning, "Penumbra 不可用。");
             return;
         }
 
-        if (ImGui.CollapsingHeader("Step 1: Folders that hold your acts", acts.File.Folders.Count == 0 ? ImGuiTreeNodeFlags.DefaultOpen : ImGuiTreeNodeFlags.None))
+        if (ImGui.CollapsingHeader("第一步：选择动作所在的文件夹", acts.File.Folders.Count == 0 ? ImGuiTreeNodeFlags.DefaultOpen : ImGuiTreeNodeFlags.None))
         {
             ImGui.BeginChild("##folders", new Vector2(0, 170 * Scale), true);
             foreach (var folder in acts.AllFolders)
             {
                 var ticked = acts.File.Folders.Contains(folder, StringComparer.OrdinalIgnoreCase);
-                if (ImGui.Checkbox(folder.Length == 0 ? "(mods in no folder)" : folder, ref ticked)) acts.SetFolderTicked(folder, ticked);
+                if (ImGui.Checkbox(folder.Length == 0 ? "(未归类模组)" : folder, ref ticked)) acts.SetFolderTicked(folder, ticked);
             }
-            if (acts.AllFolders.Count == 0) Theme.MutedText("No Penumbra folders found.");
+            if (acts.AllFolders.Count == 0) Theme.MutedText("未找到 Penumbra 文件夹。");
             ImGui.EndChild();
         }
 
-        Theme.Heading(FontAwesomeIcon.Fire, "Step 2: Mods that count");
-        Theme.MutedWrapped("Tick a mod and every animation in it counts, as long as Penumbra is serving it to you.");
+        Theme.Heading(FontAwesomeIcon.Fire, "第二步：选择计入进度的模组");
+        Theme.MutedWrapped("勾选模组后，只要 Penumbra 正在为你应用其中的动画，这些动画就会计入进度。");
 
         ImGui.SetNextItemWidth(220 * Scale);
-        ImGui.InputTextWithHint("##filter", "Filter", ref filter, 64);
+        ImGui.InputTextWithHint("##filter", "筛选", ref filter, 64);
         ImGui.SameLine();
-        if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.SyncAlt, "Refresh")) acts.RequestRescan();
+        if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.SyncAlt, "刷新")) acts.RequestRescan();
 
         if (rowsVersion != acts.Version || rowsFilter != filter)
         {
@@ -54,14 +54,14 @@ public sealed partial class MainWindow
         {
             ImGui.SameLine();
             ImGui.AlignTextToFramePadding();
-            Theme.MutedWrapped("Reading mods...");
+            Theme.MutedWrapped("正在读取模组…");
         }
         if (newCount > 0)
         {
             ImGui.SameLine();
-            Theme.Pill($"{newCount} new, not yet picked", Theme.Warning);
+            Theme.Pill($"{newCount} 个新模组尚未选择", Theme.Warning);
             ImGui.SameLine();
-            if (ImGui.Button("Mark all seen")) acts.MarkAllSeen();
+            if (ImGui.Button("全部标为已读")) acts.MarkAllSeen();
         }
 
         ImGui.BeginChild("##mods", Vector2.Zero);
@@ -71,12 +71,12 @@ public sealed partial class MainWindow
             DrawMod(rows[index]);
             ImGui.PopID();
         }
-        if (rows.Count == 0) Theme.MutedText(acts.File.Folders.Count == 0 ? "Tick a folder above to see its mods." : "No animation mods here.");
+        if (rows.Count == 0) Theme.MutedText(acts.File.Folders.Count == 0 ? "请先勾选上方文件夹以查看模组。" : "这里没有动画模组。");
         ImGui.EndChild();
     }
 
     private static string CountsOf(ModRow mod)
-        => mod.Countable == 1 ? "1 animation" : $"{mod.Countable} animations";
+        => mod.Countable == 1 ? "1 个动画" : $"{mod.Countable} 个动画";
 
     /// The next item on a mod's row, or on the next line lined up under the mod's name when it wouldn't fit.
     private static void WrapAfterName(float width)
@@ -90,7 +90,7 @@ public sealed partial class MainWindow
             var off = false;
             ImGui.Checkbox($"{mod.Name}##mod", ref off);
             ImGui.EndDisabled();
-            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("None of this mod's emotes loop, so it can't count.");
+            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("此模组没有循环动作，无法计入。");
             return;
         }
 
@@ -103,8 +103,8 @@ public sealed partial class MainWindow
             Theme.Pill(CountsOf(mod), Theme.Violet);
             if (acts.IsNew(mod))
             {
-                WrapAfterName(Theme.PillWidth("new"));
-                Theme.Pill("new", Theme.Warning);
+                WrapAfterName(Theme.PillWidth("新"));
+                Theme.Pill("新", Theme.Warning);
             }
             return;
         }
@@ -115,15 +115,15 @@ public sealed partial class MainWindow
         Theme.Pill(CountsOf(mod), Theme.Pink);
         if (mod.NotLooping > 0)
         {
-            WrapAfterName(Theme.PillWidth($"{mod.NotLooping} can't count"));
-            Theme.Pill($"{mod.NotLooping} can't count", Theme.Faint);
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip("These emotes don't loop, so they can't count as acts.");
+            WrapAfterName(Theme.PillWidth($"{mod.NotLooping} 个无法计入"));
+            Theme.Pill($"{mod.NotLooping} 个无法计入", Theme.Faint);
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("这些动作不循环，无法计入。");
         }
-        WrapAfterName(Theme.CheckboxWidth("Counts alone"));
+        WrapAfterName(Theme.CheckboxWidth("单人时计入"));
         var solo = pick.Solo;
-        if (ImGui.Checkbox("Counts alone##solo", ref solo)) acts.SetSolo(mod.Directory, solo);
+        if (ImGui.Checkbox("单人时计入##solo", ref solo)) acts.SetSolo(mod.Directory, solo);
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Its animations also earn with nobody nearby, as a solo scene: half the XP, up to 45 minutes a day. With a partner they count as usual.");
+            ImGui.SetTooltip("无人陪伴时也能获得一半经验，每日最多 45 分钟。有伴侣时正常计算。");
         DrawExclusionToggle(mod);
     }
 }

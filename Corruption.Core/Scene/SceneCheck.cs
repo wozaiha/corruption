@@ -60,18 +60,18 @@ public static class SceneCheck
 
     public static string Describe(SceneFailure failure) => failure switch
     {
-        SceneFailure.None => "Earning",
-        SceneFailure.NeedsSetup => "Finish your profile setup in /corr",
-        SceneFailure.Paused => "Paused",
-        SceneFailure.Hidden => "You're hidden, so scenes can't earn",
-        SceneFailure.NoKnownAct => "No known act playing",
-        SceneFailure.NoPartner => "Nobody nearby with Corruption",
-        SceneFailure.PartnerTooFar => "Partner is too far away",
-        SceneFailure.NoPartnerDeclaration => "Your partner isn't playing an act",
-        SceneFailure.PartnerEmoteMismatch => "Partner isn't playing what they declared",
-        SceneFailure.ExcludedAct => "This animation is excluded, so it doesn't count",
-        SceneFailure.SoloBudgetSpent => "Your solo time for today is used up",
-        SceneFailure.Lalafell => "Corruption isn't available for Lalafells",
+        SceneFailure.None => "收益中",
+        SceneFailure.NeedsSetup => "请在 /corr 中完成资料设置",
+        SceneFailure.Paused => "已暂停",
+        SceneFailure.Hidden => "你已隐藏，场景无法获得收益",
+        SceneFailure.NoKnownAct => "未播放可识别的动作",
+        SceneFailure.NoPartner => "附近没有 Corruption 玩家",
+        SceneFailure.PartnerTooFar => "伴侣距离过远",
+        SceneFailure.NoPartnerDeclaration => "伴侣未播放动作",
+        SceneFailure.PartnerEmoteMismatch => "伴侣实际动作与声明不符",
+        SceneFailure.ExcludedAct => "此动画已排除，不计入收益",
+        SceneFailure.SoloBudgetSpent => "今日单人时长已用完",
+        SceneFailure.Lalafell => "拉拉菲尔族无法使用 Corruption",
         _ => failure.ToString(),
     };
 }

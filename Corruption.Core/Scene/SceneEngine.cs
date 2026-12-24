@@ -311,8 +311,8 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             UpdatePregnancy(now);
             if (CravingBook.Roll(save.Pregnancy, now, save.Goals.Seed, Bonds.HasFormedBond, save.HadCummyV6) is { } craving)
                 host.Notify(save.Pregnancy.Unsatisfied
-                    ? $"Today you crave: {CravingBook.Describe(craving).ToLowerInvariant()}. You're still unsatisfied from yesterday."
-                    : $"Today you crave: {CravingBook.Describe(craving).ToLowerInvariant()}.");
+                    ? $"今日渴求：{CravingBook.Describe(craving).ToLowerInvariant()}。昨天的渴求尚未满足。"
+                    : $"今日渴求：{CravingBook.Describe(craving).ToLowerInvariant()}。");
         }
         if (save.Setup is not null)
         {
@@ -501,8 +501,8 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         }
         var streak = save.Wallet.CheckInStreak;
         host.Notify(streak > 1
-            ? $"Daily check-in: +{paid} Sins ({streak} days in a row)."
-            : $"Daily check-in: +{paid} Sins.");
+            ? $"每日签到：+{paid} 罪币（已连续 {streak} 天）。"
+            : $"每日签到：+{paid} 罪币。");
         dirty = true;
     }
 
@@ -513,7 +513,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         {
             var sins = Sins.ForReward(reward.Kind);
             Sins.Earn(save.Wallet, sins);
-            host.Notify($"{reward.Message} +{sins} Sins.");
+            host.Notify($"{reward.Message} +{sins} 罪币。");
             GiveXp(reward.Xp);
             host.Celebrate(reward with { Xp = reward.Xp * save.Setup.XpMultiplier });
             host.SaveProgress();
@@ -662,7 +662,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         nextFadeCheck = now.AddMinutes(1);
         if (Progression.ApplyFading(save, now, balance))
         {
-            host.Notify($"Your corruption is fading. You're level {save.Level}.");
+            host.Notify($"堕落进度正在衰减，当前等级 {save.Level}。");
             host.SaveProgress();
         }
     }
@@ -884,7 +884,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         if (Bonds.AddSeconds(partner.Key, balance.TickSeconds * ModifierBook.For(save).BondTime) is not var (before, after)) return;
         if (after > before)
         {
-            host.Notify($"Your bond with {partner.Name} reached level {after}. {BondLevels.QuirkOf(after)}.");
+            host.Notify($"你和 {partner.Name} 的羁绊升至 {after} 级。{BondLevels.QuirkOf(after)}。");
             host.SaveProgress();
         }
     }
@@ -903,7 +903,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         GiveXp(balance.TogetherXp * title.TogetherPay);
         Sins.Earn(save.Wallet, sins);
         goals.Record(GoalKind.ClimaxesTogether);
-        host.Notify($"You and {partner.Name} climaxed together. +{sins} Sins.");
+        host.Notify($"你与 {partner.Name} 同时高潮。+{sins} 罪币。");
     }
 
     private void RecordTick(DateTime now, ActEntry act, PeerRecord? partner)
@@ -945,12 +945,12 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             for (var level = save.Level - result.LevelsGained + 1; level <= save.Level; level++) sins += Sins.ForLevel(level);
             Sins.Earn(save.Wallet, sins);
             host.Notify(result.NewTier is { } tier
-                ? $"You reached level {save.Level} and the {tier} tier. +{sins} Sins."
-                : $"You reached level {save.Level}. +{sins} Sins.");
+                ? $"你已达到 {save.Level} 级，进入「{Zh.Stage(tier)}」阶段。+{sins} 罪币。"
+                : $"你已达到 {save.Level} 级。+{sins} 罪币。");
             if (result.NewTier is { } reached)
-                host.Celebrate(new GoalReward(RewardKind.Tier, reached.ToString(), "", 0, $"Level {save.Level}"));
+                host.Celebrate(new GoalReward(RewardKind.Tier, Zh.Stage(reached), "", 0, $"等级 {save.Level}"));
             if (save.Level >= balance.LevelCap)
-                host.Notify("You've reached the top. You can prestige from the Profile page or with /corr prestige.");
+                host.Notify("已满级。可在个人资料页转生，或输入 /corr prestige。");
             host.SaveProgress();
             LeveledUp?.Invoke(save.Level);
         }
@@ -982,7 +982,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
 
         // The partner's own client layers them when it credits this climax, so nothing is sent from here. Alone, this
         // client layers its own character.
-        host.Notify("You climaxed.");
+        host.Notify("你高潮了。");
         if (partner is not null) CheckTogether(now, partner);
         OpenPicker(now, partner);
         // Aftercare: with Cummy version 5, the partner can be licked clean for a while.
@@ -1006,8 +1006,8 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     public string? TryLickClean(DateTime now)
     {
         if (Exclusion != Exclusion.None) return SceneCheck.Describe(SceneFailure.Lalafell) + ".";
-        if (lickOffer is not { } offer || !offer.IsOpen(now)) return "There's nobody to lick clean right now.";
-        if (offer.State == LickState.Waiting) return "The lick is on its way.";
+        if (lickOffer is not { } offer || !offer.IsOpen(now)) return "当前没有可舔净的对象。";
+        if (offer.State == LickState.Waiting) return "已发送舔净请求。";
         var blocks = host.PartnerBlocks(offer.Partner);
         var holePart = offer.Hole is { } hole ? CreampieAim.PartOf(hole) : null;
         var part = holePart is not null && blocks?.Contains(holePart) != true
@@ -1021,12 +1021,12 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         }
         var why = outcome switch
         {
-            null => "Licking needs Cummy's plugin API 5.",
-            "not-paired" => $"{offer.Partner.Name} isn't your Cummy partner, and Cummy isn't in Public mode.",
-            "out-of-range" => $"{offer.Partner.Name} is too far away to lick.",
-            "blacklisted" => $"{offer.Partner.Name} is on your Cummy blacklist.",
-            "queue-full" => "Cummy is busy. Try again in a moment.",
-            _ => $"Cummy couldn't send the lick ({outcome}).",
+            null => "舔净功能需要 Cummy API 5。",
+            "not-paired" => $"{offer.Partner.Name} 不是你的 Cummy 伴侣，且 Cummy 未开启公开模式。",
+            "out-of-range" => $"{offer.Partner.Name} 距离太远，无法舔净。",
+            "blacklisted" => $"{offer.Partner.Name} 在你的 Cummy 黑名单中。",
+            "queue-full" => "Cummy 正忙，请稍后再试。",
+            _ => $"Cummy 无法发送舔净请求（{outcome}）。",
         };
         lickOffer = offer with { Message = why };
         return why;
@@ -1039,15 +1039,15 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         if (result != "licked")
         {
             lickOffer = offer.Retried
-                ? offer with { State = LickState.Done, Message = "Nothing came off. Your climax must have landed somewhere else." }
-                : offer with { State = LickState.Offered, Retried = true, Message = "Nothing came off there. You can try once more." };
+                ? offer with { State = LickState.Done, Message = "没有清除任何覆盖效果，可能落在其他位置。" }
+                : offer with { State = LickState.Offered, Retried = true, Message = "此处没有清除任何效果，还可再试一次。" };
             return;
         }
         var mods = ModifierBook.For(save);
         GiveXp((offer.AtHole ? AftercareRules.CreampieLickXp : AftercareRules.LickXp) * mods.LickXp);
         goals.Record(GoalKind.Licks);
         Bonds.AddSeconds(offer.Partner.Key, AftercareRules.LickBondSeconds);
-        var done = offer.AtHole ? $"You licked your creampie out of {offer.Partner.Name}." : $"You licked {offer.Partner.Name} clean.";
+        var done = offer.AtHole ? $"你已舔净 {offer.Partner.Name} 体内的残留。" : $"你已为 {offer.Partner.Name} 舔净。";
         lickOffer = offer with { State = LickState.Paid, Message = done };
         host.Notify(done);
         host.SaveProgress();
@@ -1094,16 +1094,16 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     /// over after a scene doesn't count.
     public string? TitleLock(DateTime now)
     {
-        if (sceneStarted is not null) return "Titles can only change outside a scene.";
+        if (sceneStarted is not null) return "只能在场景外更换称号。";
         if (Arousal.InRefractory(save, now))
-            return $"Titles can't change while you recover. {Math.Ceiling((save.RefractoryUntilUtc - now).TotalSeconds):0} seconds left.";
+            return $"恢复期间无法更换称号，还需 {Math.Ceiling((save.RefractoryUntilUtc - now).TotalSeconds):0} 秒。";
         return null;
     }
 
     /// Equips a title, or none with null. Null when done, otherwise why not.
     public string? TryEquipTitle(string? id, DateTime now)
     {
-        if (save.Setup is null) return "Finish your profile setup first.";
+        if (save.Setup is null) return "请先完成个人资料设置。";
         if (TitleBook.EquipRefusal(save, id) is { } refusal) return refusal;
         if (TitleLock(now) is { } locked) return locked;
         if (save.Titles.Equipped == id) return null;
@@ -1115,11 +1115,11 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     /// Buys a shop title. Null when done, otherwise why not.
     public string? BuyTitle(string id)
     {
-        if (save.Setup is null) return "Finish your profile setup first.";
-        if (TitleCatalog.Find(id) is not { } title) return "There's no such title.";
+        if (save.Setup is null) return "请先完成个人资料设置。";
+        if (TitleCatalog.Find(id) is not { } title) return "该称号不存在。";
         if (TitleBook.BuyRefusal(save, title) is { } refusal) return refusal;
-        if (!TitleBook.Buy(save, title)) return "It couldn't be bought.";
-        host.Notify($"You bought the {title.Name} title for {title.Price} Sins.");
+        if (!TitleBook.Buy(save, title)) return "购买失败。";
+        host.Notify($"已购买称号「{title.Name}」，花费 {title.Price} 枚罪币。");
         host.SaveProgress();
         return null;
     }
@@ -1133,7 +1133,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         var old = index >= 0 && index < save.Goals.Daily.Count ? GoalCatalog.Find(save.Goals.Daily[index].Id)?.Text : null;
         if (goals.Reroll(index, now) is { } refusal) return refusal;
         var replacement = GoalCatalog.Find(save.Goals.Daily[index].Id)?.Text;
-        host.Notify($"Rerolled \"{old}\" into \"{replacement}\".");
+        host.Notify($"已将「{old}」重抽为「{replacement}」。");
         host.SaveProgress();
         return null;
     }
@@ -1142,9 +1142,9 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     public string? BuyAbsolution(DateTime now)
     {
         if (Absolution.Refusal(save, now) is { } refusal) return refusal;
-        if (Progression.ApplyFading(save, now, balance)) host.Notify($"Your corruption is fading. You're level {save.Level}.");
+        if (Progression.ApplyFading(save, now, balance)) host.Notify($"堕落进度正在衰减，当前等级 {save.Level}。");
         if (Absolution.Buy(save, now) is { } failed) return failed;
-        host.Notify($"Absolved for {ProfileTimers.Describe(save.AbsolvedUntilUtc - now)}: nothing fades until then, and decay waits its usual time after.");
+        host.Notify($"赦免剩余 {ProfileTimers.Describe(save.AbsolvedUntilUtc - now)}。期间不会衰减，结束后重新计算衰减等待时间。");
         host.SaveProgress();
         return null;
     }
@@ -1154,7 +1154,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     {
         var price = Indulgences.PriceFor(save);
         if (Indulgences.Buy(save) is { } refusal) return refusal;
-        host.Notify($"Indulgence rank {save.IndulgenceRank} for {price} Sins: scene XP ×{Indulgences.Factor(save.IndulgenceRank):0.00} until you prestige.");
+        host.Notify($"放纵达到 {save.IndulgenceRank} 阶，花费 {price} 枚罪币。转生前场景经验 ×{Indulgences.Factor(save.IndulgenceRank):0.00}。");
         host.SaveProgress();
         return null;
     }
@@ -1168,8 +1168,8 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         LastUnlockedTitles = TitleBook.Sync(save);
         foreach (var title in LastUnlockedTitles)
         {
-            host.Notify(title.IsCosmetic ? $"Title unlocked: {title.Name}." : $"Title unlocked: {title.Name}. {title.Effect}.");
-            host.Celebrate(new GoalReward(RewardKind.Title, title.Name, "", 0, title.IsCosmetic ? "Just for show" : title.Effect));
+            host.Notify(title.IsCosmetic ? $"解锁称号「{title.Name}」。" : $"解锁称号「{title.Name}」：{title.Effect}。");
+            host.Celebrate(new GoalReward(RewardKind.Title, title.Name, "", 0, title.IsCosmetic ? "仅装饰" : title.Effect));
         }
         if (LastUnlockedTitles.Count > 0) host.SaveProgress();
     }
@@ -1178,9 +1178,9 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     private (string? Refusal, bool SpendsHairTrigger) CheckManualClimax(DateTime now)
     {
         if (IsExcluded) return (SceneCheck.Describe(SceneFailure.Lalafell) + ".", false);
-        if (save.Paused) return ("You're paused.", false);
-        if (!verified || verifiedAct is null || (nearestInRange is null && !solo)) return ("There's no verified scene right now.", false);
-        if (Arousal.InRefractory(save, now)) return ("You're still recovering from the last one.", false);
+        if (save.Paused) return ("你已暂停。", false);
+        if (!verified || verifiedAct is null || (nearestInRange is null && !solo)) return ("当前没有已验证的场景。", false);
+        if (Arousal.InRefractory(save, now)) return ("上次高潮后仍在恢复中。", false);
         // A title can lower the threshold for free, and a personality can raise every threshold. A Hair Trigger lowers it
         // further, and is only spent when it's needed.
         var mods = ModifierBook.For(save);
@@ -1188,7 +1188,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         var hairTrigger = ItemBook.IsActive(save, ItemIds.HairTrigger, now);
         var minimum = hairTrigger ? Math.Min(ItemBook.HairTriggerMinimum + mods.ManualClimaxShift, free) : free;
         return save.Arousal < minimum
-            ? ($"Your arousal needs to be at least {minimum:0} (it's {Math.Floor(save.Arousal):0}).", false)
+            ? ($"兴奋度至少需要 {minimum:0}（当前 {Math.Floor(save.Arousal):0}）。", false)
             : (null, save.Arousal < free);
     }
 
@@ -1225,21 +1225,21 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         }
         // Only a tag that names this character is for them.
         var theirs = nearest?.Signal is { } signal && selfKey is { } key && signal.TargetHash == BondHashes.Of(key) ? nearest.Value.Signal : null;
-        var name = partner?.Name ?? "Your partner";
+        var name = partner?.Name ?? "你的伴侣";
         foreach (var news in finish.Update(now, verified && !solo ? partner?.Key : null, theirs, nearest?.Tag.Paused == true, AllowFinishAsks))
         {
             switch (news)
             {
-                case FinishEvent.PartnerClose: host.Notify($"{name} is close."); break;
-                case FinishEvent.PartnerAsked: host.Notify($"{name} wants to finish together in {finish.Seconds} seconds. /corr together to accept. {(ClimaxRefusal(now) is { } notYet ? $"You couldn't climax yet. {notYet}" : "You could climax now.")}"); break;
-                case FinishEvent.Started: host.Notify($"{name} is in. {finish.Seconds} seconds."); break;
-                case FinishEvent.Refused: host.Notify($"{name} isn't ready to finish yet."); break;
-                case FinishEvent.NoAnswer: host.Notify($"{name} didn't answer. Their Corruption may be older, or they've turned asking off."); break;
-                case FinishEvent.CalledOff: host.Notify($"{name} called the countdown off."); ReleaseHeld(now); break;
-                case FinishEvent.Lost: host.Notify("The countdown ended with the scene."); ReleaseHeld(now); break;
+                case FinishEvent.PartnerClose: host.Notify($"{name} 即将高潮。"); break;
+                case FinishEvent.PartnerAsked: host.Notify($"{name} 邀请你在 {finish.Seconds} 秒后同时高潮。输入 /corr together 接受。{(ClimaxRefusal(now) is { } notYet ? $"尚不能高潮。{notYet}" : "现在可以高潮。")}"); break;
+                case FinishEvent.Started: host.Notify($"{name} 已同意，倒计时 {finish.Seconds} 秒。"); break;
+                case FinishEvent.Refused: host.Notify($"{name} 尚未准备好。"); break;
+                case FinishEvent.NoAnswer: host.Notify($"{name} 没有回应。对方可能使用较旧版本或关闭了请求。"); break;
+                case FinishEvent.CalledOff: host.Notify($"{name} 取消了倒计时。"); ReleaseHeld(now); break;
+                case FinishEvent.Lost: host.Notify("场景结束，倒计时已取消。"); ReleaseHeld(now); break;
                 case FinishEvent.Zero:
                     heldClimax = false;
-                    if (TryManualClimax(now) is { } why) host.Notify($"The countdown ended, but you didn't climax. {why}");
+                    if (TryManualClimax(now) is { } why) host.Notify($"倒计时结束，但你未能高潮。{why}");
                     break;
             }
         }
@@ -1259,9 +1259,9 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
 
     /// Null when done, otherwise why not. The tag goes out on the next sample, within a second.
     public string? AskToFinish(DateTime now, int seconds)
-        => !verified || solo ? "That needs a scene with a partner." : finish.Ask(now, seconds);
+        => !verified || solo ? "需要与伴侣一起参与场景。" : finish.Ask(now, seconds);
 
-    public string? AcceptFinish(DateTime now) => finish.Accept(now) ? null : "Nobody's asking right now.";
+    public string? AcceptFinish(DateTime now) => finish.Accept(now) ? null : "目前没有请求。";
 
     public void RefuseFinish(DateTime now) => finish.Refuse(now);
 
@@ -1274,7 +1274,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     public string? ToggleClose(DateTime now)
     {
         var close = !finish.IsClose(now);
-        if (close && (!verified || solo || !finish.SetClose(now, true))) return "That needs a scene with a partner.";
+        if (close && (!verified || solo || !finish.SetClose(now, true))) return "需要与伴侣一起参与场景。";
         if (!close) finish.SetClose(now, false);
         return null;
     }
@@ -1307,7 +1307,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         if (tally is not null) tally.PartnerClimaxes++;
         GiveXp(balance.ClimaxXp * (ModifierBook.For(save).PartnerClimaxShare ?? balance.PartnerClimaxShare));
         goals.Record(GoalKind.PartnerClimaxes);
-        host.Notify($"{peer.Name} climaxed.");
+        host.Notify($"{peer.Name} 高潮了。");
         if (Bonds.PaysWith(peer.Key))
         {
             lastBondedClimax = now;
@@ -1339,7 +1339,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     /// The player's pick, or null to let it land by itself. Null when done, otherwise why not.
     public string? PickLanding(DateTime now, string? spot)
     {
-        if (picker.Choose(now, spot) is not { } pick) return picker.Open is null ? "There's no climax to choose for." : "That place isn't offered.";
+        if (picker.Choose(now, spot) is not { } pick) return picker.Open is null ? "目前没有可选择落点的高潮。" : "无法选择该部位。";
         if (pick.Alone) LayerSelfAlone(spot);
         return null;
     }
@@ -1432,7 +1432,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         }
         Crave(lastTickUtc, CravingKind.Creampie);
         Crave(lastTickUtc, CravingKind.Layer);
-        host.Notify(hole == CreampieAim.Pussy ? $"{peer.Name} came inside your pussy." : $"{peer.Name} came inside your ass.");
+        host.Notify(hole == CreampieAim.Pussy ? $"{peer.Name} 在你的阴道内射精。" : $"{peer.Name} 在你的肛门内射精。");
         // Cum Magnet: one more layer outside, on the nearest part the creampie doesn't already step.
         if (ItemBook.IsActive(save, ItemIds.CumMagnet, DateTime.MaxValue) && LayerOutside(peer, parts, except: [CummyParts.Groin, CummyParts.Butt]))
             ItemBook.TrySpendUse(save, ItemIds.CumMagnet);
@@ -1478,7 +1478,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             groupClimaxes.Clear();
             PayLayer();
             goals.Record(GoalKind.FullBodyLayers);
-            host.Notify("You were drenched head to toe.");
+            host.Notify("你已被全身覆盖。");
             return;
         }
         var wanted = ItemBook.IsActive(save, ItemIds.CumMagnet, DateTime.MaxValue) ? 2 : 1;
@@ -1508,19 +1508,19 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             case PregnancyEvent.Birth:
                 var birthSins = (int)Math.Round(Sins.Birth * ModifierBook.For(save).BirthSins);
                 Sins.Earn(save.Wallet, birthSins);
-                var father = save.Pregnancy.BirthLog.LastOrDefault()?.FatherKey is { Length: > 0 } key ? $" {key.Split('@')[0]}'s child" : "";
-                host.Notify($"You gave birth{(father.Length > 0 ? " to" + father : "")}. +{birthSins} Sins. Rest for two days before your cycle starts again.");
+                var father = save.Pregnancy.BirthLog.LastOrDefault()?.FatherKey is { Length: > 0 } key ? $"{key.Split('@')[0]} 的孩子" : "";
+                host.Notify($"你已分娩{(father.Length > 0 ? "，生下了" + father : "")}。+{birthSins} 罪币。休息两天后周期重新开始。");
                 host.SaveProgress();
                 var (fatherName, fatherWorld) = ApiSnapshots.Split(save.Pregnancy.BirthLog.LastOrDefault()?.FatherKey);
                 Born?.Invoke(fatherName, fatherWorld);
                 break;
             case PregnancyEvent.Revealed:
-                host.Notify($"Your belly is starting to show. You're pregnant with {FatherName()}'s child.");
+                host.Notify($"孕肚开始显现。你怀着 {FatherName()} 的孩子。");
                 host.SaveProgress();
                 RaiseConceived();
                 break;
             case PregnancyEvent.RecoveryEnded:
-                if (save.Pregnancy.CanCarry) host.Notify("You've recovered, and your cycle starts again at day 1.");
+                if (save.Pregnancy.CanCarry) host.Notify("恢复完毕，周期从第 1 天重新开始。");
                 host.SaveProgress();
                 RecoveryEnded?.Invoke();
                 break;
@@ -1544,7 +1544,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             }
             if (!told.Add(player.Player.Key)) continue;
             save.Pregnancy.Fathered++;
-            host.Notify($"{player.Player.Name} is carrying your child.");
+            host.Notify($"{player.Player.Name} 怀着你的孩子。");
             host.SaveProgress();
         }
     }
@@ -1569,18 +1569,18 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         if (sentCreampies.TryGetValue((source.Key, hole), out var sent) && now - sent < OwnCreampieWindow) return;
         if (lastCummyRoll.TryGetValue(source.Key, out var last) && now - last < CummyRollGap)
         {
-            host.Log($"Cummy creampie from {source.Key}: no roll, {(now - last).TotalSeconds:0}s since the last one (one a minute).");
+            host.Log($"来自 {source.Key} 的内射未判定：距上次仅 {(now - last).TotalSeconds:0} 秒（每分钟限一次）。");
             return;
         }
         var body = BodyOf(source);
         if (body is { CanBreed: false })
         {
-            host.Log($"Cummy creampie from {source.Key}: no roll, their Corruption doesn't have \"I can breed\" on.");
+            host.Log($"来自 {source.Key} 的内射未判定：对方没有开启“我可以使人受孕”。");
             return;
         }
         if (!PregnancyBook.HasCycle(save.Pregnancy, now))
         {
-            host.Log($"Cummy creampie from {source.Key}: no roll, no running cycle (pregnancy off, can't carry, pregnant or recovering).");
+            host.Log($"来自 {source.Key} 的内射未判定：当前没有进行中的周期。");
             return;
         }
         lastCummyRoll[source.Key] = now;
@@ -1591,7 +1591,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     {
         if (BodyOf(peer) is not { CanBreed: true } body)
         {
-            host.Log($"Creampie from {peer.Key}: no roll, their Corruption doesn't have \"I can breed\" on.");
+            host.Log($"来自 {peer.Key} 的内射未判定：对方没有开启“我可以使人受孕”。");
             return;
         }
         TryConceive(now, peer, ConceptionChanceFor(now, peer, body), ApiOutcomes.SceneSource);
@@ -1618,7 +1618,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     {
         if (chance <= 0)
         {
-            host.Log($"Conception roll from {peer.Key} ({source}): chance 0 (cycle phase, Contraceptive, paused or hidden).");
+            host.Log($"来自 {peer.Key} 的受孕判定（{source}）：概率为零（周期阶段、避孕、暂停或隐藏）。");
             return false;
         }
         var roll = random.NextDouble();
@@ -1630,7 +1630,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     }
 
     /// The father's name, from the saved `Name@World`.
-    private string FatherName() => ApiSnapshots.Split(save.Pregnancy.FatherKey).Name is { Length: > 0 } name ? name : "someone";
+    private string FatherName() => ApiSnapshots.Split(save.Pregnancy.FatherKey).Name is { Length: > 0 } name ? name : "未知角色";
 
     /// Conceived, at confirmation, with the saved father and source.
     private void RaiseConceived()
@@ -1645,13 +1645,13 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         switch (PregnancyBook.Test(save.Pregnancy, now))
         {
             case PregnancyBook.TestResult.AlreadyKnown:
-                return "You already know you're pregnant.";
+                return "已确认怀孕。";
             case PregnancyBook.TestResult.Positive:
-                host.Notify($"Positive. You're pregnant with {FatherName()}'s child.");
+                host.Notify($"阳性。你怀着 {FatherName()} 的孩子。");
                 RaiseConceived();
                 return null;
             default:
-                host.Notify("Negative. You aren't pregnant.");
+                host.Notify("阴性。未怀孕。");
                 return null;
         }
     }
@@ -1692,7 +1692,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         goals.Record(GoalKind.CravingsSatisfied);
         save.Arousal = Math.Min(100, save.Arousal + CravingBook.SatisfiedArousal);
         save.ArousalAnchorUtc = now;
-        host.Notify($"Your craving is satisfied. +{sins} Sins.");
+        host.Notify($"渴求已满足。+{sins} 罪币。");
         dirty = true;
     }
 
@@ -1709,8 +1709,8 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     public string? CompleteWelcome(WelcomeChoices choices, DateTime now)
     {
         var p = choices.Pregnancy;
-        if (save.Setup is null && choices.Setup is null) return "Choose your profile setup first.";
-        if (p.On && !p.Carry && !p.Breed) return "Choose at least one pregnancy role, or leave pregnancy off.";
+        if (save.Setup is null && choices.Setup is null) return "请先设置个人资料。";
+        if (p.On && !p.Carry && !p.Breed) return "请至少选择一种怀孕角色，或关闭怀孕功能。";
         // The persona is locked once chosen, so it's only taken when none is set yet.
         var choosing = Welcome.NeedsPersona(save);
         if (choosing && PersonaBook.Refusal(choices.Persona?.Personality, choices.Persona?.Traits ?? []) is { } personaRefusal)
@@ -1733,7 +1733,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         else if (save.Pregnancy.Enabled) PregnancyBook.Disable(save.Pregnancy);
 
         save.WelcomeVersion = Welcome.CurrentVersion;
-        host.Notify("You're all set. Everything here can be changed later in Settings, except your locked profile.");
+        host.Notify("设置完成。除已锁定的资料外，其余选项均可在设置中修改。");
         host.SaveProgress();
         return null;
     }
@@ -1765,7 +1765,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     public void DisablePregnancy()
     {
         PregnancyBook.Disable(save.Pregnancy);
-        host.Notify("Pregnancy is off.");
+        host.Notify("怀孕功能已关闭。");
         host.SaveProgress();
     }
 
@@ -1784,7 +1784,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     {
         if (ItemBook.Use(save, id, now, item => UseInstant(item, now)) is { } refusal) return refusal;
         // The test and the pill say what happened themselves.
-        if (id is not (ItemIds.PregnancyTest or ItemIds.MorningAfter)) host.Notify($"You used {ItemCatalog.Find(id)!.Name}.");
+        if (id is not (ItemIds.PregnancyTest or ItemIds.MorningAfter)) host.Notify($"已使用「{ItemCatalog.Find(id)!.Name}」。");
         goals.Record(GoalKind.ItemsUsed);
         host.SaveProgress();
         return null;
@@ -1812,9 +1812,9 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         ItemIds.HormoneTea => PregnancyBook.HormoneTea(save.Pregnancy, now),
         ItemIds.SwiftLabour => PregnancyBook.SwiftLabour(save.Pregnancy),
         ItemIds.CravingTreat => !PregnancyBook.IsConfirmed(save.Pregnancy) ? PregnancyBook.NeedsConfirmed
-            : SatisfyCraving(now) ? null : "You have no craving to satisfy right now.",
+            : SatisfyCraving(now) ? null : "当前没有需要满足的渴求。",
         ItemIds.DoNotDisturb => AddSoloTime(now),
-        _ => $"{item.Name} can't be used right now.",
+        _ => $"暂时无法使用「{item.Name}」。",
     };
 
     // ── Safeword ───────────────────────────────────────────────────────────────
@@ -1832,7 +1832,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         picker.Reset();
         landingWait.Clear();
         Status = Status with { State = SceneState.Paused, Failure = SceneFailure.Paused };
-        host.Notify("Paused: scene XP and arousal have stopped. /corr resume to continue.");
+        host.Notify("已暂停场景经验和兴奋度增长。输入 /corr resume 继续。");
         host.SaveProgress();
     }
 
@@ -1846,8 +1846,8 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         landingWait.Clear();
         heldClimax = false;
         host.Notify(hidden
-            ? "You're hidden: other players can't see you have Corruption, and scenes can't earn."
-            : "You're visible again.");
+            ? "已隐藏：其他玩家无法看到你在使用 Corruption，场景也不会产生收益。"
+            : "已恢复可见。");
         host.SaveProgress();
     }
 
@@ -1855,7 +1855,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     {
         if (!save.Paused) return;
         save.Paused = false;
-        host.Notify("Resumed.");
+        host.Notify("已继续。");
         host.SaveProgress();
     }
 
@@ -1866,7 +1866,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         PrestigeRules.Apply(save, now, balance);
         ticker.Reset();
         lastTickXp = 0;
-        host.Notify($"You prestiged. You're back at level 1 with {PrestigeRules.Label(save.Prestige, balance.StarsWithBonus)}.");
+        host.Notify($"转生成功。已回到 1 级，当前星级：{PrestigeRules.Label(save.Prestige, balance.StarsWithBonus)}。");
         host.SaveProgress();
         PayRewards();
         return null;

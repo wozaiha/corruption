@@ -43,7 +43,7 @@ public sealed class TierVisualService : IDisposable
     /// What's on the character from Corruption, for the Settings page.
     public TierVisual? Applied => appliedPregnancy ?? appliedTier;
 
-    public string AppliedText => string.Join(" and ", new[] { appliedTier, appliedPregnancy }.OfType<TierVisual>().Select(v => v.Name));
+    public string AppliedText => string.Join("、", new[] { appliedTier, appliedPregnancy }.OfType<TierVisual>().Select(v => v.Name));
 
     /// Something else changed the character after Corruption's design, so it won't be reverted.
     public bool Superseded => superseded;
@@ -98,13 +98,13 @@ public sealed class TierVisualService : IDisposable
         {
             if (!glamourer.IsAvailable)
             {
-                Problem = "Glamourer isn't available. Your choices are kept for when it's back.";
+                Problem = "Glamourer 不可用。已保留选择，恢复后生效。";
                 return false;
             }
             ownApplyUntil = now + OwnApplyWindow;
             if (!glamourer.Apply(visual.DesignId))
             {
-                Problem = $"Glamourer couldn't apply {visual.Name}. It may have been deleted.";
+                Problem = $"Glamourer 无法应用「{visual.Name}」，该设计可能已删除。";
                 return false;
             }
             appliedDesign = true;
@@ -114,12 +114,12 @@ public sealed class TierVisualService : IDisposable
 
         if (!penumbra.IsAvailable || penumbra.TryGetPlayerCollection() is not { } collection)
         {
-            Problem = "Penumbra isn't available. Your choices are kept for when it's back.";
+            Problem = "Penumbra 不可用。已保留选择，恢复后生效。";
             return false;
         }
         if (!penumbra.TrySetTemporary(collection, visual.ModDirectory, visual.Options))
         {
-            Problem = $"Penumbra couldn't apply {visual.Name}. It may have been removed.";
+            Problem = $"Penumbra 无法应用「{visual.Name}」，该模组可能已移除。";
             return false;
         }
         penumbra.TryRedrawPlayer();

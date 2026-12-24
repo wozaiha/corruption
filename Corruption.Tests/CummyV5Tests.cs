@@ -232,7 +232,7 @@ public class FullBodyTests
         Climaxes(r, 1);
         r.BobClimaxes();
         Assert.Equal([(r.Bob.Key, "fb")], r.Host.Layers);
-        Assert.Contains("You were drenched head to toe.", r.Host.Notes);
+        Assert.Contains("你已被全身覆盖。", r.Host.Notes);
         Assert.Equal(1, r.Save.Goals.Stats["FullBodyLayers"]);
         Assert.Contains("drenched", r.Save.Goals.Achievements);
     }

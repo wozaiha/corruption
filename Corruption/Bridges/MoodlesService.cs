@@ -166,7 +166,7 @@ public sealed class MoodlesService
         catch (Exception ex)
         {
             Plugin.Log.Warning($"Moodles call failed: {ex.Message}");
-            Problem = "Moodles isn't available, or is a version Corruption doesn't know.";
+            Problem = "Moodles 不可用或当前版本不兼容。";
             applied.Clear();
         }
     }
@@ -214,7 +214,7 @@ public sealed class MoodlesService
             Problem = null;
             return;
         }
-        Problem = "Moodles didn't accept Corruption's statuses. In Moodles' settings, turn on \"Allow other plugins to apply Moodles\".";
+        Problem = "Moodles 拒绝应用状态。请在其设置中开启“Allow other plugins to apply Moodles”（允许其他插件应用状态）。";
         applied.Clear();
     }
 
@@ -255,27 +255,27 @@ public sealed class MoodlesService
         var (title, description, type) = kind switch
         {
             // MoodleKind.Aroused => ($"Aroused {Roman(level)}", $"Arousal at {PlateComposer.ArousalNumber(arousal)}%.", Special),
-            MoodleKind.Aroused => ($"性欲高涨 {Roman(level)}", $"Arousal at {PlateComposer.ArousalNumber(arousal)}%.", Special),
+            MoodleKind.Aroused => ($"性欲高涨 {Roman(level)}", $"兴奋度 {PlateComposer.ArousalNumber(arousal)}%。", Special),
             MoodleKind.Marked => AsSpecial(CumStatusText.Layers(layers)),
             // MoodleKind.Watched => ("Watched", "Someone's watching the scene.", Positive),
-            MoodleKind.Watched => ("被人注视", "Someone's watching the scene.", Positive),
+            MoodleKind.Watched => ("被人注视", "有人正在旁观这场互动。", Positive),
             // MoodleKind.Bonded => ("Bonded", "In a scene with their bonded partner.", Positive),
-            MoodleKind.Bonded => ("伴侣羁绊", "In a scene with their bonded partner.", Positive),
+            MoodleKind.Bonded => ("伴侣羁绊", "正在与羁绊对象互动。", Positive),
             // MoodleKind.Refractory => ("Refractory", "Recovering after a climax.", Negative),
-            MoodleKind.Refractory => ("不应期", "Recovering after a climax.", Negative),
+            MoodleKind.Refractory => ("不应期", "高潮后恢复中。", Negative),
             // MoodleKind.Fading => ("Fading", "Their corruption is fading.", Negative),
-            MoodleKind.Fading => ("堕落消退", "Their corruption is fading.", Negative),
+            MoodleKind.Fading => ("堕落消退", "堕落进度正在衰减。", Negative),
             // MoodleKind.Fertile => ("Fertile", "Their body is ready to conceive.", Special),
-            MoodleKind.Fertile => ("易孕期", "Their body is ready to conceive.", Special),
+            MoodleKind.Fertile => ("易孕期", "当前处于易孕期。", Special),
             // MoodleKind.Pregnant => ($"Pregnant: {(level == 1 ? "first" : level == 2 ? "second" : "third")} trimester", MoodlesPlan.PregnantDescription(father), Positive),
             MoodleKind.Pregnant => ($"孕{(level == 1 ? "早" : level == 2 ? "中" : "晚")}期", MoodlesPlan.PregnantDescription(father), Positive),
             // MoodleKind.Craving => ("Craving", "Craving something only a scene can give.", Special),
-            MoodleKind.Craving => ("渴求", "Craving something only a scene can give.", Special),
+            MoodleKind.Craving => ("渴求", "渴望通过场景得到满足。", Special),
             // MoodleKind.Unsatisfied => ("Unsatisfied", "Yesterday's craving went unmet.", Negative),
-            MoodleKind.Unsatisfied => ("欲求不满", "Yesterday's craving went unmet.", Negative),
+            MoodleKind.Unsatisfied => ("欲求不满", "昨天的渴求未得到满足。", Negative),
             MoodleKind.Dripping => AsSpecial(CumStatusText.Creampie(level)),
             // _ => ("Recovering", "Recovering after giving birth.", Positive),
-            _ => ("产后恢复", "Recovering after giving birth.", Positive),
+            _ => ("产后恢复", "分娩后恢复中。", Positive),
         };
         return (TupleVersion, Ids[kind], icon ?? IconFor(kind), title, description, "", -1L, type, 1, 0, 0u, Guid.Empty, 0,
             applier, "", false);

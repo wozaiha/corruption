@@ -43,7 +43,7 @@ public static class MoodlesPlan
 
     /// The Pregnant status's description: the father by name only, never the world.
     public static string PregnantDescription(string? father)
-        => string.IsNullOrWhiteSpace(father) ? "Carrying a child." : $"Carrying {father.Trim()}'s child.";
+        => string.IsNullOrWhiteSpace(father) ? "正在孕育新生命。" : $"怀着 {father.Trim()} 的孩子。";
 
     /// Each status that applies, with its level: the Aroused step from 1 to 5, the Marked layer count, the dripping holes
     /// (pussy 1, ass 2, both 3), else 1.

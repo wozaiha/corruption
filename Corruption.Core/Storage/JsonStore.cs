@@ -27,11 +27,11 @@ public static class JsonStore
             try
             {
                 File.Move(path, backup);
-                error = $"{Path.GetFileName(path)} couldn't be read, so it was kept as {Path.GetFileName(backup)}.";
+                error = $"无法读取 {Path.GetFileName(path)}，已另存为 {Path.GetFileName(backup)}。";
             }
             catch (Exception moveEx) when (moveEx is IOException or UnauthorizedAccessException)
             {
-                error = $"{Path.GetFileName(path)} couldn't be read or backed up: {moveEx.Message}";
+                error = $"{Path.GetFileName(path)} 无法读取或备份：{moveEx.Message}";
             }
             return new T();
         }

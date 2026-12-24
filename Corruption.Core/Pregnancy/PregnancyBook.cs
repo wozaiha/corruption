@@ -116,11 +116,11 @@ public static class PregnancyBook
     /// Turns pregnancy on with these roles. A carrier's cycle starts so that today is <paramref name="startDay"/>.
     public static string? Enable(PregnancyState p, bool carry, bool breed, int startDay, DateTime now)
     {
-        if (!carry && !breed) return "Choose at least one role.";
+        if (!carry && !breed) return "请至少选择一种角色。";
         // While pregnant only breeding can change: carrying stays on, and the cycle is left as it is.
         if (IsConfirmed(p))
         {
-            if (!carry) return "You can't stop carrying while you're pregnant. Turning pregnancy off ends it.";
+            if (!carry) return "怀孕期间不能取消可怀孕角色。关闭怀孕功能会终止妊娠。";
             p.CanBreed = breed;
             return null;
         }
@@ -253,17 +253,17 @@ public static class PregnancyBook
     // ── Instant items ─────────────────────────────────────────────────────────
 
     /// What Swift Labour and a Craving Treat say without a confirmed pregnancy, secret or not.
-    public const string NeedsConfirmed = "That needs a confirmed pregnancy.";
+    public const string NeedsConfirmed = "需要先确认怀孕。";
 
     /// What a Morning-After Pill says, whether or not it ended anything.
-    public const string PillTaken = "You take the pill.";
+    public const string PillTaken = "已服药。";
 
     /// Ends a pregnancy from the last 24 hours. Works the same with nothing to end, so it can't be used as a test.
     public static string? MorningAfter(PregnancyState p, DateTime now)
     {
         if (!IsPregnant(p)) return null;
         if ((now - p.ConceivedUtc!.Value).TotalHours > MorningAfterHours)
-            return IsConfirmed(p) ? "It's been more than 24 hours since you conceived." : null;
+            return IsConfirmed(p) ? "距离受孕已超过 24 小时。" : null;
         EndPregnancy(p, now);
         ClearCraving(p);
         return null;
@@ -271,7 +271,7 @@ public static class PregnancyBook
 
     public static string? HormoneTea(PregnancyState p, DateTime now)
     {
-        if (!ShowsCycle(p, now)) return IsConfirmed(p) ? "You're pregnant." : "You don't have a cycle right now.";
+        if (!ShowsCycle(p, now)) return IsConfirmed(p) ? "你怀孕了。" : "当前没有生理周期。";
         p.CycleStartUtc = now.AddDays(-3);
         return null;
     }

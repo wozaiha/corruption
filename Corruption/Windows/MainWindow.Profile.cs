@@ -33,7 +33,7 @@ public sealed partial class MainWindow
 
         Theme.CardBox("scene", () =>
         {
-            var button = engine.IsPaused ? "Resume" : "Stop";
+            var button = engine.IsPaused ? "继续" : "停止";
             var icon = engine.IsPaused ? FontAwesomeIcon.Play : FontAwesomeIcon.HandPaper;
 
             ImGui.AlignTextToFramePadding();
@@ -41,10 +41,10 @@ public sealed partial class MainWindow
             ImGui.SameLine();
             ImGui.TextColored(color, status.State switch
             {
-                SceneState.Earning => status.Solo ? "In a scene alone" : status.Partner is { } with ? $"In a scene with {with.Name}" : "In a scene",
-                SceneState.Paused => "Paused",
+                SceneState.Earning => status.Solo ? "单人场景中" : status.Partner is { } with ? $"正在与 {with.Name} 互动" : "场景中",
+                SceneState.Paused => "已暂停",
                 SceneState.Waiting => SceneCheck.Describe(status.Failure),
-                _ => "No scene right now",
+                _ => "当前没有场景",
             });
 
             Theme.AlignRight(Theme.IconButtonWidth(icon, button));
@@ -56,12 +56,12 @@ public sealed partial class MainWindow
             {
                 scene.Pause();
             }
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip(engine.IsPaused ? "Carry on." : $"Safeword: stops XP and arousal at once. {SafewordName()}.");
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip(engine.IsPaused ? "继续吧。" : $"安全键：立即暂停经验与兴奋度增长。{SafewordName()}。");
 
             if (status.State == SceneState.Idle)
-                Theme.MutedText("Play an animation from a picked mod, close to someone else doing the same.");
+                Theme.MutedText("靠近同样在播放动作的玩家，并播放已勾选模组的动画。");
             if (!penumbra.IsAvailable)
-                ImGui.TextColored(Theme.Warning, "Penumbra is unavailable, so no acts can be detected.");
+                ImGui.TextColored(Theme.Warning, "Penumbra 不可用，无法检测动作。");
 
             if (status.Act is { } act)
             {
@@ -73,45 +73,45 @@ public sealed partial class MainWindow
                 }
                 if (status.Fatigue < 1)
                 {
-                    Theme.NextPill($"Fatigue {status.Fatigue:P0}", Theme.Warning);
+                    Theme.NextPill($"疲劳度 {status.Fatigue:P0}", Theme.Warning);
                 }
                 if (Arousal.InRefractory(save, DateTime.UtcNow))
                 {
-                    Theme.NextPill("Recovering", Theme.PinkSoft);
+                    Theme.NextPill("恢复中", Theme.PinkSoft);
                 }
                 if (act.Solo)
                 {
                     var left = engine.SoloSecondsLeft(DateTime.UtcNow);
-                    Theme.NextPill(left > 0 ? $"{Math.Ceiling(left / 60):0} min alone left today" : "No solo time left today",
+                    Theme.NextPill(left > 0 ? $"今日单人时长剩余 {Math.Ceiling(left / 60):0} 分钟" : "今日单人时长已用完",
                         left > 0 ? Theme.VioletSoft : Theme.Warning);
                     if (ImGui.IsItemHovered())
-                        ImGui.SetTooltip("This mod counts alone: half the XP, up to your solo time each day. With a partner it counts as usual.");
+                        ImGui.SetTooltip("此模组允许单人收益：经验减半，每日有时长限制。与伴侣互动时正常计算。");
                 }
             }
 
             DrawExcludeCurrent(engine);
             if (status.Act is null && status.Excluded is null && detector.NotServed is { } notServed)
             {
-                ImGui.TextColored(Theme.Warning, "Your animation isn't being detected.");
+                ImGui.TextColored(Theme.Warning, "未检测到你的动画。");
                 Theme.MutedWrapped(notServed);
             }
             if (status.State != SceneState.Earning)
             {
-                if (ImGui.SmallButton("Copy details"))
+                if (ImGui.SmallButton("复制详情"))
                 {
                     ImGui.SetClipboardText(detector.Details(PoseReader.Describe(Plugin.ObjectTable.LocalPlayer)));
-                    Notifier.Info("Copied. Send it with your bug report.");
+                    Notifier.Info("已复制，请随问题报告一并发送。");
                 }
                 if (ImGui.IsItemHovered())
-                    ImGui.SetTooltip("Not counting? Play the animation, then copy this: it says what Corruption sees, for a bug report.");
+                    ImGui.SetTooltip("未计入？播放动画时复制检测详情，用于反馈问题。");
             }
             DrawLickClean(engine, null);
             if (status.State == SceneState.Earning) DrawContact(status);
             FinishControls.Draw(engine, settings, -1, compact: false);
             if (status.State == SceneState.Earning) DrawBonuses(engine);
             if (status.State == SceneState.Waiting && status.Failure == SceneFailure.SoloBudgetSpent)
-                Theme.MutedWrapped("A partner with Corruption in an act can still make it a scene, at the full rate.");
-            if (status.State == SceneState.Waiting && ImGui.TreeNode("Scene checks"))
+                Theme.MutedWrapped("如果使用 Corruption 的伴侣正在进行动作，仍可建立场景并获得完整收益。");
+            if (status.State == SceneState.Waiting && ImGui.TreeNode("场景条件"))
             {
                 DrawConditions(status);
                 ImGui.TreePop();
@@ -123,9 +123,9 @@ public sealed partial class MainWindow
     private void DrawContact(SceneStatus status)
     {
         if (!settings.ShowContact || scene.Contact is not { Contact: { } contact } state) return;
-        var rhythm = state.Strokes >= 1 ? $", {state.Strokes:0} strokes a minute" : ", holding still";
+        var rhythm = state.Strokes >= 1 ? $"，每分钟 {state.Strokes:0} 次" : "，保持静止";
         ImGui.TextColored(Theme.PinkSoft, ContactText.Describe(contact, status.Partner?.Name) + rhythm);
-        Theme.GradientBar((float)contact.Depth, Theme.VioletDeep, Theme.Pink, $"{contact.Depth:P0} deep");
+        Theme.GradientBar((float)contact.Depth, Theme.VioletDeep, Theme.Pink, $"深度 {contact.Depth:P0}");
     }
 
     /// Only the bonuses in effect, so a plain scene stays plain.
@@ -137,17 +137,17 @@ public sealed partial class MainWindow
         var factors = status.Factors;
 
         var perTick = balance.TickXp * factors.Total * (save.Setup?.XpMultiplier ?? 1);
-        Theme.Pill($"{perTick:0.#} XP per tick", Theme.Pink);
-        Bonus("Your tier", factors.Level, Theme.Violet);
-        Bonus("Partner's tier", factors.Partner, Theme.PinkSoft);
-        Bonus(status.Watchers == 1 ? "1 watcher" : $"{status.Watchers} watchers", factors.Watchers, Theme.Pink);
-        Bonus($"{save.StreakDays} day streak", factors.Streak, Theme.Good);
-        Bonus("Bonded", factors.Bonded, Theme.Pink);
-        var layers = engine.LayersWorn == 1 ? "1 layer" : $"{engine.LayersWorn} layers";
-        Bonus(engine.DrippingHoles.Count > 0 ? $"{layers}, dripping" : layers, factors.Marked, Theme.PinkSoft);
+        Theme.Pill($"每次结算 {perTick:0.#} 经验", Theme.Pink);
+        Bonus("你的阶段", factors.Level, Theme.Violet);
+        Bonus("伴侣的阶段", factors.Partner, Theme.PinkSoft);
+        Bonus(status.Watchers == 1 ? "1 人旁观" : $"{status.Watchers} 人旁观", factors.Watchers, Theme.Pink);
+        Bonus($"连续 {save.StreakDays} 天", factors.Streak, Theme.Good);
+        Bonus("已缔结羁绊", factors.Bonded, Theme.Pink);
+        var layers = engine.LayersWorn == 1 ? "1 层" : $"{engine.LayersWorn} 层";
+        Bonus(engine.DrippingHoles.Count > 0 ? $"{layers}，滴漏中" : layers, factors.Marked, Theme.PinkSoft);
         Bonus(PrestigeRules.Label(save.Prestige, balance.StarsWithBonus), factors.Prestige, Theme.Warning);
-        Bonus($"Indulgence {save.IndulgenceRank}", factors.Indulgence, Theme.Pink);
-        Bonus(TitleBook.Equipped(save)?.Name ?? "Title", factors.Title, Theme.Warning);
+        Bonus($"放纵 {save.IndulgenceRank}", factors.Indulgence, Theme.Pink);
+        Bonus(TitleBook.Equipped(save)?.Name ?? "称号", factors.Title, Theme.Warning);
         // A title whose bonus isn't scene XP still shows, so the player can see it's working.
         if (TitleBook.Equipped(save) is { IsCosmetic: false } title && factors.Title <= 1)
         {
@@ -156,17 +156,17 @@ public sealed partial class MainWindow
         }
         if (status.Partner is { } partner && engine.HasChemistryWith(partner))
         {
-            Theme.NextPill($"Chemistry x{PersonaCatalog.ChemistryXp:0.##}", Theme.Pink);
+            Theme.NextPill($"契合度 ×{PersonaCatalog.ChemistryXp:0.##}", Theme.Pink);
         }
         if (engine.IsPentUp)
         {
-            Theme.NextPill($"Pent Up, {Math.Ceiling(save.PentUpSecondsLeft / 60):0}m left", Theme.Warning);
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"A day without a scene: ×{PersonaCatalog.PentUpXp:0.##} XP until you've had more time in scenes.");
+            Theme.NextPill($"压抑，剩余 {Math.Ceiling(save.PentUpSecondsLeft / 60):0} 分钟", Theme.Warning);
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"一天没有参与场景：经验 ×{PersonaCatalog.PentUpXp:0.##}，继续参与一段时间后恢复。");
         }
         if (engine.LastRhythmFactor > 1)
         {
-            Theme.NextPill($"Rhythm +{engine.LastRhythmFactor - 1:P0} arousal", Theme.Pink);
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"Arousal builds faster from {balance.RhythmFrom:0} strokes a minute, and fastest from {balance.RhythmFull:0}.");
+            Theme.NextPill($"节奏：兴奋度 +{engine.LastRhythmFactor - 1:P0}", Theme.Pink);
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"每分钟达到 {balance.RhythmFrom:0} 次时兴奋度增长加快，达到 {balance.RhythmFull:0} 次时最快。");
         }
         var moon = engine.MoonAt(DateTime.UtcNow);
         if (moon.IsEvent)
@@ -182,17 +182,17 @@ public sealed partial class MainWindow
         if (engine.Save.LastScene is not { } last || engine.Status.SceneStartedUtc is not null) return;
         Theme.CardBox("lastScene", () =>
         {
-            Theme.Heading(FontAwesomeIcon.History, "Last scene");
+            Theme.Heading(FontAwesomeIcon.History, "上次场景");
             foreach (var line in SceneSummaries.Lines(last)) ImGui.TextUnformatted(line);
-            Theme.MutedText($"Ended {Ago(DateTime.UtcNow - last.EndedUtc)}");
+            Theme.MutedText($"结束于 {Ago(DateTime.UtcNow - last.EndedUtc)}");
         });
     }
 
     private static string Ago(TimeSpan span)
-        => span.TotalMinutes < 1 ? "just now"
-            : span.TotalHours < 1 ? $"{(int)span.TotalMinutes}m ago"
-            : span.TotalDays < 1 ? $"{(int)span.TotalHours}h ago"
-            : $"{(int)span.TotalDays}d ago";
+        => span.TotalMinutes < 1 ? "刚刚"
+            : span.TotalHours < 1 ? $"{(int)span.TotalMinutes} 分钟前"
+            : span.TotalDays < 1 ? $"{(int)span.TotalHours} 小时前"
+            : $"{(int)span.TotalDays} 天前";
 
     private static void Bonus(string label, double factor, Vector4 color)
     {
@@ -207,14 +207,14 @@ public sealed partial class MainWindow
 
         Theme.CardBox("profile", () =>
         {
-            Theme.Heading(FontAwesomeIcon.Star, "Your profile");
+            Theme.Heading(FontAwesomeIcon.Star, "你的资料");
 
-            Theme.Pill(setup.Difficulty.ToString(), Theme.Pink);
+            Theme.Pill(WelcomeWindow.DifficultyNames[(int)setup.Difficulty], Theme.Pink);
             ImGui.SameLine();
             ImGui.AlignTextToFramePadding();
             Theme.MutedWrapped(ProfileSetup.Describe(setup.Difficulty));
 
-            Theme.Pill($"Decay: {setup.Decay}", Theme.Violet);
+            Theme.Pill($"衰减：{WelcomeWindow.DecayNames[(int)setup.Decay]}", Theme.Violet);
             ImGui.SameLine();
             ImGui.AlignTextToFramePadding();
             Theme.MutedWrapped(ProfileSetup.Describe(setup.Decay));
@@ -224,37 +224,37 @@ public sealed partial class MainWindow
             ImGuiHelpers.ScaledDummy(2f);
             Theme.Icon(FontAwesomeIcon.Lock, Theme.Faint);
             ImGui.SameLine();
-            Theme.MutedWrapped("These are locked until you reset your profile in Settings.");
+            Theme.MutedWrapped("这些选项已锁定，在设置中重置资料后才能修改。");
 
             // Climax mode and arousal gain aren't locked: change them whenever.
             ImGuiHelpers.ScaledDummy(4f);
             Theme.Icon(FontAwesomeIcon.SlidersH, Theme.PinkSoft);
             ImGui.SameLine();
-            ImGui.TextColored(Theme.PinkSoft, "Change any time");
+            ImGui.TextColored(Theme.PinkSoft, "可随时修改");
 
             ImGui.AlignTextToFramePadding();
-            Theme.MutedText("Climax");
+            Theme.MutedText("高潮");
             ImGui.SameLine(110 * Scale);
             var climax = setup.AutoClimax ? 0 : 1;
-            if (Theme.Choice("profileClimax", ["Automatic at 100", "By hand only"], ref climax)) engine.SetAutoClimax(climax == 0);
+            if (Theme.Choice("profileClimax", ["达到 100 时自动触发", "仅手动"], ref climax)) engine.SetAutoClimax(climax == 0);
             Theme.MutedWrapped(setup.AutoClimax
-                ? "You climax when arousal reaches 100, or earlier with /corr climax."
-                : "Only /corr climax does it, from 70 arousal. Arousal holds at 100 until you do, which edging goals need.");
+                ? "兴奋度达到 100 时自动高潮，也可输入 /corr climax 提前触发。"
+                : "兴奋度达到 70 后仅可用 /corr climax 手动触发。未触发时最高保持在 100。");
 
             ImGui.AlignTextToFramePadding();
-            Theme.MutedText("Arousal gain");
+            Theme.MutedText("兴奋度增长倍率");
             ImGui.SameLine(110 * Scale);
             var gain = (float)setup.ArousalGain;
             ImGui.SetNextItemWidth(200 * Scale);
             ImGui.SliderFloat("##profileGain", ref gain, (float)ProfileSetup.MinArousalGain, (float)ProfileSetup.MaxArousalGain, "%.2fx");
             if (ImGui.IsItemDeactivatedAfterEdit()) engine.SetArousalGain(gain);
             else if (ImGui.IsItemActive()) setup.ArousalGain = Math.Round(gain, 2);
-            Theme.MutedWrapped($"About {ClimaxMinutes(setup.ArousalGain):0.#} minutes to climax in a quiet scene.");
+            Theme.MutedWrapped($"平稳场景中约需 {ClimaxMinutes(setup.ArousalGain):0.#} 分钟达到高潮。");
 
             ImGuiHelpers.ScaledDummy(2f);
-            Theme.Pill($"{save.SeenPartners.Count} partners met", Theme.PinkSoft);
-            Theme.NextPill($"{save.SeenActs.Count} animations tried", Theme.Violet);
-            Theme.NextPill(save.StreakDays == 1 ? "1 day streak" : $"{save.StreakDays} day streak", Theme.Good);
+            Theme.Pill($"遇到 {save.SeenPartners.Count} 名伴侣", Theme.PinkSoft);
+            Theme.NextPill($"尝试 {save.SeenActs.Count} 种动画", Theme.Violet);
+            Theme.NextPill(save.StreakDays == 1 ? "连续 1 天" : $"连续 {save.StreakDays} 天", Theme.Good);
         });
     }
 
@@ -263,21 +263,21 @@ public sealed partial class MainWindow
     {
         ImGuiHelpers.ScaledDummy(2f);
         var personality = PersonaBook.Personality(save);
-        Theme.Pill(save.Setup?.Personality is null ? "Personality: not chosen yet" : $"Personality: {personality.Name}", Theme.Violet);
+        Theme.Pill(save.Setup?.Personality is null ? "性格：尚未选择" : $"性格：{personality.Name}", Theme.Violet);
         ImGui.SameLine();
         ImGui.AlignTextToFramePadding();
         Theme.MutedWrapped(personality.Upside.Length == 0
-            ? save.Setup?.Personality is null ? "Plays as Easygoing until you choose, in the welcome window." : "No bonus and no drawback"
-            : $"{personality.Upside}. {personality.Downside}.");
+            ? save.Setup?.Personality is null ? "在欢迎向导中选择性格前，默认使用“随和”。" : "无加成，无惩罚"
+            : $"{personality.Upside}。{personality.Downside}。");
         foreach (var trait in PersonaBook.Traits(save))
         {
             var active = PersonaBook.IsActive(save, trait);
             Theme.Pill(trait.Name, active ? Theme.PinkSoft : Theme.Faint);
             ImGui.SameLine();
             ImGui.AlignTextToFramePadding();
-            Theme.MutedWrapped(active ? $"{trait.Upside}. {trait.Downside}."
-                : trait.Role == ItemRole.Carry ? "Needs the carry role: turn pregnancy on as a carrier in Settings."
-                : "Needs the breed role: turn pregnancy on as a breeder in Settings.");
+            Theme.MutedWrapped(active ? $"{trait.Upside}。{trait.Downside}。"
+                : trait.Role == ItemRole.Carry ? "需要可怀孕角色，请在设置中开启。"
+                : "需要可使人受孕角色，请在设置中开启。");
         }
     }
 
@@ -288,7 +288,7 @@ public sealed partial class MainWindow
         {
             Theme.Icon(FontAwesomeIcon.HandPaper, Theme.Danger);
             ImGui.SameLine();
-            ImGui.TextColored(Theme.Danger, "Paused");
+            ImGui.TextColored(Theme.Danger, "已暂停");
             return;
         }
 
@@ -308,7 +308,7 @@ public sealed partial class MainWindow
         var spent = status.Failure == SceneFailure.SoloBudgetSpent;
         Theme.Icon(spent ? FontAwesomeIcon.TimesCircle : FontAwesomeIcon.CheckCircle, spent ? Theme.Warning : Theme.Good);
         ImGui.SameLine();
-        ImGui.TextColored(spent ? Theme.Warning : Theme.Text, "Or alone, with solo time left today");
+        ImGui.TextColored(spent ? Theme.Warning : Theme.Text, "或单人且今日仍有可用时长");
     }
 
     private string SafewordName()

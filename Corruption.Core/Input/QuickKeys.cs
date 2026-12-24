@@ -58,7 +58,7 @@ public static class QuickKeys
     /// Sets an action's key, or takes it off when it has none. Null when done, otherwise why not.
     public static string? Set(Dictionary<QuickAction, KeyCombo> keys, KeyCombo safeword, QuickAction action, KeyCombo combo)
     {
-        if (safeword.IsPressedBy(combo)) return "That's your safeword. Pick another key, or change the safeword first.";
+        if (safeword.IsPressedBy(combo)) return "这是安全键。请选择其他按键，或先修改安全键。";
         keys[action] = combo;
         return null;
     }

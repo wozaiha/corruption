@@ -14,7 +14,7 @@ namespace Corruption.Windows;
 /// Status and timers, prestige, bonds and the bridges.
 public sealed partial class MainWindow
 {
-    private static readonly string[] VisualKindNames = ["Nothing", "Glamourer design", "Penumbra mod"];
+    private static readonly string[] VisualKindNames = ["无", "Glamourer 设计", "Penumbra 模组"];
     private static readonly Tier[] VisualTiers = Enum.GetValues<Tier>().Where(t => t != Tier.Pure).ToArray();
 
     private bool confirmingPrestige;
@@ -34,48 +34,48 @@ public sealed partial class MainWindow
         var times = ProfileTimers.Compute(save, now);
         var (name, color) = status switch
         {
-            ProfileStatus.Earning => ("Earning", Theme.Good),
-            ProfileStatus.Waiting => ("Waiting", Theme.Warning),
-            ProfileStatus.Paused => ("Paused", Theme.Danger),
-            ProfileStatus.Hidden => ("Hidden", Theme.Muted),
-            ProfileStatus.Fading => ("Fading", Theme.Warning),
-            ProfileStatus.NeedsSetup => ("Setup needed", Theme.Muted),
-            _ => ("Idle", Theme.VioletSoft),
+            ProfileStatus.Earning => ("收益中", Theme.Good),
+            ProfileStatus.Waiting => ("等待中", Theme.Warning),
+            ProfileStatus.Paused => ("已暂停", Theme.Danger),
+            ProfileStatus.Hidden => ("已隐藏", Theme.Muted),
+            ProfileStatus.Fading => ("衰减中", Theme.Warning),
+            ProfileStatus.NeedsSetup => ("待设置", Theme.Muted),
+            _ => ("空闲", Theme.VioletSoft),
         };
 
         Theme.CardBox("status", () =>
         {
-            Theme.Heading(FontAwesomeIcon.Clock, "Status");
+            Theme.Heading(FontAwesomeIcon.Clock, "状态");
             ImGui.SameLine();
             Theme.StatusPill(name, color);
 
             Theme.Icon(FontAwesomeIcon.Heart, Theme.PinkSoft);
             ImGui.SameLine();
-            if (times.SinceLastScene is { } since) ImGui.TextUnformatted($"Last scene {ProfileTimers.Describe(since)} ago");
-            else Theme.MutedText("No scenes yet since setup");
+            if (times.SinceLastScene is { } since) ImGui.TextUnformatted($"上次场景：{ProfileTimers.Describe(since)}前");
+            else Theme.MutedText("设置后尚未开始过场景");
 
             Theme.Icon(FontAwesomeIcon.HourglassHalf, times.Fading ? Theme.Warning : Theme.Violet);
             ImGui.SameLine();
-            if (times.DecayOff) Theme.MutedText("Decay is off: your corruption never fades");
+            if (times.DecayOff) Theme.MutedText("已关闭衰减：堕落进度不会减少");
             else if (times.Fading && times.UntilNextFade is { } next)
-                ImGui.TextColored(Theme.Warning, $"Fading. Next fade in {ProfileTimers.Describe(next)}. A scene stops it.");
-            else if (times.UntilDecay is { } until) ImGui.TextUnformatted($"Decay starts in {ProfileTimers.Describe(until)}");
-            else Theme.MutedText("Decay starts after your first scene");
+                ImGui.TextColored(Theme.Warning, $"正在衰减，{ProfileTimers.Describe(next)}后再次扣减。参与场景即可停止。");
+            else if (times.UntilDecay is { } until) ImGui.TextUnformatted($"{ProfileTimers.Describe(until)}后开始衰减");
+            else Theme.MutedText("首次场景后才会开始衰减");
             if (times.AbsolvedFor is { } absolved)
             {
                 Theme.Icon(FontAwesomeIcon.Dove, Theme.Good);
                 ImGui.SameLine();
-                ImGui.TextColored(Theme.Good, $"Absolved for {ProfileTimers.Describe(absolved)}: nothing fades until then");
+                ImGui.TextColored(Theme.Good, $"赦免剩余 {ProfileTimers.Describe(absolved)}，期间不会衰减");
             }
 
             var wallet = save.Wallet;
             Theme.Icon(FontAwesomeIcon.Gem, Theme.PinkSoft);
             ImGui.SameLine();
-            ImGui.TextUnformatted($"{wallet.Sins} Sins");
+            ImGui.TextUnformatted($"{wallet.Sins} 枚罪币");
             ImGui.SameLine();
             Theme.MutedWrapped(wallet.CheckInStreak > 1
-                ? $"Checked in {wallet.CheckInStreak} days in a row. Scenes pay 1 Sin a minute."
-                : "Scenes pay 1 Sin a minute.");
+                ? $"已连续签到 {wallet.CheckInStreak} 天。场景每分钟获得 1 枚罪币。"
+                : "场景每分钟获得 1 枚罪币。");
         }, stripe: color);
     }
 
@@ -89,7 +89,7 @@ public sealed partial class MainWindow
 
         Theme.CardBox("prestige", () =>
         {
-            Theme.Heading(FontAwesomeIcon.Star, "Prestige");
+            Theme.Heading(FontAwesomeIcon.Star, "转生");
             if (save.Prestige > 0)
             {
                 Theme.Pill(PrestigeRules.Label(save.Prestige, balance.StarsWithBonus), Theme.Warning);
@@ -97,25 +97,25 @@ public sealed partial class MainWindow
                 ImGui.AlignTextToFramePadding();
                 var bonus = PrestigeRules.Factor(save.Prestige, balance) - 1;
                 Theme.MutedText(save.Prestige > balance.StarsWithBonus
-                    ? $"+{bonus:P0} XP, the most stars can give. The rest are for show."
-                    : $"+{bonus:P0} XP on every tick, for good.");
+                    ? $"经验 +{bonus:P0}，已达到星级加成上限，更多星星仅供展示。"
+                    : $"每次结算经验永久增加 {bonus:P0}。");
             }
             if (!atCap) return;
 
-            Theme.MutedWrapped("Start again at level 1 with no XP or arousal, for a star and +5% XP for good. Your stats, achievements, streak, setup and bond stay.");
+            Theme.MutedWrapped("等级重置为 1，经验和兴奋度清零，获得一颗星及永久 5% 经验加成。统计、成就、连续记录、设置和羁绊均保留。");
             if (!confirmingPrestige)
             {
-                if (Theme.PrimaryButton(FontAwesomeIcon.Star, "Prestige")) confirmingPrestige = true;
+                if (Theme.PrimaryButton(FontAwesomeIcon.Star, "转生")) confirmingPrestige = true;
                 return;
             }
-            ImGui.TextColored(Theme.Warning, "Back to level 1 now?");
-            if (Theme.DangerButton(FontAwesomeIcon.Star, "Yes, prestige"))
+            ImGui.TextColored(Theme.Warning, "现在重回 1 级？");
+            if (Theme.DangerButton(FontAwesomeIcon.Star, "确认转生"))
             {
                 if (engine.Prestige(DateTime.UtcNow) is { } refusal) Notifier.Info(refusal);
                 confirmingPrestige = false;
             }
             ImGui.SameLine();
-            if (ImGui.Button("Cancel##prestige")) confirmingPrestige = false;
+            if (ImGui.Button("取消##prestige")) confirmingPrestige = false;
         }, stripe: Theme.Warning);
     }
 
@@ -131,7 +131,7 @@ public sealed partial class MainWindow
 
         Theme.CardBox("bond", () =>
         {
-            Theme.Heading(FontAwesomeIcon.Link, $"Bonds ({entries.Count}/{BondBook.MaxBonds})");
+            Theme.Heading(FontAwesomeIcon.Link, $"羁绊（{entries.Count}/{BondBook.MaxBonds}）");
             foreach (var bond in entries.ToList())
             {
                 ImGui.PushID(bond.Key);
@@ -140,10 +140,10 @@ public sealed partial class MainWindow
                 {
                     ImGui.TextColored(Theme.PinkSoft, NameOf(bond.Key));
                     ImGui.SameLine();
-                    Theme.Pill($"Bond level {bond.Level}", Theme.Pink);
+                    Theme.Pill($"羁绊等级 {bond.Level}", Theme.Pink);
                 }
-                else ImGui.TextUnformatted($"Waiting for {NameOf(bond.Key)} to bond back");
-                var label = bond.Formed ? "Unbond" : "Withdraw";
+                else ImGui.TextUnformatted($"等待 {NameOf(bond.Key)} 回应羁绊申请");
+                var label = bond.Formed ? "解除羁绊" : "撤回";
                 Theme.AlignRight(Theme.IconButtonWidth(FontAwesomeIcon.Unlink, label));
                 if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Unlink, label)) engine.Unbond(bond.Key);
                 if (bond.Formed)
@@ -158,12 +158,12 @@ public sealed partial class MainWindow
                     {
                         Theme.Icon(FontAwesomeIcon.Lock, Theme.Faint);
                         ImGui.SameLine();
-                        Theme.MutedWrapped($"Level {bond.Level + 1} in {ProfileTimers.Describe(next)} of scenes together: {BondLevels.QuirkOf(bond.Level + 1)}");
+                        Theme.MutedWrapped($"升至 {bond.Level + 1} 级还需共同互动 {ProfileTimers.Describe(next)}：{BondLevels.QuirkOf(bond.Level + 1)}");
                     }
                 }
                 ImGui.PopID();
             }
-            Theme.MutedWrapped("Each bond levels with your time together, and its quirks only apply with that partner.");
+            Theme.MutedWrapped("共同互动可提升羁绊等级，羁绊效果仅对相应伴侣生效。");
         }, stripe: Theme.Pink);
     }
 
@@ -173,12 +173,12 @@ public sealed partial class MainWindow
         var bonds = engine.Bonds;
         if (bonds.IsBondedWith(key))
         {
-            Theme.Pill(nearby.Extra is null ? "Bonded (their Corruption can't show bonds)" : "Bonded", Theme.Pink);
+            Theme.Pill(nearby.Extra is null ? "已缔结羁绊（对方的版本无法显示羁绊）" : "已缔结羁绊", Theme.Pink);
             return;
         }
         if (bonds.IsRequesting(key))
         {
-            Theme.Pill("Bond asked, waiting", Theme.PinkSoft);
+            Theme.Pill("已申请，等待回应", Theme.PinkSoft);
             return;
         }
         if (nearby.Extra is null) return;
@@ -186,20 +186,35 @@ public sealed partial class MainWindow
         var wants = bonds.WantsToBond.Contains(key);
         if (wants)
         {
-            ImGui.TextColored(Theme.PinkSoft, "Wants to bond with you");
+            ImGui.TextColored(Theme.PinkSoft, "希望与你缔结羁绊");
             ImGui.SameLine();
         }
         if (bonds.IsFull)
         {
-            Theme.MutedText($"You have {BondBook.MaxBonds} bonds and requests");
+            Theme.MutedText($"羁绊和申请已达上限 {BondBook.MaxBonds} 个");
             return;
         }
-        if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Link, wants ? $"Bond back##{key}" : $"Bond##{key}")
+        if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Link, wants ? $"接受羁绊##{key}" : $"缔结羁绊##{key}")
             && engine.RequestBond(nearby.Player) is { } refusal)
             Notifier.Info(refusal);
     }
 
     // ── Settings: bridges ────────────────────────────────────────────────────
+
+    // Display only. IPC names and return values remain unchanged.
+    private static string CallText(string value) => value switch
+    {
+        "Climax" => "触发高潮", "AddArousal" => "调整兴奋度",
+        "ForceCreampie on" => "开启强制内射", "ForceCreampie off" => "关闭强制内射",
+        "wrong-thread" => "线程错误", "error" => "错误", "not-allowed" => "未授权",
+        "not-set-up" => "未完成设置", "no-character" => "未登录", "paused" => "已暂停",
+        "excluded" => "已排除", "bred" => "已判定", "pregnancy-off" => "怀孕功能已关闭",
+        "cant-carry" => "无法怀孕", "pregnant" => "已怀孕", "recovering" => "恢复中",
+        "protected" => "避孕中", "hidden" => "已隐藏", "not-a-breeder" => "未开启使人受孕",
+        "too-soon" => "间隔过短", "ok" => "成功", "limited" => "受限",
+        "refractory" => "不应期", "climaxed" => "已高潮", "too-low" => "兴奋度不足",
+        "no-scene" => "不在场景中", _ => value.Replace("Breed ×", "使人受孕 ×"),
+    };
 
     private void DrawBridges(SceneEngine engine)
     {
@@ -217,29 +232,29 @@ public sealed partial class MainWindow
         var consent = engine.Save.PluginConsent;
         Theme.CardBox("otherPlugins", () =>
         {
-            Theme.Heading(FontAwesomeIcon.Plug, "Other plugins");
-            Theme.MutedWrapped("Other plugins can always read your level, arousal, scene, cycle and pregnancy through Corruption's plugin API. Turning this on lets them act on you too. It's off until you do, for this character only.");
+            Theme.Heading(FontAwesomeIcon.Plug, "其他插件");
+            Theme.MutedWrapped("其他插件始终可以通过 API 读取你的等级、兴奋度、场景、周期和怀孕状态。开启后还可主动操作当前角色。此权限默认关闭，仅对当前角色生效。");
             var allowed = consent.Allowed;
-            if (ImGui.Checkbox("Let other plugins control Corruption", ref allowed))
+            if (ImGui.Checkbox("允许其他插件控制 Corruption", ref allowed))
             {
                 consent.Allowed = allowed;
                 scene.SaveProgress();
             }
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("Plugins can breed you as if a named player did, make a partner's climax always creampie your pussy, change your arousal (up to 25 at a time and 60 a minute each), and make you climax as /corr climax would. Your pregnancy settings, items and Cummy blocks still decide.");
+                ImGui.SetTooltip("其他插件可以指定玩家使你受孕、让伴侣高潮时总是阴道内射、改变你的兴奋度（每个插件每次最多 25 点，每分钟最多 60 点），或按 /corr climax 的规则触发高潮。怀孕设置、物品和 Cummy 屏蔽仍然生效。");
 
             if (engine.ForcesCreampies)
-                ImGui.TextColored(Theme.Warning, $"Always creampie on, by {string.Join(", ", engine.CreampieForcers)}: your climaxes in a scene fill your partner's pussy, and can get them pregnant.");
+                ImGui.TextColored(Theme.Warning, $"已启用必定内射，来源：{string.Join(", ", engine.CreampieForcers)}。你在场景中高潮时会在伴侣阴道内射，可能导致受孕。");
 
             var calls = engine.PluginCalls;
             if (calls.Count == 0)
             {
-                Theme.MutedText("No plugin has tried anything this session.");
+                Theme.MutedText("本次登录尚无插件尝试操作。");
                 return;
             }
-            Theme.MutedText("This session:");
+            Theme.MutedText("本次登录：");
             foreach (var call in calls)
-                Theme.MutedText($"{call.AtUtc.ToLocalTime():HH:mm:ss}  {call.Plugin}: {call.Call}, {call.Outcome}");
+                Theme.MutedText($"{call.AtUtc.ToLocalTime():HH:mm:ss}  {call.Plugin}：{CallText(call.Call)}，{CallText(call.Outcome)}");
         });
     }
 
@@ -248,24 +263,24 @@ public sealed partial class MainWindow
         var save = engine.Save;
         Theme.CardBox("visuals", () =>
         {
-            Theme.Heading(FontAwesomeIcon.Magic, "Tier visuals");
+            Theme.Heading(FontAwesomeIcon.Magic, "阶段外观");
             var enabled = settings.TierVisualsEnabled;
-            if (ImGui.Checkbox("Change how I look at each tier", ref enabled)) bridges.SetTierVisualsEnabled(enabled);
+            if (ImGui.Checkbox("随阶段改变我的外观", ref enabled)) bridges.SetTierVisualsEnabled(enabled);
             ImGui.SameLine();
             var paused = settings.RemoveVisualWhilePaused;
-            if (ImGui.Checkbox("Remove while paused", ref paused))
+            if (ImGui.Checkbox("暂停期间移除", ref paused))
             {
                 settings.RemoveVisualWhilePaused = paused;
                 settings.Save();
             }
-            Theme.MutedWrapped("Synced players see these like any other change to your look, whether or not they have Corruption.");
+            Theme.MutedWrapped("无论是否安装 Corruption，与你同步的玩家都能看到这些外观变化。");
 
             var visuals = bridges.Visuals;
             if (visuals.Problem is { } problem) ImGui.TextColored(Theme.Warning, problem);
             else if (visuals.Applied is not null)
                 Theme.MutedText(visuals.Superseded
-                    ? $"On now: {visuals.AppliedText}. Something else changed your look since, so Corruption won't undo it."
-                    : $"On now: {visuals.AppliedText}");
+                    ? $"当前应用：{visuals.AppliedText}。外观随后被其他来源修改，本插件不会撤销。"
+                    : $"当前应用：{visuals.AppliedText}");
 
             var slots = VisualSlots(save);
             foreach (var slot in slots)
@@ -273,22 +288,22 @@ public sealed partial class MainWindow
                 slot.Store.TryGetValue(slot.Key, out var choice);
                 ImGui.TextColored(slot.Color, slot.Label);
                 ImGui.SameLine(150 * Scale);
-                Theme.MutedWrapped(choice is null ? "Nothing" : $"{(choice.Kind == VisualKind.Glamourer ? "Design" : "Mod")}: {choice.Name}{OptionsText(choice)}");
+                Theme.MutedWrapped(choice is null ? "无" : $"{(choice.Kind == VisualKind.Glamourer ? "设计" : "模组")}: {choice.Name}{OptionsText(choice)}");
             }
             if (save.Pregnancy.Enabled && save.Pregnancy.CanCarry)
-                Theme.MutedWrapped("A trimester's visual goes on over your tier's while you're in that trimester, in place of the pregnancy belly from the Pregnancy settings, and comes off at the birth.");
+                Theme.MutedWrapped("孕期外观会在对应孕期覆盖当前阶段外观，取代怀孕设置中的孕肚，分娩后移除。");
 
             ImGuiHelpers.ScaledDummy(2f);
             var names = slots.Select(slot => slot.Label).ToArray();
             ImGui.SetNextItemWidth(160 * Scale);
-            if (ImGui.Combo("Visual to change", ref visualTier, names, names.Length)) visualFilter = "";
+            if (ImGui.Combo("要更换的外观", ref visualTier, names, names.Length)) visualFilter = "";
             var editing = slots[Math.Clamp(visualTier, 0, slots.Count - 1)];
             if (Theme.Choice("visualKind", VisualKindNames, ref visualKind)) visualFilter = "";
 
             switch (visualKind)
             {
                 case 0:
-                    if (editing.Store.ContainsKey(editing.Key) && ImGui.Button($"Clear {editing.Label}'s visual"))
+                    if (editing.Store.ContainsKey(editing.Key) && ImGui.Button($"清除「{editing.Label}」的外观"))
                         SetVisual(editing, null);
                     break;
                 case 1:
@@ -309,10 +324,10 @@ public sealed partial class MainWindow
 
     private static List<VisualSlot> VisualSlots(CharacterSave save)
     {
-        var slots = VisualTiers.Select(t => new VisualSlot(save.TierVisuals, t.ToString(), t.ToString(), Theme.TierColor(t))).ToList();
+        var slots = VisualTiers.Select(t => new VisualSlot(save.TierVisuals, t.ToString(), Zh.Stage(t), Theme.TierColor(t))).ToList();
         if (save.Pregnancy.Enabled && save.Pregnancy.CanCarry)
             foreach (var trimester in PregnancyVisualPlan.Keys)
-                slots.Add(new VisualSlot(save.Pregnancy.Visuals, trimester, $"{trimester} trimester", Theme.Pink));
+                slots.Add(new VisualSlot(save.Pregnancy.Visuals, trimester, trimester switch { "First" => "孕早期", "Second" => "孕中期", _ => "孕晚期" }, Theme.Pink));
         return slots;
     }
 
@@ -327,11 +342,11 @@ public sealed partial class MainWindow
     {
         if (!bridges.Glamourer.IsAvailable)
         {
-            ImGui.TextColored(Theme.Warning, "Glamourer isn't available. Saved choices are kept for when it's back.");
+            ImGui.TextColored(Theme.Warning, "Glamourer 不可用。已保留所选设计，恢复后生效。");
             return;
         }
         ImGui.SetNextItemWidth(220 * Scale);
-        ImGui.InputTextWithHint("##designFilter", "Search designs", ref filter, 64);
+        ImGui.InputTextWithHint("##designFilter", "搜索设计", ref filter, 64);
         slot.Store.TryGetValue(slot.Key, out var current);
         if (!ImGui.BeginListBox("##designs", new Vector2(-1, 140 * Scale))) return;
         foreach (var design in bridges.Glamourer.Designs())
@@ -348,7 +363,7 @@ public sealed partial class MainWindow
     {
         if (!penumbra.IsAvailable)
         {
-            ImGui.TextColored(Theme.Warning, "Penumbra isn't available. Saved choices are kept for when it's back.");
+            ImGui.TextColored(Theme.Warning, "Penumbra 不可用。已保留所选模组，恢复后生效。");
             return;
         }
         if (modList is null || DateTime.UtcNow - modListRead > TimeSpan.FromSeconds(30))
@@ -359,7 +374,7 @@ public sealed partial class MainWindow
 
         slot.Store.TryGetValue(slot.Key, out var current);
         ImGui.SetNextItemWidth(220 * Scale);
-        ImGui.InputTextWithHint("##modFilter", "Search mods", ref filter, 64);
+        ImGui.InputTextWithHint("##modFilter", "搜索模组", ref filter, 64);
         if (ImGui.BeginListBox("##mods", new Vector2(-1, 140 * Scale)))
         {
             foreach (var (directory, name) in modList.OrderBy(m => m.Value, StringComparer.OrdinalIgnoreCase))
@@ -373,14 +388,14 @@ public sealed partial class MainWindow
         }
 
         if (current is not { Kind: VisualKind.Penumbra } chosen || penumbra.TryGetGroups(chosen.ModDirectory) is not { } groups) return;
-        if (groups.Count == 0) Theme.MutedText("This mod has no options: it's simply turned on.");
+        if (groups.Count == 0) Theme.MutedText("此模组没有选项，直接启用即可。");
         foreach (var (group, options) in groups)
         {
             if (options.Length == 0) continue;
             chosen.Options.TryGetValue(group, out var picked);
             ImGui.SetNextItemWidth(220 * Scale);
-            if (!ImGui.BeginCombo(group, picked ?? "(as it is now)")) continue;
-            if (ImGui.Selectable("(as it is now)", picked is null))
+            if (!ImGui.BeginCombo(group, picked ?? "（保持现状）")) continue;
+            if (ImGui.Selectable("（保持现状）", picked is null))
             {
                 var copy = Copy(chosen);
                 copy.Options.Remove(group);
@@ -404,7 +419,7 @@ public sealed partial class MainWindow
         Options = new Dictionary<string, string>(visual.Options),
     };
 
-    private static readonly string[] AnatomyNames = ["Not set", "Penis", "Vagina", "Both"];
+    private static readonly string[] AnatomyNames = ["未设置", "阴茎", "阴道", "两者都有"];
 
     private void DrawCummySettings(SceneEngine engine)
     {
@@ -412,35 +427,35 @@ public sealed partial class MainWindow
         {
             Theme.Heading(FontAwesomeIcon.Tint, "Cummy");
             var layer = settings.LayerOnPartnerClimax;
-            if (ImGui.Checkbox("Get layered when a partner climaxes", ref layer))
+            if (ImGui.Checkbox("伴侣高潮时为我添加覆盖效果", ref layer))
             {
                 settings.LayerOnPartnerClimax = layer;
                 settings.Save();
             }
-            Theme.MutedWrapped("Your own Cummy layers you where your scene partner picks when their climax counts, or where their body is if they don't. No pairing is needed, and the parts you block in Cummy are still skipped.");
+            Theme.MutedWrapped("伴侣高潮生效时，本机 Cummy 会为离对方生殖器最近的身体部位添加覆盖效果。无需配对，已屏蔽的部位会跳过。怀孕功能需要开启此项。使用 Cummy API 5 时，高潮后还可为伴侣舔净。");
             var choose = settings.ChooseClimaxLanding;
-            if (ImGui.Checkbox("Choose where your climax lands", ref choose))
+            if (ImGui.Checkbox("选择高潮落点", ref choose))
             {
                 settings.ChooseClimaxLanding = choose;
                 settings.Save();
             }
-            Theme.MutedWrapped("After you climax, pick a place on your partner, or inside them, within 10 seconds. Their own Cummy lands it, so their blocks still apply. Without a pick, or with a partner on an older version, it lands where your bodies are.");
+            Theme.MutedWrapped("高潮后有 10 秒选择伴侣身上或体内的落点。由对方的 Cummy 应用，仍遵守对方的屏蔽设置。未选择或对方版本较旧时，按双方身体位置决定。");
             var self = settings.LayerSelfWhenAlone;
-            if (ImGui.Checkbox("Layer yourself when you climax alone", ref self))
+            if (ImGui.Checkbox("单人高潮时为自己添加覆盖效果", ref self))
             {
                 settings.LayerSelfWhenAlone = self;
                 settings.Save();
             }
-            Theme.MutedWrapped("In a solo scene, your climax lands on you: the groin with a vagina, otherwise the part nearest your genitals, usually a hand.");
+            Theme.MutedWrapped("单人场景高潮时，效果落在自己身上。有阴道时落在下身，否则落在最靠近生殖器的部位，通常是手。");
             if (!cummy.CanLayerSelf) ImGui.TextColored(Theme.Warning, cummy.Status);
 
             ImGuiHelpers.ScaledDummy(2f);
             ImGui.AlignTextToFramePadding();
-            ImGui.TextUnformatted("Your anatomy");
+            ImGui.TextUnformatted("身体特征");
             ImGui.SameLine();
             var anatomy = (int)engine.Save.Anatomy;
             if (Theme.Choice("anatomy", AnatomyNames, ref anatomy)) engine.SetAnatomy((Anatomy)anatomy);
-            Theme.MutedWrapped("When you climax, partners' clients aim from here: your penis tip or your vagina. Both shoots from the penis. Not set guesses from your skeleton's bones, which may carry both even when your body shows one.");
+            Theme.MutedWrapped("高潮时，对方客户端将按此设置确定起点。选择两者时采用阴茎，未设置时根据模型骨骼推断。");
         });
     }
 
@@ -449,14 +464,14 @@ public sealed partial class MainWindow
         var toys = bridges.Toys;
         Theme.CardBox("toys", () =>
         {
-            Theme.Heading(FontAwesomeIcon.Heartbeat, "Toys");
+            Theme.Heading(FontAwesomeIcon.Heartbeat, "玩具");
             var enabled = settings.ToysEnabled;
-            if (ImGui.Checkbox("Vibrate toys during scenes", ref enabled)) bridges.SetToysEnabled(enabled);
-            Theme.MutedWrapped("Through Intiface Central. During a scene, each toy follows your arousal, your movement with a partner, or both, and a climax takes over for 3 seconds. The safeword stops them at once.");
+            if (ImGui.Checkbox("场景期间启用振动", ref enabled)) bridges.SetToysEnabled(enabled);
+            Theme.MutedWrapped("通过 Intiface Central 连接。场景中每件玩具可跟随兴奋度、双方动作或两者变化。高潮时切换至高潮强度 3 秒。安全键会立即停止所有玩具。");
 
             var address = settings.IntifaceAddress;
             ImGui.SetNextItemWidth(220 * Scale);
-            if (ImGui.InputText("Intiface address", ref address, 128))
+            if (ImGui.InputText("Intiface 地址", ref address, 128))
             {
                 settings.IntifaceAddress = address.Trim();
                 settings.Save();
@@ -464,15 +479,15 @@ public sealed partial class MainWindow
 
             var max = settings.ToyMaxIntensity * 100f;
             ImGui.SetNextItemWidth(220 * Scale);
-            if (ImGui.SliderFloat("Maximum intensity", ref max, 5f, 100f, "%.0f%%"))
+            if (ImGui.SliderFloat("最大强度", ref max, 5f, 100f, "%.0f%%"))
             {
                 settings.ToyMaxIntensity = max / 100f;
                 settings.Save();
             }
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Over every toy's own range: nothing ever goes above it.");
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("所有玩具均受此强度上限约束。");
 
             ImGui.AlignTextToFramePadding();
-            Theme.MutedText("Climax");
+            Theme.MutedText("高潮");
             ImGui.SameLine(110 * Scale);
             var climax = (int)settings.ToyClimax;
             if (Theme.Choice("toyClimax", ToyClimaxNames, ref climax))
@@ -481,7 +496,7 @@ public sealed partial class MainWindow
                 settings.Save();
             }
             var combat = settings.ToysPauseInCombat;
-            if (ImGui.Checkbox("Stop toys in combat", ref combat))
+            if (ImGui.Checkbox("战斗中停止玩具", ref combat))
             {
                 settings.ToysPauseInCombat = combat;
                 settings.Save();
@@ -490,32 +505,32 @@ public sealed partial class MainWindow
             if (!settings.ToysEnabled) return;
             if (toys.IsConnected)
             {
-                Theme.StatusPill("Connected", Theme.Good);
+                Theme.StatusPill("已连接", Theme.Good);
                 ImGui.SameLine();
                 ImGui.AlignTextToFramePadding();
-                Theme.MutedWrapped($"{(toys.Toys.Count == 0 ? "No toys that vibrate. Turn one on and scan in Intiface Central." : toys.Toys.Count == 1 ? "1 toy" : $"{toys.Toys.Count} toys")}");
+                Theme.MutedWrapped($"{(toys.Toys.Count == 0 ? "未发现振动玩具。请打开设备并在 Intiface Central 中扫描。" : toys.Toys.Count == 1 ? "1 件玩具" : $"{toys.Toys.Count} 件玩具")}");
                 foreach (var (name, _) in toys.Toys) DrawToy(name);
             }
             else if (toys.IsConnecting)
             {
-                Theme.StatusPill("Connecting", Theme.Warning);
+                Theme.StatusPill("连接中", Theme.Warning);
             }
             else
             {
-                Theme.StatusPill("Can't connect", Theme.Danger);
+                Theme.StatusPill("无法连接", Theme.Danger);
                 ImGui.SameLine();
-                if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Redo, "Retry")) toys.Connect(settings.IntifaceAddress);
+                if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Redo, "重试")) toys.Connect(settings.IntifaceAddress);
                 Theme.MutedWrapped(toys.LastError is { } error
-                    ? $"Is Intiface Central running, with its server started? ({error})"
-                    : "Is Intiface Central running, with its server started?");
+                    ? $"请检查 Intiface Central 和服务器是否已启动。（{error}）"
+                    : "请检查 Intiface Central 和服务器是否已启动。");
             }
         });
     }
 
-    private static readonly string[] ToyClimaxNames = ["Steady", "Pulses"];
-    private static readonly string[] ToySourceNames = ["Arousal", "Movement", "Both"];
-    private static readonly string[] ToyDirectionNames = ["Either way", "Being entered", "Entering"];
-    private static readonly string[] ToyCurveNames = ["Gentle", "Even", "Strong"];
+    private static readonly string[] ToyClimaxNames = ["持续", "脉冲"];
+    private static readonly string[] ToySourceNames = ["兴奋度", "动作幅度", "两者都有"];
+    private static readonly string[] ToyDirectionNames = ["不限", "被插入", "插入"];
+    private static readonly string[] ToyCurveNames = ["轻柔", "均匀", "强烈"];
 
     /// One toy: what it does now, and its own settings, saved under its name the first time one changes.
     private void DrawToy(string name)
@@ -527,18 +542,18 @@ public sealed partial class MainWindow
         var enabled = toy.Enabled;
         if (ImGui.Checkbox(name, ref enabled)) (toy.Enabled, changed) = (enabled, true);
         ImGui.SameLine();
-        Theme.MutedText($"now at {bridges.ToyIntensity(name):P0}");
+        Theme.MutedText($"当前强度 {bridges.ToyIntensity(name):P0}");
         ImGui.SameLine();
-        if (ImGui.SmallButton("Test")) bridges.TestToy(name);
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Runs only this toy for a second, at its own maximum.");
+        if (ImGui.SmallButton("测试")) bridges.TestToy(name);
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("仅让此玩具以自身最大强度运行一秒。");
 
         if (toy.Enabled)
         {
             ImGui.Indent();
             var source = (int)toy.Source;
             ImGui.SetNextItemWidth(110 * Scale);
-            if (ImGui.Combo("Follows", ref source, ToySourceNames, ToySourceNames.Length)) (toy.Source, changed) = ((ToySource)source, true);
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Movement is how deep and how fast you and your partner are going. Both bodies need IVCS bones for it.\nBoth uses whichever is stronger.");
+            if (ImGui.Combo("跟随", ref source, ToySourceNames, ToySourceNames.Length)) (toy.Source, changed) = ((ToySource)source, true);
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("动作指双方互动的深度和速度，双方都需要 IVCS 骨骼。\n同时跟随两者时取较强值。");
             if (toy.Source != ToySource.Arousal)
             {
                 ImGui.SameLine();
@@ -546,16 +561,16 @@ public sealed partial class MainWindow
                 ImGui.SetNextItemWidth(130 * Scale);
                 if (ImGui.Combo("##direction", ref direction, ToyDirectionNames, ToyDirectionNames.Length)) (toy.Direction, changed) = ((ToyDirection)direction, true);
                 if (bridges.ToyFallsBack(name))
-                    ImGui.TextColored(Theme.Warning, "Following arousal for now: one of your bodies has no IVCS bones to see movement by.");
+                    ImGui.TextColored(Theme.Warning, "一方缺少 IVCS 骨骼，暂时仅跟随兴奋度。");
             }
             var curve = (int)toy.Curve;
             ImGui.SetNextItemWidth(110 * Scale);
-            if (ImGui.Combo("Response", ref curve, ToyCurveNames, ToyCurveNames.Length)) (toy.Curve, changed) = ((ToyCurve)curve, true);
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Gentle stays low until the end. Strong comes up early.");
+            if (ImGui.Combo("响应", ref curve, ToyCurveNames, ToyCurveNames.Length)) (toy.Curve, changed) = ((ToyCurve)curve, true);
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("轻柔模式在接近结束时才增强，强烈模式会提早增强。");
             ImGui.SameLine();
             var (low, high) = (toy.Min * 100f, toy.Max * 100f);
             ImGui.SetNextItemWidth(170 * Scale);
-            if (ImGui.DragFloatRange2("Range", ref low, ref high, 1f, 0f, 100f, "%.0f%%", "%.0f%%", ImGuiSliderFlags.AlwaysClamp))
+            if (ImGui.DragFloatRange2("范围", ref low, ref high, 1f, 0f, 100f, "%.0f%%", "%.0f%%", ImGuiSliderFlags.AlwaysClamp))
                 (toy.Min, toy.Max, changed) = (low / 100f, high / 100f, true);
             ImGui.Unindent();
         }
@@ -573,12 +588,12 @@ public sealed partial class MainWindow
         {
             Theme.Heading(FontAwesomeIcon.Smile, "Moodles");
             var enabled = settings.MoodlesEnabled;
-            if (ImGui.Checkbox("Show statuses on my character", ref enabled)) bridges.SetMoodlesEnabled(enabled);
-            Theme.MutedWrapped("Aroused, Marked, Watched, Bonded, Refractory and Fading, and with pregnancy on: Fertile, Pregnant, Craving, Unsatisfied and Recovering, while they apply. Synced players with Moodles see them, and Pregnant names the father. Your other Moodles are never touched.");
+            if (ImGui.Checkbox("在角色身上显示状态", ref enabled)) bridges.SetMoodlesEnabled(enabled);
+            Theme.MutedWrapped("根据实际情况显示兴奋、标记、被旁观、羁绊、不应期和衰减。开启怀孕后还会显示易孕、怀孕、渴求、未满足及恢复中。同步且安装 Moodles 的玩家可见，怀孕状态会显示父亲名字。不影响其他 Moodles 状态。");
             if (!settings.MoodlesEnabled) return;
-            if (!moodles.IsAvailable) ImGui.TextColored(Theme.Warning, "Moodles isn't available.");
+            if (!moodles.IsAvailable) ImGui.TextColored(Theme.Warning, "Moodles 不可用。");
             else if (moodles.Problem is { } problem) ImGui.TextColored(Theme.Warning, problem);
-            else Theme.MutedText(moodles.AppliedCount == 1 ? "1 status on now" : $"{moodles.AppliedCount} statuses on now");
+            else Theme.MutedText(moodles.AppliedCount == 1 ? "当前 1 个状态" : $"当前 {moodles.AppliedCount} 个状态");
         });
     }
 
@@ -591,35 +606,35 @@ public sealed partial class MainWindow
 
     private void DrawSimulatedExtra(SceneEngine engine)
     {
-        // The simulated player's personality, for chemistry and the Nearby card. "None" is a client without personas.
-        var names = PersonaCatalog.Personalities.Select(p => p.Name).Prepend("None").ToArray();
+        // The simulated player's personality, for chemistry and the Nearby card. "无" is a client without personas.
+        var names = PersonaCatalog.Personalities.Select(p => p.Name).Prepend("无").ToArray();
         ImGui.SetNextItemWidth(160 * Scale);
-        if (ImGui.Combo("Their personality", ref debugPersona, names, names.Length))
+        if (ImGui.Combo("对方性格", ref debugPersona, names, names.Length))
             scene.DebugPersona = debugPersona == 0 ? null : new PersonaTag(PersonaCatalog.Personalities[debugPersona - 1].Id, [PersonaIds.Sensitive]);
         var extra = scene.DebugExtra;
         var has = extra is not null;
-        if (ImGui.Checkbox("Has the extra tag", ref has)) extra = has ? new ExtraTag(0, null) : null;
+        if (ImGui.Checkbox("含额外标签", ref has)) extra = has ? new ExtraTag(0, null) : null;
         if (extra is { } tag)
         {
             ImGui.SameLine();
             ImGui.SetNextItemWidth(100 * Scale);
             debugStars = tag.Stars;
-            if (ImGui.SliderInt("Stars", ref debugStars, 0, 15)) tag = tag with { Stars = debugStars };
+            if (ImGui.SliderInt("星级", ref debugStars, 0, 15)) tag = tag with { Stars = debugStars };
             ImGui.SameLine();
             var namesMe = tag.BondHash is not null;
-            if (ImGui.Checkbox("Names me", ref namesMe) && Plugin.ObjectTable.LocalPlayer is { } me)
+            if (ImGui.Checkbox("提到我", ref namesMe) && Plugin.ObjectTable.LocalPlayer is { } me)
                 tag = tag with { BondHash = namesMe ? BondHashes.Of($"{me.Name.TextValue}@{me.HomeWorld.Value.Name.ExtractText()}") : null };
             extra = tag;
         }
         scene.DebugExtra = extra;
-        var bondList = string.Join(", ", engine.Bonds.Entries.Select(b => $"{b.Key}{(b.Formed ? $" (level {b.Level})" : " (asked)")}"));
-        Theme.MutedText($"Bonds: {(bondList.Length == 0 ? "none" : bondList)}; layers worn {engine.LayersWorn}");
+        var bondList = string.Join(", ", engine.Bonds.Entries.Select(b => $"{b.Key}{(b.Formed ? $"（等级 {b.Level}）" : "（已申请）")}"));
+        Theme.MutedText($"羁绊：{(bondList.Length == 0 ? "无" : bondList)}；覆盖 {engine.LayersWorn} 层");
 
         var breeds = scene.DebugBody is { CanBreed: true };
-        if (ImGui.Checkbox("Simulated player can breed", ref breeds))
+        if (ImGui.Checkbox("模拟玩家可使人受孕", ref breeds))
             scene.DebugBody = new BodyTag(breeds ? BodyFlags.CanBreed : BodyFlags.None, PregnancyStage.None, null);
 
-        if (ImGui.Button("+100 Sins")) engine.Save.Wallet.Sins += 100;
+        if (ImGui.Button("+100 罪币")) engine.Save.Wallet.Sins += 100;
     }
 #endif
 }

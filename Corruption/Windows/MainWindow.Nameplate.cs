@@ -15,41 +15,41 @@ public sealed partial class MainWindow
         var values = engine.OwnPlate;
         Theme.CardBox("preview", () =>
         {
-            Theme.MutedText("Normally, with no arousal");
+            Theme.MutedText("平时（未兴奋）");
             DrawPlatePreview(PlateComposer.Compose(settings.PlateTemplate, values));
-            Theme.MutedText($"During an act or with any arousal, cycling with the text above every {settings.PlateCycleSeconds:0.#}s");
+            Theme.MutedText($"动作中或有兴奋度时，每 {settings.PlateCycleSeconds:0.#} 秒与上方文字轮换");
             DrawPlatePreview(PlateComposer.Compose(settings.PlateActTemplate, values));
-            Theme.MutedText("Just after a climax, cycling with arousal");
+            Theme.MutedText("刚高潮后，与兴奋度文字轮换");
             DrawPlatePreview(PlateComposer.Compose(settings.PlateClimaxTemplate, values, forceGlow: true));
         }, stripe: Theme.Pink);
 
         if (!plateRenderer.IsAvailable)
-            ImGui.TextColored(Theme.Warning, "The nameplate overlay couldn't start, so no text is shown.");
+            ImGui.TextColored(Theme.Warning, "名牌叠加层启动失败，无法显示文字。");
 
         Theme.CardBox("show", () =>
         {
-            Theme.Heading(FontAwesomeIcon.Eye, "Showing it");
+            Theme.Heading(FontAwesomeIcon.Eye, "显示方式");
             var own = settings.PlateShowOwn;
-            if (ImGui.Checkbox("Above my nameplate", ref own))
+            if (ImGui.Checkbox("我的名牌上方", ref own))
             {
                 settings.PlateShowOwn = own;
                 settings.Save();
             }
             ImGui.SameLine();
             var partners = settings.PlateShowPartners;
-            if (ImGui.Checkbox("Above other players' nameplates", ref partners))
+            if (ImGui.Checkbox("其他玩家名牌上方", ref partners))
             {
                 settings.PlateShowPartners = partners;
                 settings.Save();
             }
-            Theme.MutedWrapped("Only you and players with Corruption who are synced with you can see this. Everyone else sees nothing.");
+            Theme.MutedWrapped("只有你和与你同步的 Corruption 玩家可见，其他人看不到。");
 
             ImGui.AlignTextToFramePadding();
-            Theme.MutedText("Title");
+            Theme.MutedText("称号");
             ImGui.SameLine();
             foreach (var position in new[] { TitlePosition.Above, TitlePosition.Below, TitlePosition.Off })
             {
-                if (ImGui.RadioButton(position == TitlePosition.Above ? "Above the text" : position == TitlePosition.Below ? "Below the name" : "Off",
+                if (ImGui.RadioButton(position == TitlePosition.Above ? "文字上方" : position == TitlePosition.Below ? "名字下方" : "关闭",
                         settings.TitlePosition == position))
                 {
                     settings.TitlePosition = position;
@@ -58,18 +58,18 @@ public sealed partial class MainWindow
                 ImGui.SameLine();
             }
             ImGui.NewLine();
-            Theme.MutedWrapped("Your title comes from the title picker on Profile, not from your tier. It still shows above your name when the text is off.");
+            Theme.MutedWrapped("称号来自个人资料页的选择，不由阶段决定。即使关闭文字，称号仍可在名字上方显示。");
 
             var size = settings.PlateScale;
             ImGui.SetNextItemWidth(180 * Scale);
-            if (ImGui.SliderFloat("Size", ref size, 0.5f, 2f, "%.2f"))
+            if (ImGui.SliderFloat("大小", ref size, 0.5f, 2f, "%.2f"))
             {
                 settings.PlateScale = size;
                 settings.Save();
             }
             var offset = settings.PlateOffsetY;
             ImGui.SetNextItemWidth(180 * Scale);
-            if (ImGui.SliderFloat("Height", ref offset, -40f, 80f, "%.0f"))
+            if (ImGui.SliderFloat("高度", ref offset, -40f, 80f, "%.0f"))
             {
                 settings.PlateOffsetY = offset;
                 settings.Save();
@@ -78,31 +78,31 @@ public sealed partial class MainWindow
 
         Theme.CardBox("template", () =>
         {
-            Theme.Heading(FontAwesomeIcon.Pen, "Text");
-            TextRow("Normally", "##steady", settings.PlateTemplate, t => settings.PlateTemplate = t);
-            TextRow("With arousal", "##act", settings.PlateActTemplate, t => settings.PlateActTemplate = t);
-            TextRow("On climax", "##climax", settings.PlateClimaxTemplate, t => settings.PlateClimaxTemplate = t);
-            Theme.MutedText("Tokens: {tier} {level} {arousal} {arousalBar} {prestige} {title} {personality}");
+            Theme.Heading(FontAwesomeIcon.Pen, "文字");
+            TextRow("平时", "##steady", settings.PlateTemplate, t => settings.PlateTemplate = t);
+            TextRow("兴奋时", "##act", settings.PlateActTemplate, t => settings.PlateActTemplate = t);
+            TextRow("高潮时", "##climax", settings.PlateClimaxTemplate, t => settings.PlateClimaxTemplate = t);
+            Theme.MutedText("占位符：{tier} 阶段、{level} 等级、{arousal} 兴奋度、{arousalBar} 兴奋条\n{prestige} 星级、{title} 称号、{personality} 性格");
 
             var unknown = PlateComposer.UnknownTokens(settings.PlateTemplate + settings.PlateActTemplate + settings.PlateClimaxTemplate);
-            if (unknown.Count > 0) ImGui.TextColored(Theme.Warning, $"Unknown: {string.Join(", ", unknown)}");
+            if (unknown.Count > 0) ImGui.TextColored(Theme.Warning, $"未知占位符：{string.Join(", ", unknown)}");
 
             var cycle = settings.PlateCycleSeconds;
             ImGui.SetNextItemWidth(180 * Scale);
-            if (ImGui.SliderFloat("Seconds per text", ref cycle, 1f, 15f, "%.0f"))
+            if (ImGui.SliderFloat("每条显示秒数", ref cycle, 1f, 15f, "%.0f"))
             {
                 settings.PlateCycleSeconds = cycle;
                 settings.Save();
             }
 
-            if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Undo, "Reset texts"))
+            if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Undo, "重置文字"))
             {
                 settings.PlateTemplate = PlateComposer.DefaultTemplate;
                 settings.PlateActTemplate = PlateComposer.DefaultActTemplate;
                 settings.PlateClimaxTemplate = PlateComposer.DefaultClimaxTemplate;
                 settings.Save();
             }
-            Theme.MutedText("Other players' text uses these too, with their values.");
+            Theme.MutedText("其他玩家也使用这些模板，但填入的是他们自己的数值。");
         });
     }
 
@@ -144,7 +144,7 @@ public sealed partial class MainWindow
 
     private static void DrawPreviewName()
     {
-        const string name = "Your Name";
+        const string name = "你的名字";
         var size = ImGui.CalcTextSize(name);
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + MathF.Max(0, (ImGui.GetContentRegionAvail().X - size.X) / 2f));
         Theme.MutedText(name);

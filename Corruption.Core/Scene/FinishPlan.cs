@@ -158,11 +158,11 @@ public sealed class FinishPlan(Random? random = null)
     /// Asks the current partner. Null when the ask is out, otherwise why not.
     public string? Ask(DateTime now, int seconds)
     {
-        if (partner is null) return "There's nobody in a scene with you right now.";
-        if (!Lengths.Contains(seconds)) return "Choose 10, 20 or 30 seconds.";
-        if (Phase != FinishPhase.Idle) return "There's already one going.";
+        if (partner is null) return "目前没有与你互动的伴侣。";
+        if (!Lengths.Contains(seconds)) return "请选择 10、20 或 30 秒。";
+        if (Phase != FinishPhase.Idle) return "已有倒计时在进行中。";
         if (refused.TryGetValue(partner, out var at) && now - at < AfterRefusal)
-            return $"They just said no. You can ask again in {Math.Ceiling((AfterRefusal - (now - at)).TotalSeconds):0} seconds.";
+            return $"对方刚刚拒绝，请在 {Math.Ceiling((AfterRefusal - (now - at)).TotalSeconds):0} 秒后再试。";
         lastAsk = lastAsk % SignalTag.MaxAsk + 1;
         expired = null;
         Enter(FinishPhase.Asking, lastAsk, seconds, now);

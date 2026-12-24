@@ -21,7 +21,7 @@ public sealed class PlateLabels
     public bool Hidden { get; set; }
 
     /// The nameplate values the last label was placed from, for the debug panel.
-    public string Diagnostics { get; set; } = "No label placed yet.";
+    public string Diagnostics { get; set; } = "尚未放置标签。";
 }
 
 /// Text above nameplates, in KamiToolKit's own overlay, positioned each frame from the nameplate's name text. Adapted
@@ -69,7 +69,7 @@ public sealed unsafe class PlateOverlay : OverlayNode
             if (!failed)
             {
                 failed = true;
-                Plugin.Log.Warning(ex, "Nameplate text: the nameplate layout couldn't be read, so it's off for this session.");
+                Plugin.Log.Warning(ex, "无法读取名牌布局，本次登录期间已关闭名牌文字。");
             }
         }
     }
@@ -204,8 +204,8 @@ public sealed unsafe class PlateOverlay : OverlayNode
             titleNode.IsVisible = true;
         }
 
-        labels.Diagnostics = $"plate scale {plateScale:0.00}, name font {nameText->FontSize}, alignment {alignment}, "
-                           + $"box {res->Width}x{res->Height} at {res->ScreenX:0},{res->ScreenY:0}, drawn {textWidth}x{textHeight}, {lines} lines, top {drawnTop:0}, label font {fontSize:0}";
+        labels.Diagnostics = $"名牌缩放 {plateScale:0.00}，姓名字号 {nameText->FontSize}，对齐 {alignment}, "
+                           + $"边框 {res->Width}x{res->Height}，位置 {res->ScreenX:0},{res->ScreenY:0}，绘制尺寸 {textWidth}x{textHeight}, {lines} 行，顶部 {drawnTop:0}，标签字号 {fontSize:0}";
     }
 
     private static float AccumulatedScale(AtkResNode* node)
@@ -271,7 +271,7 @@ public sealed class PlateRenderer : IDisposable
         catch (Exception ex)
         {
             controller = null;
-            Plugin.Log.Warning(ex, "Nameplate text: the overlay couldn't start, so it's off for this session.");
+            Plugin.Log.Warning(ex, "无法启动名牌文字叠加层，本次登录期间已关闭该功能。");
         }
     }
 

@@ -23,16 +23,16 @@ public sealed partial class MainWindow : Window
 {
     private enum Page { Profile, Goals, Shop, Nearby, Acts, Nameplate, Settings, Debug }
 
-    private static readonly string[] HudSizes = ["Small", "Medium", "Large"];
+    private static readonly string[] HudSizes = ["小", "中", "大"];
 
     /// What the scene needs, in the order the check tests it.
     private static readonly (SceneFailure Failure, string Text)[] Conditions =
     [
-        (SceneFailure.NoKnownAct, "You're playing a known act"),
-        (SceneFailure.NoPartner, "Someone nearby has Corruption"),
-        (SceneFailure.PartnerTooFar, "You're within 3 yalms"),
-        (SceneFailure.NoPartnerDeclaration, "They're playing a known act"),
-        (SceneFailure.PartnerEmoteMismatch, "You can see them playing it"),
+        (SceneFailure.NoKnownAct, "你正在播放已识别的动作"),
+        (SceneFailure.NoPartner, "附近有人使用 Corruption"),
+        (SceneFailure.PartnerTooFar, "双方距离不超过 3 星码"),
+        (SceneFailure.NoPartnerDeclaration, "对方正在播放已识别的动作"),
+        (SceneFailure.PartnerEmoteMismatch, "你能看到对方播放该动作"),
     ];
 
 
@@ -58,7 +58,7 @@ public sealed partial class MainWindow : Window
 
     public MainWindow(Settings settings, Balance balance, SceneService scene, ActsService acts, PenumbraIpc penumbra,
         SimpleHeelsIpc heels, CummyBridge cummy, BridgeHub bridges, PlateRenderer plateRenderer, ActDetector detector, RewardPopup popup)
-        : base("Corruption###CorruptionMain")
+        : base("Corruption · 堕落###CorruptionMain")
     {
         this.bridges = bridges;
         this.settings = settings;
@@ -78,13 +78,13 @@ public sealed partial class MainWindow : Window
         {
             Icon = FontAwesomeIcon.QuestionCircle,
             Click = _ => HelpLinks.RequestOpen(),
-            ShowTooltip = () => ImGui.SetTooltip("Help & bug reports"),
+            ShowTooltip = () => ImGui.SetTooltip("帮助与问题反馈"),
         });
         TitleBarButtons.Add(new TitleBarButton
         {
             Icon = FontAwesomeIcon.Scroll,
             Click = _ => OpenChangelog?.Invoke(),
-            ShowTooltip = () => ImGui.SetTooltip("What's new"),
+            ShowTooltip = () => ImGui.SetTooltip("更新内容"),
         });
     }
 
@@ -97,7 +97,7 @@ public sealed partial class MainWindow : Window
         HelpLinks.Draw();
         if (scene.Engine is not { } engine)
         {
-            Theme.MutedText("Log in to a character to use this.");
+            Theme.MutedText("请先登录角色。");
             return;
         }
 
@@ -146,18 +146,18 @@ public sealed partial class MainWindow : Window
         DrawBackup(engine, beforeSetup: engine.Save.Setup is null);
     }
 
-    public const string ExcludedNotice = "Corruption is an adult plugin and isn't available for Lalafells. "
-        + "Any progress on this character is kept, and comes back if they change race.";
+    public const string ExcludedNotice = "Corruption 仅限成年人使用，不适用于拉拉菲尔族。"
+        + "角色进度会保留，更改种族后即可恢复。";
 
     /// Every integration: its name, whether it's there, whether Corruption needs it, and what that means.
     private (string Name, bool Ok, bool Required, string Detail)[] Integrations() =>
     [
-        ("Penumbra", penumbra.IsAvailable, true, penumbra.IsAvailable ? "Connected" : "Unavailable. It's required to detect acts."),
-        ("SimpleHeels", heels.IsAvailable, true, heels.IsAvailable ? "Connected" : "Unavailable. It's required to find other players."),
+        ("Penumbra", penumbra.IsAvailable, true, penumbra.IsAvailable ? "已连接" : "不可用。检测动作需要此插件。"),
+        ("SimpleHeels", heels.IsAvailable, true, heels.IsAvailable ? "已连接" : "不可用。查找其他玩家需要此插件。"),
         ("Cummy", cummy.IsAvailable, false, cummy.Status),
-        ("Glamourer", bridges.Glamourer.IsAvailable, false, bridges.Glamourer.IsAvailable ? "Connected, for tier visuals" : "Not installed. Only tier visuals need it."),
-        ("Moodles", bridges.Moodles.IsAvailable, false, bridges.Moodles.IsAvailable ? "Connected, for statuses" : "Not installed. Only statuses need it."),
-        ("Nameplate", plateRenderer.IsAvailable, false, plateRenderer.IsAvailable ? "The nameplate overlay is running" : "The overlay couldn't start, so it's off this session"),
+        ("Glamourer", bridges.Glamourer.IsAvailable, false, bridges.Glamourer.IsAvailable ? "已连接，用于阶段外观" : "未安装，仅阶段外观需要。"),
+        ("Moodles", bridges.Moodles.IsAvailable, false, bridges.Moodles.IsAvailable ? "已连接，用于状态显示" : "未安装，仅状态显示需要。"),
+        ("名牌", plateRenderer.IsAvailable, false, plateRenderer.IsAvailable ? "名牌叠加层运行中" : "叠加层启动失败，本次登录已停用。"),
     ];
 
     private static float PillWidth(string name) => ImGui.CalcTextSize(name).X + 30f * Scale;
@@ -236,10 +236,10 @@ public sealed partial class MainWindow : Window
 
         var inner = width - pad.X * 2f;
         ImGui.SetWindowFontScale(1.35f);
-        ImGui.TextColored(Theme.TierColor(tier), tier.ToString());
+        ImGui.TextColored(Theme.TierColor(tier), Zh.Stage(tier));
         ImGui.SetWindowFontScale(1f);
         ImGui.SameLine();
-        Theme.Pill($"Level {save.Level}", Theme.Violet);
+        Theme.Pill($"等级 {save.Level}", Theme.Violet);
         if (save.Prestige > 0)
         {
             ImGui.SameLine();
@@ -248,8 +248,8 @@ public sealed partial class MainWindow : Window
         if (save.Setup is not null)
         {
             ImGui.SameLine();
-            Theme.Pill($"♦ {save.Wallet.Sins} Sins", Theme.PinkSoft);
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Spend them in the Shop. Earned from your daily check-in, scenes, levels, goals and achievements.");
+            Theme.Pill($"♦ {save.Wallet.Sins} 罪币", Theme.PinkSoft);
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("可在商店消费。通过每日签到、场景、升级、目标和成就获取。");
         }
 
         var moon = engine.MoonAt(DateTime.UtcNow);
@@ -257,8 +257,8 @@ public sealed partial class MainWindow : Window
         Theme.Pill(EorzeaMoon.Name(moon.Phase), moon.IsEvent ? Theme.VioletSoft : Theme.Muted);
         if (ImGui.IsItemHovered())
             ImGui.SetTooltip(moon.IsEvent
-                ? $"{EorzeaMoon.Effect(moon.Phase, balance)}. {Left(moon.PhaseEndsUtc - DateTime.UtcNow)} left."
-                : $"{EorzeaMoon.Name(moon.NextEvent)} in {Left(moon.NextEventUtc - DateTime.UtcNow)}: {EorzeaMoon.Effect(moon.NextEvent, balance)}.");
+                ? $"{EorzeaMoon.Effect(moon.Phase, balance)}。剩余 {Left(moon.PhaseEndsUtc - DateTime.UtcNow)}。"
+                : $"{EorzeaMoon.Name(moon.NextEvent)} 将于 {Left(moon.NextEventUtc - DateTime.UtcNow)} 后开始：{EorzeaMoon.Effect(moon.NextEvent, balance)}。");
 
         var stateName = Theme.StateName(status.State);
         ImGui.SameLine(MathF.Max(inner - Theme.StatusPillWidth(stateName), ImGui.GetCursorPosX() - start.X) + 0f);
@@ -266,7 +266,7 @@ public sealed partial class MainWindow : Window
 
         Theme.XpBar(save.Xp, Progression.XpToNext(save.Level, balance), width: inner);
         Theme.GradientBar((float)(save.Arousal / 100), Theme.PinkDeep, Theme.Pink,
-            $"Arousal {PlateComposer.ArousalNumber(save.Arousal)}", width: inner - Theme.HeartsWidth() - 10f * Scale);
+            $"兴奋度 {PlateComposer.ArousalNumber(save.Arousal)}", width: inner - Theme.HeartsWidth() - 10f * Scale);
         ImGui.SameLine(0, 10f * Scale);
         ImGui.AlignTextToFramePadding();
         Theme.Hearts(save.Arousal);
@@ -285,19 +285,19 @@ public sealed partial class MainWindow : Window
 
     /// A time left, like "2h 10m" or "45m".
     public static string Left(TimeSpan span)
-        => span.TotalHours >= 1 ? $"{(int)span.TotalHours}h {span.Minutes}m" : $"{Math.Max(0, span.Minutes)}m";
+        => span.TotalHours >= 1 ? $"{(int)span.TotalHours}小时{span.Minutes}分" : $"{Math.Max(0, span.Minutes)}分";
 
     private void DrawNav()
     {
-        Nav(FontAwesomeIcon.Heart, "Profile", Page.Profile);
-        Nav(FontAwesomeIcon.Trophy, "Goals", Page.Goals);
-        Nav(FontAwesomeIcon.Store, "Shop", Page.Shop);
-        Nav(FontAwesomeIcon.UserFriends, "Nearby", Page.Nearby);
-        Nav(FontAwesomeIcon.Fire, "Acts", Page.Acts);
-        Nav(FontAwesomeIcon.Tag, "Nameplate", Page.Nameplate);
-        Nav(FontAwesomeIcon.Cog, "Settings", Page.Settings);
+        Nav(FontAwesomeIcon.Heart, "个人资料", Page.Profile);
+        Nav(FontAwesomeIcon.Trophy, "目标", Page.Goals);
+        Nav(FontAwesomeIcon.Store, "商店", Page.Shop);
+        Nav(FontAwesomeIcon.UserFriends, "附近", Page.Nearby);
+        Nav(FontAwesomeIcon.Fire, "动作", Page.Acts);
+        Nav(FontAwesomeIcon.Tag, "名牌", Page.Nameplate);
+        Nav(FontAwesomeIcon.Cog, "设置", Page.Settings);
 #if DEBUG
-        Nav(FontAwesomeIcon.Bug, "Debug", Page.Debug);
+        Nav(FontAwesomeIcon.Bug, "调试", Page.Debug);
 #endif
         ImGui.NewLine();
         ImGuiHelpers.ScaledDummy(1f);
@@ -322,9 +322,9 @@ public sealed partial class MainWindow : Window
     {
         Theme.CardBox("intro", () =>
         {
-            Theme.Heading(FontAwesomeIcon.Star, "Set up your profile");
-            Theme.MutedWrapped("A few steps choose your difficulty, decay, climax and arousal gain, your anatomy, pregnancy, and how Corruption shows. Scenes can't earn until it's done.");
-            if (Theme.PrimaryButton(FontAwesomeIcon.ArrowRight, "Finish setup")) OpenWelcome?.Invoke();
+            Theme.Heading(FontAwesomeIcon.Star, "设置个人资料");
+            Theme.MutedWrapped("请设置难度、衰减、高潮、兴奋度增长倍率、身体特征、怀孕与显示方式。完成前场景不会产生收益。");
+            if (Theme.PrimaryButton(FontAwesomeIcon.ArrowRight, "继续设置")) OpenWelcome?.Invoke();
         }, stripe: Theme.Pink);
     }
 

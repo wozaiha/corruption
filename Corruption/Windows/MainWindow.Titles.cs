@@ -14,12 +14,12 @@ public sealed partial class MainWindow
 
     private static readonly (TitleSource Source, string Heading)[] TitleGroups =
     [
-        (TitleSource.Level, "Levels"),
-        (TitleSource.Prestige, "Prestige"),
-        (TitleSource.Achievement, "Achievements"),
-        (TitleSource.Hidden, "Hidden"),
-        (TitleSource.Moon, "The moon"),
-        (TitleSource.Shop, "Shop"),
+        (TitleSource.Level, "等级"),
+        (TitleSource.Prestige, "转生"),
+        (TitleSource.Achievement, "成就"),
+        (TitleSource.Hidden, "隐藏称号"),
+        (TitleSource.Moon, "月相"),
+        (TitleSource.Shop, "商店"),
     ];
 
     private void DrawTitleCard(SceneEngine engine)
@@ -31,16 +31,16 @@ public sealed partial class MainWindow
 
         Theme.CardBox("title", () =>
         {
-            Theme.Heading(FontAwesomeIcon.Crown, "Your title");
+            Theme.Heading(FontAwesomeIcon.Crown, "你的称号");
             if (equipped is null)
             {
-                Theme.MutedText("None. Pick one below: only the one you wear gives its bonus.");
+                Theme.MutedText("未佩戴。请在下方选择，只有佩戴中的称号提供加成。");
             }
             else
             {
                 ImGui.TextColored(new Vector4(PlateComposer.TitleColor(equipped), 1f), equipped.Name);
                 ImGui.SameLine();
-                Theme.MutedWrapped(equipped.IsCosmetic ? "Just for show" : equipped.Effect);
+                Theme.MutedWrapped(equipped.IsCosmetic ? "仅装饰" : equipped.Effect);
             }
             if (locked is not null)
             {
@@ -51,9 +51,9 @@ public sealed partial class MainWindow
             if (titleMessage is not null) Theme.MutedWrapped(titleMessage);
 
             var unlocked = save.Titles.Unlocked.Count(id => TitleCatalog.Find(id) is not null);
-            if (!ImGui.TreeNode($"Choose a title ({unlocked} of {TitleCatalog.All.Count} unlocked)###titles")) return;
+            if (!ImGui.TreeNode($"选择称号（已解锁 {unlocked} / {TitleCatalog.All.Count}）###titles")) return;
 
-            if (equipped is not null && TitleButton("Take it off", "none", locked)) Equip(engine, null);
+            if (equipped is not null && TitleButton("摘下", "none", locked)) Equip(engine, null);
             foreach (var (source, heading) in TitleGroups)
             {
                 ImGui.Spacing();
@@ -86,16 +86,16 @@ public sealed partial class MainWindow
         if (owned) ImGui.TextColored(new Vector4(PlateComposer.TitleColor(title), 1f), title.Name);
         else ImGui.TextColored(Theme.Muted, title.Name);
         ImGui.SameLine();
-        Theme.MutedWrapped(title.IsCosmetic ? "Just for show" : title.Effect);
+        Theme.MutedWrapped(title.IsCosmetic ? "仅装饰" : title.Effect);
 
         if (equipped?.Id == title.Id)
         {
-            Theme.AlignRight(Theme.PillWidth("Wearing"));
-            Theme.Pill("Wearing", Theme.Good);
+            Theme.AlignRight(Theme.PillWidth("佩戴中"));
+            Theme.Pill("佩戴中", Theme.Good);
         }
         else if (owned)
         {
-            if (TitleButton("Wear", title.Id, locked)) Equip(engine, title.Id);
+            if (TitleButton("佩戴", title.Id, locked)) Equip(engine, title.Id);
         }
         else
         {

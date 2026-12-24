@@ -56,6 +56,8 @@ public sealed class Plugin : IDalamudPlugin
         var saved = PluginInterface.GetPluginConfig() as Settings;
         settings = saved ?? new Settings();
         if (settings.Migrate()) settings.Save();
+        settings.PlateTemplate = PlateComposer.LocalizedDefault(settings.PlateTemplate);
+        settings.PlateClimaxTemplate = PlateComposer.LocalizedDefault(settings.PlateClimaxTemplate);
         // A fresh install gets the welcome instead of notes about changes it never saw.
         if (saved is null)
         {
@@ -98,7 +100,7 @@ public sealed class Plugin : IDalamudPlugin
         windows.AddWindow(new ClimaxPickerWindow(scene, cummy));
         infoBar = new InfoBar(settings, scene, ToggleMainWindow, ToggleHud);
 
-        CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand) { HelpMessage = $"Corruption. {Usage}" });
+        CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand) { HelpMessage = $"Corruption 可用命令：{Usage}" });
         PluginInterface.UiBuilder.Draw += DrawUi;
         PluginInterface.UiBuilder.OpenMainUi += ToggleMainWindow;
         PluginInterface.UiBuilder.OpenConfigUi += ToggleMainWindow;
@@ -160,7 +162,7 @@ public sealed class Plugin : IDalamudPlugin
         }
         if (!rest.Equals("confirm", StringComparison.OrdinalIgnoreCase))
         {
-            Notifier.Info("Prestige takes you back to level 1 with no XP or arousal, for a star and +5% XP for good. Everything else stays. Type /corr prestige confirm to go ahead.");
+            Notifier.Info("转生后回到 1 级，清空经验和兴奋度，获得一颗星及永久 5% 经验加成，其他内容保留。输入 /corr prestige confirm 确认。");
             return;
         }
         if (engine.Prestige(DateTime.UtcNow) is { } failed) Notifier.Info(failed);
@@ -193,7 +195,7 @@ public sealed class Plugin : IDalamudPlugin
     /// Opening something on a cleared screen would look broken, so it says why nothing shows instead.
     private bool SaysCleared()
     {
-        if (scene.ScreenCleared) Notifier.Info("Your screen is cleared. /corr clear brings everything back.");
+        if (scene.ScreenCleared) Notifier.Info("已清屏。输入 /corr clear 恢复。");
         return scene.ScreenCleared;
     }
 
@@ -206,7 +208,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         if (scene.Engine is not { } engine) return;
         var now = DateTime.UtcNow;
-        Notifier.Info(engine.ToggleClose(now) ?? (engine.Finish.IsClose(now) ? "Your partner can see you're close." : "You're not showing as close any more."));
+        Notifier.Info(engine.ToggleClose(now) ?? (engine.Finish.IsClose(now) ? "伴侣可看到你即将高潮。" : "已取消即将高潮提示。"));
     }
 
     /// `/corr together`, with 10, 20 or 30 after it for another length than the usual one.
@@ -217,9 +219,9 @@ public sealed class Plugin : IDalamudPlugin
         var refusal = engine.Together(DateTime.UtcNow, seconds);
         Notifier.Info(refusal ?? engine.Finish.Phase switch
         {
-            FinishPhase.Asking => $"Asked to finish together in {seconds} seconds. /corr together takes it back.",
-            FinishPhase.Counting => $"{engine.Finish.Seconds} seconds. /corr together calls it off.",
-            _ => "Called off.",
+            FinishPhase.Asking => $"已请求 {seconds} 秒后同时高潮，输入 /corr together 撤回。",
+            FinishPhase.Counting => $"还剩 {engine.Finish.Seconds} 秒。输入 /corr together 取消。",
+            _ => "已取消。",
         });
     }
 
@@ -252,7 +254,7 @@ public sealed class Plugin : IDalamudPlugin
             case "plate":
                 settings.PlateShowOwn = !settings.PlateShowOwn;
                 settings.Save();
-                Notifier.Info(settings.PlateShowOwn ? "Your nameplate text is on." : "Your nameplate text is off.");
+                Notifier.Info(settings.PlateShowOwn ? "已开启名牌文字。" : "已关闭名牌文字。");
                 break;
             case "hide":
                 if (scene.Engine is { } engine) scene.SetHidden(!engine.Save.Hidden);
@@ -270,7 +272,7 @@ public sealed class Plugin : IDalamudPlugin
                 changelog.ShowAll();
                 break;
             default:
-                Notifier.Error($"Unknown command '{verb}'. Try: {Usage}");
+                Notifier.Error($"未知命令「{verb}」。可用命令：{Usage}");
                 break;
         }
     }

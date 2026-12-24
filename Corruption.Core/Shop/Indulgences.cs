@@ -24,9 +24,9 @@ public static class Indulgences
     /// Null when bought, otherwise why not.
     public static string? Buy(CharacterSave save)
     {
-        if (save.Setup is null) return "Finish your profile setup first.";
+        if (save.Setup is null) return "请先完成个人资料设置。";
         var price = PriceFor(save);
-        if (!Sins.TrySpend(save.Wallet, price)) return $"You need {price - save.Wallet.Sins} more Sins for the next Indulgence.";
+        if (!Sins.TrySpend(save.Wallet, price)) return $"升级放纵还差 {price - save.Wallet.Sins} 枚罪币。";
         save.IndulgenceRank++;
         return null;
     }

@@ -177,7 +177,7 @@ public class SecretPregnancyTests
         Assert.True(PregnancyBook.IsSecret(p));
 
         PregnancyBook.Confirm(p, now);
-        Assert.Equal("You're pregnant.", PregnancyBook.HormoneTea(p, now));
+        Assert.Equal("你怀孕了。", PregnancyBook.HormoneTea(p, now));
     }
 
     [Fact]
@@ -300,7 +300,7 @@ public class SecretPregnancyEngineTests
         var conceived = new List<string>();
         r.Engine.Conceived += (name, world, source) => conceived.Add($"{name}@{world} {source}");
         Assert.Null(Use(r, ItemIds.PregnancyTest));
-        Assert.Contains($"Positive. You're pregnant with {r.Bob.Name}'s child.", r.Host.Notes);
+        Assert.Contains($"阳性。你怀着 {r.Bob.Name} 的孩子。", r.Host.Notes);
         Assert.Equal([$"{r.Bob.Key} Milkers"], conceived);
         Assert.True(PregnancyBook.IsConfirmed(r.Save.Pregnancy));
         Assert.Equal(0, r.Save.Inventory.GetValueOrDefault(ItemIds.PregnancyTest));
@@ -315,7 +315,7 @@ public class SecretPregnancyEngineTests
         PregnancyBook.Enable(r.Save.Pregnancy, true, false, 5, r.Now);
         r.Run(1);
         Assert.Null(Use(r, ItemIds.PregnancyTest));
-        Assert.Contains("Negative. You aren't pregnant.", r.Host.Notes);
+        Assert.Contains("阴性。未怀孕。", r.Host.Notes);
         Assert.Equal(0, r.Save.Inventory.GetValueOrDefault(ItemIds.PregnancyTest));
     }
 
@@ -336,7 +336,7 @@ public class SecretPregnancyEngineTests
         r.Engine.Conceived += (_, _, _) => conceived++;
         r.Now = r.Now.AddDays(5);
         r.Run(1);
-        Assert.Contains($"Your belly is starting to show. You're pregnant with {r.Bob.Name}'s child.", r.Host.Notes);
+        Assert.Contains($"孕肚开始显现。你怀着 {r.Bob.Name} 的孩子。", r.Host.Notes);
         Assert.Equal(1, conceived);
         Assert.True(PregnancyBook.IsConfirmed(r.Save.Pregnancy));
     }

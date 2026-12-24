@@ -35,7 +35,7 @@ public class IndulgenceTests
     public void NotEnoughSins()
     {
         var save = Ready(200);
-        Assert.Equal("You need 100 more Sins for the next Indulgence.", Indulgences.Buy(save));
+        Assert.Equal("升级放纵还差 100 枚罪币。", Indulgences.Buy(save));
         Assert.Equal((0, 200L), (save.IndulgenceRank, save.Wallet.Sins));
     }
 
@@ -104,6 +104,6 @@ public class IndulgenceTests
         var r = new EngineRig();
         r.Save.Wallet.Sins = 300;
         Assert.Null(r.Engine.BuyIndulgence());
-        Assert.Contains("Indulgence rank 1 for 300 Sins: scene XP ×1.02 until you prestige.", r.Host.Notes);
+        Assert.Contains("放纵达到 1 阶，花费 300 枚罪币。转生前场景经验 ×1.02。", r.Host.Notes);
     }
 }

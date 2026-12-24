@@ -42,18 +42,18 @@ public static class SceneSummaries
     /// The summary as lines for a popup or card.
     public static IReadOnlyList<string> Lines(SceneSummary summary)
     {
-        var lines = new List<string> { $"{Length(summary.VerifiedSeconds)} · +{summary.Xp:0} XP · +{summary.Sins} Sins" };
+        var lines = new List<string> { $"{Length(summary.VerifiedSeconds)} · +{summary.Xp:0} 经验 · +{summary.Sins} 罪币" };
         var events = new List<string>();
-        if (summary.OwnClimaxes > 0) events.Add(Count(summary.OwnClimaxes, "climax", "climaxes"));
-        if (summary.PartnerClimaxes > 0) events.Add(Count(summary.PartnerClimaxes, "partner climax", "partner climaxes"));
-        if (summary.PeakWatchers > 0) events.Add($"up to {Count(summary.PeakWatchers, "watcher", "watchers")}");
+        if (summary.OwnClimaxes > 0) events.Add(Count(summary.OwnClimaxes, "次高潮", "次高潮"));
+        if (summary.PartnerClimaxes > 0) events.Add(Count(summary.PartnerClimaxes, "次伴侣高潮", "次伴侣高潮"));
+        if (summary.PeakWatchers > 0) events.Add($"最多 {Count(summary.PeakWatchers, "人旁观", "人旁观")}");
         if (events.Count > 0) lines.Add(string.Join(" · ", events));
-        lines.Add(summary.Partners.Count > 0 ? $"With {Partners(summary)}" : "Alone");
+        lines.Add(summary.Partners.Count > 0 ? $"与 {Partners(summary)} 一起" : "单人");
         return lines;
     }
 
     public static GoalReward Reward(SceneSummary summary)
-        => new(RewardKind.Scene, "Scene over", "", 0, string.Join("\n", Lines(summary)));
+        => new(RewardKind.Scene, "场景结束", "", 0, string.Join("\n", Lines(summary)));
 }
 
 /// A partner's history with this character: scenes, time together, and when.

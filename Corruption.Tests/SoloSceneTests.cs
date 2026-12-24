@@ -180,7 +180,7 @@ public class SoloSceneTests
         r.Save.Arousal = 99.9;
         var before = TotalXp(r);
         r.Run(10);
-        Assert.Contains("You climaxed.", r.Host.Notes);
+        Assert.Contains("你高潮了。", r.Host.Notes);
         return TotalXp(r) - before - r.Engine.Status.LastTickXp;
     }
 
@@ -210,7 +210,7 @@ public class SoloSceneTests
         r.Run(11);
         r.Save.Arousal = 80;
         Assert.Null(r.Engine.TryManualClimax(r.Now));
-        Assert.Contains("You climaxed.", r.Host.Notes);
+        Assert.Contains("你高潮了。", r.Host.Notes);
     }
 
     [Fact]
@@ -288,7 +288,7 @@ public class SoloSceneTests
         var r = Alone();
         r.Host.LayerOutcome = null;
         ClimaxAlone(r);
-        Assert.Contains("You climaxed.", r.Host.Notes);
+        Assert.Contains("你高潮了。", r.Host.Notes);
         Assert.Single(r.Host.Layers);
     }
 
@@ -523,5 +523,5 @@ public class SoloSceneTests
 
     [Fact]
     public void ASoloSummarySaysAlone()
-        => Assert.Equal(["1:05 · +3 XP · +1 Sins", "Alone"], SceneSummaries.Lines(new SceneSummary { VerifiedSeconds = 65, Xp = 3, Sins = 1 }));
+        => Assert.Equal(["1:05 · +3 经验 · +1 罪币", "单人"], SceneSummaries.Lines(new SceneSummary { VerifiedSeconds = 65, Xp = 3, Sins = 1 }));
 }

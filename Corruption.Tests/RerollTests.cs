@@ -58,7 +58,7 @@ public class RerollTests
         var (save, book) = Rolled(1000);
         save.Goals.Daily[0].Done = true;
         var id = save.Goals.Daily[0].Id;
-        Assert.Equal("Completed goals can't be rerolled.", book.Reroll(0, T0));
+        Assert.Equal("已完成的目标不能重抽。", book.Reroll(0, T0));
         Assert.Equal((id, 1000L), (save.Goals.Daily[0].Id, save.Wallet.Sins));
     }
 
@@ -67,7 +67,7 @@ public class RerollTests
     {
         var (save, book) = Rolled(10);
         var id = save.Goals.Daily[0].Id;
-        Assert.Equal("You need 30 more Sins to reroll.", book.Reroll(0, T0));
+        Assert.Equal("还差 30 枚罪币才能重抽。", book.Reroll(0, T0));
         Assert.Equal((id, 10L), (save.Goals.Daily[0].Id, save.Wallet.Sins));
     }
 
@@ -105,7 +105,7 @@ public class RerollTests
             Assert.Equal(GoalCatalog.DailyCount, save.Goals.Daily.Select(g => g.Id).Distinct().Count());
         }
         var sins = save.Wallet.Sins;
-        Assert.Equal("There's no other goal to pick today.", book.Reroll(0, T0));
+        Assert.Equal("今天没有其他目标可选。", book.Reroll(0, T0));
         Assert.Equal(sins, save.Wallet.Sins);
     }
 
@@ -118,7 +118,7 @@ public class RerollTests
         r.Save.Goals.Daily.Add(new GoalState { Id = "d_climax1" });
         r.Save.Wallet.Sins = 100;
         Assert.Null(r.Engine.RerollGoal(0, r.Now));
-        Assert.Contains(r.Host.Notes, n => n.StartsWith("Rerolled \""));
+        Assert.Contains(r.Host.Notes, n => n.StartsWith("已将「"));
         Assert.Equal(60, r.Save.Wallet.Sins);
     }
 }

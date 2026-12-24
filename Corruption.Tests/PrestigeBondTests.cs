@@ -19,7 +19,7 @@ public class PrestigeTests
         var r = new EngineRig();
         r.Save.Level = 80;
         var refusal = r.Engine.Prestige(r.Now);
-        Assert.Contains("level 100", refusal);
+        Assert.Contains("达到 100 级", refusal);
         Assert.Equal(80, r.Save.Level);
         Assert.Equal(0, r.Save.Prestige);
     }
@@ -47,7 +47,7 @@ public class PrestigeTests
         r.Save.Level = 100;
         Assert.Null(r.Engine.Prestige(r.Now));
         Assert.Equal(1, r.Save.Level);
-        Assert.Contains(r.Host.Notes, n => n.Contains("prestiged"));
+        Assert.Contains(r.Host.Notes, n => n.Contains("转生成功"));
     }
 
     [Theory]
@@ -61,7 +61,7 @@ public class PrestigeTests
     [InlineData(0, "")]
     [InlineData(3, "★3")]
     [InlineData(10, "★10")]
-    [InlineData(12, "★ Eternal 2")]
+    [InlineData(12, "★ 永恒 2")]
     public void Label(int stars, string expected) => Assert.Equal(expected, PrestigeRules.Label(stars));
 
     [Fact]
@@ -283,7 +283,7 @@ public class BondTests
         book.Request(Bob.Key);
         var news = book.Observe(Me, [Naming(Bob, Me)]);
         Assert.True(book.IsBondedWith(Bob.Key));
-        Assert.Contains("bonded", Assert.Single(news));
+        Assert.Contains("缔结羁绊", Assert.Single(news));
         Assert.True(book.PaysWith(Bob.Key));
     }
 
@@ -301,7 +301,7 @@ public class BondTests
     {
         var (save, book) = Book();
         Bond(book, Bob);
-        Assert.Contains("ended", Assert.Single(book.Observe(Me, [Naming(Bob, null)])));
+        Assert.Contains("解除了", Assert.Single(book.Observe(Me, [Naming(Bob, null)])));
         Assert.Empty(save.Bonds);
     }
 
@@ -341,7 +341,7 @@ public class BondTests
         Bond(book, Carol);
         Assert.Null(book.Request(Dan.Key));
         Assert.True(book.IsFull);
-        Assert.Contains("up to 3", book.Request(Eve.Key));
+        Assert.Contains("最多 3", book.Request(Eve.Key));
         Assert.Equal([Bob.Key, Carol.Key, Dan.Key], save.Bonds.Select(b => b.Key));
         book.Unbond(Dan.Key);
         Assert.Null(book.Request(Eve.Key));
@@ -524,9 +524,9 @@ public class ProfileTimerTests
 
     [Theory]
     [InlineData(45, "45s")]
-    [InlineData(125, "2m 5s")]
-    [InlineData(3 * 3600 + 720, "3h 12m")]
-    [InlineData(2 * 86400 + 4 * 3600, "2d 4h")]
+    [InlineData(125, "2分5秒")]
+    [InlineData(3 * 3600 + 720, "3小时12分")]
+    [InlineData(2 * 86400 + 4 * 3600, "2天4小时")]
     public void Describe(int seconds, string expected) => Assert.Equal(expected, ProfileTimers.Describe(TimeSpan.FromSeconds(seconds)));
 }
 
@@ -617,9 +617,9 @@ public class PrestigeExtrasTests
     {
         var save = new CharacterSave { Setup = new ProfileSetup(), Prestige = 4 };
         var book = new GoalBook(save);
-        Assert.DoesNotContain(book.TakeRewards(), r => r.Title == "Fallen Star");
+        Assert.DoesNotContain(book.TakeRewards(), r => r.Title == "坠落之星");
         save.Prestige = 5;
-        Assert.Contains(book.TakeRewards(), r => r.Title == "Fallen Star");
+        Assert.Contains(book.TakeRewards(), r => r.Title == "坠落之星");
     }
 
     [Fact]

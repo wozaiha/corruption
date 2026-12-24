@@ -35,13 +35,13 @@ public static class ItemIcons
     /// "12m left", "2 uses left".
     public static string Remaining(ActiveEffect effect, DateTime now)
         => effect.UntilUtc is { } until
-            ? $"{ProfileTimers.Describe(until - now)} left"
-            : effect.UsesLeft == 1 ? "1 use left" : $"{effect.UsesLeft} uses left";
+            ? $"剩余 {ProfileTimers.Describe(until - now)}"
+            : effect.UsesLeft == 1 ? "剩余 1 次" : $"剩余 {effect.UsesLeft} 次";
 
     public static string Lasts(ItemDef item) => item.Kind switch
     {
-        ItemKind.Timed => item.Duration is { TotalHours: >= 1 } d ? $"{d.TotalHours:0} h" : $"{item.Duration?.TotalMinutes:0} min",
-        ItemKind.Counted => item.Uses == 1 ? "1 use" : $"{item.Uses} uses",
-        _ => "Instant",
+        ItemKind.Timed => item.Duration is { TotalHours: >= 1 } d ? $"{d.TotalHours:0} 小时" : $"{item.Duration?.TotalMinutes:0} 分钟",
+        ItemKind.Counted => item.Uses == 1 ? "1 次" : $"{item.Uses} 次",
+        _ => "立即",
     };
 }

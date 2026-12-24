@@ -89,7 +89,7 @@ public class LayerSelfTests
         var r = Scene();
         r.Save.Arousal = 98;
         r.Run(20);
-        Assert.Contains("You climaxed.", r.Host.Notes);
+        Assert.Contains("你高潮了。", r.Host.Notes);
         Assert.Empty(r.Host.Layers);
     }
 

@@ -21,7 +21,7 @@ public class AftercareTests
         r.Run(1);
         r.Save.Arousal = 99.9;
         r.Run(10);
-        Assert.Contains("You climaxed.", r.Host.Notes);
+        Assert.Contains("你高潮了。", r.Host.Notes);
         return r;
     }
 
@@ -123,8 +123,8 @@ public class AftercareTests
     }
 
     [Theory]
-    [InlineData("not-paired", "isn't your Cummy partner")]
-    [InlineData("out-of-range", "too far away")]
+    [InlineData("not-paired", "不是你的 Cummy 伴侣")]
+    [InlineData("out-of-range", "距离太远")]
     public void ARefusalPaysNothingAndSaysWhy(string outcome, string says)
     {
         var r = ClimaxedWithBob();

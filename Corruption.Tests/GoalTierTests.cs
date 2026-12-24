@@ -75,9 +75,9 @@ public class GoalTierTests
         var (save, book) = Rolled();
         book.Record(GoalKind.Climaxes, 600);
         var names = book.TakeRewards().Where(r => r.Kind == RewardKind.Achievement).Select(r => r.Title).ToList();
-        Assert.Contains("Insatiable", names);
-        Assert.Contains("Insatiable II", names);
-        Assert.Contains("Insatiable III", names);
+        Assert.Contains("欲求不满", names);
+        Assert.Contains("欲求不满 II", names);
+        Assert.Contains("欲求不满 III", names);
         Assert.Contains("insatiable_3", save.Goals.Achievements);
     }
 
@@ -292,7 +292,7 @@ public class EdgingGoalTests
         r.Save.Arousal = 100;
         r.Run(60);
         Assert.Equal(100, r.Save.Arousal);
-        Assert.DoesNotContain("You climaxed.", r.Host.Notes);
+        Assert.DoesNotContain("你高潮了。", r.Host.Notes);
         Assert.True(r.Save.Goals.Stats["EdgedSeconds"] >= 50);
     }
 }

@@ -100,7 +100,7 @@ public sealed class BondBook
     public string? Request(string playerKey)
     {
         if (EntryFor(playerKey) is not null) return null;
-        if (IsFull) return $"You can have up to {MaxBonds} bonds and requests. Unbond or withdraw one first.";
+        if (IsFull) return $"羁绊和申请合计最多 {MaxBonds} 个，请先解除或撤回一个。";
         save.Bonds.Add(new BondEntry { Key = playerKey });
         return null;
     }
@@ -155,12 +155,12 @@ public sealed class BondBook
             {
                 entry.Formed = true;
                 entry.Seconds = 0;
-                news.Add($"You're bonded with {player.Name}.");
+                news.Add($"你已与 {player.Name} 缔结羁绊。");
             }
             else if (entry.Formed && !theyNameMe)
             {
                 save.Bonds.Remove(entry);
-                news.Add($"{player.Name} ended your bond.");
+                news.Add($"{player.Name} 解除了与你的羁绊。");
             }
         }
         return news;

@@ -35,7 +35,7 @@ public class ItemTests
     public void TooFewSins()
     {
         var save = new CharacterSave { Setup = new ProfileSetup(), Wallet = { Sins = 20 } };
-        Assert.Contains("80 more Sins", ItemBook.Buy(save, ItemIds.LustIncense));
+        Assert.Contains("还差 80 枚罪币", ItemBook.Buy(save, ItemIds.LustIncense));
         Assert.Equal(20, save.Wallet.Sins);
         Assert.Empty(save.Inventory);
     }
@@ -192,7 +192,7 @@ public class ItemTests
         r.Now = r.Now.AddMinutes(2);
         r.Run(2);
         r.Save.Arousal = 45;
-        Assert.Contains("at least 70", r.Engine.TryManualClimax(r.Now));
+        Assert.Contains("至少需要 70", r.Engine.TryManualClimax(r.Now));
     }
 
     [Fact]

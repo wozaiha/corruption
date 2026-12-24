@@ -102,7 +102,7 @@ public sealed class SaveBackupTests : IDisposable
 
         var loaded = SaveBackups.LoadWithRecovery<ProgressFile>(SavePath, BackupDir, out var message);
         Assert.Equal(27, loaded.Characters["1"].Level);
-        Assert.Contains("couldn't be read", message);
+        Assert.Contains("无法读取", message);
         Assert.Contains("2026", message);
         Assert.Contains(Directory.GetFiles(dir), f => Path.GetFileName(f).StartsWith("progress.json.bak-"));
     }
@@ -131,7 +131,7 @@ public sealed class SaveBackupTests : IDisposable
 
         var loaded = SaveBackups.LoadWithRecovery<ProgressFile>(SavePath, BackupDir, out var message);
         Assert.Equal(12, loaded.Characters["1"].Level);
-        Assert.Contains("missing", message);
+        Assert.Contains("丢失", message);
     }
 
     [Fact]
@@ -164,7 +164,7 @@ public sealed class SaveBackupTests : IDisposable
 
         var loaded = SaveBackups.LoadWithRecovery<ProgressFile>(SavePath, BackupDir, out var message);
         Assert.Empty(loaded.Characters);
-        Assert.Contains("starts fresh", message);
+        Assert.Contains("从头开始", message);
     }
 
     [Fact]
@@ -216,7 +216,7 @@ public sealed class SaveBackupTests : IDisposable
     public void ANonExportIsRefused(string text)
     {
         Assert.Null(ProgressExport.Parse(text, out var error));
-        Assert.Contains("isn't a Corruption progress export", error);
+        Assert.Contains("不是 Corruption 导出的进度", error);
     }
 
     [Fact]
@@ -225,7 +225,7 @@ public sealed class SaveBackupTests : IDisposable
         var export = ProgressExport.Create(Rich(), "Someone@World", "9.0.0.0", Day1);
         export.Format = ProgressExport.CurrentFormat + 1;
         Assert.Null(ProgressExport.Parse(export.Serialize(), out var error));
-        Assert.Contains("Update the plugin", error);
+        Assert.Contains("请更新插件", error);
     }
 
     [Fact]

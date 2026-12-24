@@ -5,12 +5,12 @@ using Dalamud.Interface.Utility.Raii;
 
 namespace Corruption.Windows;
 
-/// A "Support me" label and two small Ko-fi and Patreon icon buttons, on one line.
+/// A "支持作者" label and two small Ko-fi and Patreon icon buttons, on one line.
 internal static class SupportLinks
 {
     private const string KofiUrl = "https://ko-fi.com/raylapetal";
     private const string PatreonUrl = "https://www.patreon.com/cw/RaylaPetal";
-    private const string Label = "Support me";
+    private const string Label = "支持作者";
 
     private static readonly Vector4 White = new(1f, 1f, 1f, 1f);
     private static readonly Vector4 KofiBlue = new(0.161f, 0.671f, 0.878f, 1f);
@@ -32,13 +32,13 @@ internal static class SupportLinks
         if (IconButton("kofi", FontAwesomeIcon.MugHot, KofiBlue, KofiBlueHovered))
             Dalamud.Utility.Util.OpenLink(KofiUrl);
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Support Corruption on Ko-fi\nko-fi.com/raylapetal");
+            ImGui.SetTooltip("在 Ko-fi 支持 Corruption\nko-fi.com/raylapetal");
 
         ImGui.SameLine();
         if (IconButton("patreon", FontAwesomeIcon.HandHoldingHeart, PatreonCoral, PatreonCoralHovered))
             Dalamud.Utility.Util.OpenLink(PatreonUrl);
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Support Corruption on Patreon\npatreon.com/cw/RaylaPetal");
+            ImGui.SetTooltip("在 Patreon 支持 Corruption\npatreon.com/cw/RaylaPetal");
     }
 
     private static bool IconButton(string id, FontAwesomeIcon icon, Vector4 bg, Vector4 bgHovered)

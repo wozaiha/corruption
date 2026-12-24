@@ -138,7 +138,7 @@ public class TitleBonusTests
         r.Run(1);
         r.Save.Arousal = 99.9;
         r.Run(10);
-        Assert.Contains("You climaxed.", r.Host.Notes);
+        Assert.Contains("你高潮了。", r.Host.Notes);
         return r.Save.RefractoryUntilUtc - (r.Now.AddSeconds(-1));
     }
 
@@ -255,14 +255,14 @@ public class TitleBonusTests
     public void SoulmatesDoublesTheTogetherPay()
     {
         var r = ClimaxTogether("soulmates", 5);
-        Assert.Contains(r.Host.Notes, n => n.Contains("climaxed together. +40 Sins."));
+        Assert.Contains(r.Host.Notes, n => n.Contains("同时高潮。+40 罪币。"));
     }
 
     [Fact]
     public void InSyncWidensTheTogetherWindow()
     {
-        Assert.Contains(ClimaxTogether("in_sync", 45).Host.Notes, n => n.Contains("climaxed together"));
-        Assert.DoesNotContain(ClimaxTogether("first_taste", 45).Host.Notes, n => n.Contains("climaxed together"));
+        Assert.Contains(ClimaxTogether("in_sync", 45).Host.Notes, n => n.Contains("同时高潮"));
+        Assert.DoesNotContain(ClimaxTogether("first_taste", 45).Host.Notes, n => n.Contains("同时高潮"));
     }
 
     // ── Sins and the shop ───────────────────────────────────────────────────
@@ -272,7 +272,7 @@ public class TitleBonusTests
     {
         var r = Wearing("devout");
         r.Run(1);
-        Assert.Contains("Daily check-in: +30 Sins.", r.Host.Notes);
+        Assert.Contains("每日签到：+30 罪币。", r.Host.Notes);
         Assert.Equal(30, r.Save.Wallet.Sins);
     }
 
@@ -321,7 +321,7 @@ public class TitleBonusTests
         r.Save.Inventory[ItemIds.CravingTreat] = 1;
         r.Run(1);
         Assert.Null(r.Engine.UseItem(ItemIds.CravingTreat, r.Now));
-        Assert.Contains("Your craving is satisfied. +20 Sins.", r.Host.Notes);
+        Assert.Contains("渴求已满足。+20 罪币。", r.Host.Notes);
     }
 
     [Fact]
@@ -330,7 +330,7 @@ public class TitleBonusTests
         var r = Pregnant("labour_of_love");
         r.Save.Pregnancy.DueUtc = r.Now.AddSeconds(-1);
         r.Run(1);
-        Assert.Contains(r.Host.Notes, n => n.Contains("You gave birth") && n.Contains("+225 Sins."));
+        Assert.Contains(r.Host.Notes, n => n.Contains("你已分娩") && n.Contains("+225 罪币。"));
     }
 
     // ── Conception ──────────────────────────────────────────────────────────

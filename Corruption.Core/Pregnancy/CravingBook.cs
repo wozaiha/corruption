@@ -13,13 +13,13 @@ public static class CravingBook
 
     public static string Describe(CravingKind kind) => kind switch
     {
-        CravingKind.BondedScene => "A scene with your bonded partner",
-        CravingKind.Climax => "A climax",
-        CravingKind.TenMinutes => "Ten minutes in scenes",
-        CravingKind.Watched => "Being watched in a scene",
-        CravingKind.NewAnimation => "An animation you haven't played today",
-        CravingKind.Creampie => "Taking a creampie",
-        _ => "Being layered by a partner",
+        CravingKind.BondedScene => "与羁绊对象互动",
+        CravingKind.Climax => "高潮一次",
+        CravingKind.TenMinutes => "累计参与场景 10 分钟",
+        CravingKind.Watched => "在场景中被旁观",
+        CravingKind.NewAnimation => "播放今天还没用过的动画",
+        CravingKind.Creampie => "被内射",
+        _ => "获得伴侣的覆盖效果",
     };
 
     /// Picks today's craving when the day has changed. Returns it when a new one was picked.

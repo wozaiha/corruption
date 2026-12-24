@@ -48,11 +48,11 @@ public static class ItemCatalog
     /// The shop's sections, in order, with their names.
     public static readonly IReadOnlyList<(ItemCategory Category, string Name)> Categories =
     [
-        (ItemCategory.Scene, "Scenes"),
-        (ItemCategory.Climax, "Climax and upkeep"),
-        (ItemCategory.Solo, "Alone time"),
-        (ItemCategory.Fertility, "Fertility"),
-        (ItemCategory.PregnancyCare, "Pregnancy care"),
+        (ItemCategory.Scene, "场景"),
+        (ItemCategory.Climax, "高潮与状态维护"),
+        (ItemCategory.Solo, "独处时间"),
+        (ItemCategory.Fertility, "生育"),
+        (ItemCategory.PregnancyCare, "孕期护理"),
     ];
 
     public static ItemCategory CategoryOf(ItemDef item) => item.Id switch
@@ -68,27 +68,27 @@ public static class ItemCatalog
 
     public static readonly IReadOnlyList<ItemDef> All =
     [
-        new(ItemIds.Aphrodisiac, "Aphrodisiac", 50, ItemKind.Timed, ItemRole.Anyone, "Arousal builds 1.5× as fast", Minutes(30), Opposite: ItemIds.NumbingBalm),
-        new(ItemIds.NumbingBalm, "Numbing Balm", 50, ItemKind.Timed, ItemRole.Anyone, "Arousal builds 0.6× as fast, for longer scenes", Minutes(30), Opposite: ItemIds.Aphrodisiac),
-        new(ItemIds.LustIncense, "Lust Incense", 100, ItemKind.Timed, ItemRole.Anyone, "Scene XP ×1.25", Minutes(60)),
-        new(ItemIds.Perfume, "Exhibitionist's Perfume", 75, ItemKind.Timed, ItemRole.Anyone, "Every watcher counts twice", Minutes(60)),
-        new(ItemIds.FatigueSalve, "Fatigue Salve", 65, ItemKind.Timed, ItemRole.Anyone, "No fatigue from playing one animation long", Minutes(30)),
-        new(ItemIds.AfterglowWine, "Afterglow Wine", 65, ItemKind.Timed, ItemRole.Anyone, "Refractory period halved", Minutes(60)),
-        new(ItemIds.HairTrigger, "Hair Trigger", 90, ItemKind.Counted, ItemRole.Anyone, "Your next /corr climax works from 40 arousal", Uses: 1),
-        new(ItemIds.CumMagnet, "Cum Magnet", 75, ItemKind.Counted, ItemRole.Anyone, "A partner's climax layers two parts instead of one", Uses: 3),
-        new(ItemIds.StreakCharm, "Streak Charm", 125, ItemKind.Counted, ItemRole.Anyone, "A missed day doesn't halve your streak", Uses: 1),
-        new(ItemIds.FertilityCharm, "Fertility Charm", 75, ItemKind.Timed, ItemRole.Carry, "Your conception chance ×2", TimeSpan.FromHours(24), Opposite: ItemIds.Contraceptive),
-        new(ItemIds.VirilityTonic, "Virility Tonic", 75, ItemKind.Timed, ItemRole.Breed, "Partners' conception chance with you ×1.5", TimeSpan.FromHours(24)),
-        new(ItemIds.Contraceptive, "Contraceptive Pill", 40, ItemKind.Timed, ItemRole.Carry, "You can't conceive", TimeSpan.FromHours(24), Opposite: ItemIds.FertilityCharm),
-        new(ItemIds.PregnancyTest, "Pregnancy Test", 20, ItemKind.Instant, ItemRole.Carry, "Tells you whether you're pregnant"),
-        new(ItemIds.MorningAfter, "Morning-After Pill", 100, ItemKind.Instant, ItemRole.Carry, "Ends a pregnancy conceived in the last 24 hours"),
-        new(ItemIds.HormoneTea, "Hormone Tea", 75, ItemKind.Instant, ItemRole.Carry, "Moves your cycle to the start of its fertile window"),
-        new(ItemIds.SwiftLabour, "Swift Labour", 150, ItemKind.Instant, ItemRole.Carry, "Takes 2 days off the rest of your pregnancy"),
-        new(ItemIds.CravingTreat, "Craving Treat", 30, ItemKind.Instant, ItemRole.Carry, "Satisfies today's craving"),
-        new(ItemIds.Toy, "Toy", 65, ItemKind.Timed, ItemRole.Anyone, "Arousal builds 1.3× as fast in solo scenes", Minutes(30)),
-        new(ItemIds.DoNotDisturb, "Do Not Disturb Sign", 75, ItemKind.Instant, ItemRole.Anyone, "20 more minutes of solo time today"),
-        new(ItemIds.VanityMirror, "Vanity Mirror", 65, ItemKind.Timed, ItemRole.Anyone, "Solo scenes count one more watcher", Minutes(60)),
-        new(ItemIds.AfterglowCandle, "Afterglow Candle", 90, ItemKind.Counted, ItemRole.Anyone, "Your next climaxes alone pay full XP", Uses: 2),
+        new(ItemIds.Aphrodisiac, "催情剂", 50, ItemKind.Timed, ItemRole.Anyone, "兴奋度增长速度 ×1.5", Minutes(30), Opposite: ItemIds.NumbingBalm),
+        new(ItemIds.NumbingBalm, "麻痹膏", 50, ItemKind.Timed, ItemRole.Anyone, "兴奋度增长速度 ×0.6，延长场景时间", Minutes(30), Opposite: ItemIds.Aphrodisiac),
+        new(ItemIds.LustIncense, "情欲熏香", 100, ItemKind.Timed, ItemRole.Anyone, "场景经验 ×1.25", Minutes(60)),
+        new(ItemIds.Perfume, "展示者的香水", 75, ItemKind.Timed, ItemRole.Anyone, "每位旁观者按两人计算", Minutes(60)),
+        new(ItemIds.FatigueSalve, "舒缓药膏", 65, ItemKind.Timed, ItemRole.Anyone, "长时间重复同一动画不会疲劳", Minutes(30)),
+        new(ItemIds.AfterglowWine, "余韵酒", 65, ItemKind.Timed, ItemRole.Anyone, "不应期减半", Minutes(60)),
+        new(ItemIds.HairTrigger, "一触即发", 90, ItemKind.Counted, ItemRole.Anyone, "下次兴奋度达到 40 即可使用 /corr climax", Uses: 1),
+        new(ItemIds.CumMagnet, "体液磁石", 75, ItemKind.Counted, ItemRole.Anyone, "伴侣高潮时覆盖两个部位而非一个", Uses: 3),
+        new(ItemIds.StreakCharm, "连胜护符", 125, ItemKind.Counted, ItemRole.Anyone, "中断一天不会使连续记录减半", Uses: 1),
+        new(ItemIds.FertilityCharm, "助孕护符", 75, ItemKind.Timed, ItemRole.Carry, "自身受孕概率 ×2", TimeSpan.FromHours(24), Opposite: ItemIds.Contraceptive),
+        new(ItemIds.VirilityTonic, "活力补剂", 75, ItemKind.Timed, ItemRole.Breed, "与你互动的伴侣受孕概率 ×1.5", TimeSpan.FromHours(24)),
+        new(ItemIds.Contraceptive, "避孕药", 40, ItemKind.Timed, ItemRole.Carry, "服用后无法受孕", TimeSpan.FromHours(24), Opposite: ItemIds.FertilityCharm),
+        new(ItemIds.PregnancyTest, "验孕棒", 20, ItemKind.Instant, ItemRole.Carry, "检查是否怀孕"),
+        new(ItemIds.MorningAfter, "事后药", 100, ItemKind.Instant, ItemRole.Carry, "终止过去 24 小时内发生的妊娠"),
+        new(ItemIds.HormoneTea, "激素茶", 75, ItemKind.Instant, ItemRole.Carry, "将周期推进至易孕期第一天"),
+        new(ItemIds.SwiftLabour, "催产剂", 150, ItemKind.Instant, ItemRole.Carry, "剩余孕期缩短 2 天"),
+        new(ItemIds.CravingTreat, "解馋点心", 30, ItemKind.Instant, ItemRole.Carry, "满足今天的渴求"),
+        new(ItemIds.Toy, "玩具", 65, ItemKind.Timed, ItemRole.Anyone, "单人场景中的兴奋度增长速度 ×1.3", Minutes(30)),
+        new(ItemIds.DoNotDisturb, "请勿打扰门牌", 75, ItemKind.Instant, ItemRole.Anyone, "今日单人时长增加 20 分钟"),
+        new(ItemIds.VanityMirror, "梳妆镜", 65, ItemKind.Timed, ItemRole.Anyone, "单人场景额外计入 1 位旁观者", Minutes(60)),
+        new(ItemIds.AfterglowCandle, "余韵蜡烛", 90, ItemKind.Counted, ItemRole.Anyone, "接下来单人高潮可获得全额经验", Uses: 2),
     ];
 
     public static ItemDef? Find(string id) => All.FirstOrDefault(i => i.Id == id);
@@ -117,11 +117,11 @@ public static class ItemBook
     /// Null when bought, otherwise why not.
     public static string? Buy(CharacterSave save, string id)
     {
-        if (save.Setup is null) return "Finish your profile setup first.";
-        if (ItemCatalog.Find(id) is not { } item) return "That item doesn't exist.";
-        if (!IsOffered(save, item)) return $"{item.Name} needs pregnancy turned on with the right role.";
+        if (save.Setup is null) return "请先完成个人资料设置。";
+        if (ItemCatalog.Find(id) is not { } item) return "该物品不存在。";
+        if (!IsOffered(save, item)) return $"使用「{item.Name}」需要开启怀孕功能并选择对应角色。";
         var price = PriceFor(save, item);
-        if (!Sins.TrySpend(save.Wallet, price)) return $"You need {price - save.Wallet.Sins} more Sins for {item.Name}.";
+        if (!Sins.TrySpend(save.Wallet, price)) return $"还差 {price - save.Wallet.Sins} 枚罪币才能购买「{item.Name}」。";
         save.Inventory[id] = Owned(save, id) + 1;
         return null;
     }
@@ -130,14 +130,14 @@ public static class ItemBook
     /// item is only used up when it does. Null on success, otherwise why not.
     public static string? Use(CharacterSave save, string id, DateTime now, Func<ItemDef, string?>? instant = null)
     {
-        if (ItemCatalog.Find(id) is not { } item) return "That item doesn't exist.";
-        if (Owned(save, id) < 1) return $"You don't have a {item.Name}.";
+        if (ItemCatalog.Find(id) is not { } item) return "该物品不存在。";
+        if (Owned(save, id) < 1) return $"你没有「{item.Name}」。";
         Expire(save, now);
 
         switch (item.Kind)
         {
             case ItemKind.Instant:
-                if (instant is null) return $"{item.Name} can't be used right now.";
+                if (instant is null) return $"暂时无法使用「{item.Name}」。";
                 if (instant(item) is { } refusal) return refusal;
                 break;
             case ItemKind.Counted:

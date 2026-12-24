@@ -254,7 +254,7 @@ public sealed class SceneService : IDisposable, IEngineHost
             Notifier.Error(error);
             startupError = null;
         }
-        if (save.Paused) Notifier.Info("You're still paused. /corr resume to continue.");
+        if (save.Paused) Notifier.Info("仍处于暂停状态，输入 /corr resume 继续。");
     }
 
     /// Every nearby player with a Corruption tag, except those Corruption leaves out: everything that looks at who's
@@ -374,7 +374,7 @@ public sealed class SceneService : IDisposable, IEngineHost
         if (outcome is CummyIpcClient.CummyStrings.Blacklisted or CummyIpcClient.CummyStrings.WrongThread or CummyIpcClient.CummyStrings.Error)
             Plugin.Log.Information($"Cummy didn't layer you on {partId} for {source.Key}: {outcome}.");
 #if DEBUG
-        DebugLog($"Layered myself on {partId} for {source.Name}: {outcome ?? "Cummy off or too old"}");
+        DebugLog($"来自 {source.Name} 的涂层（{partId}）：{outcome ?? "Cummy 未启用或版本过旧"}");
 #endif
         return outcome;
     }
@@ -401,7 +401,7 @@ public sealed class SceneService : IDisposable, IEngineHost
         ShotAim.BoneLookup receiverBones = names => BoneReader.Average(to.Bones, names);
         var hole = CreampieAim.Inside(giverBones, receiverBones, giverAnatomy, receiverAnatomy);
 #if DEBUG
-        DebugLog($"Inside test ({giver.Name.TextValue} into {receiver.Name.TextValue}): {hole ?? "outside"}; "
+        DebugLog($"进入检测（{giver.Name.TextValue} → {receiver.Name.TextValue}）：{hole ?? "外部"}; "
                  + DescribeDistances(CreampieAim.Distances(giverBones, receiverBones)));
 #endif
         return hole;
@@ -414,7 +414,7 @@ public sealed class SceneService : IDisposable, IEngineHost
         if (outcome is CummyIpcClient.CummyStrings.Blacklisted or CummyIpcClient.CummyStrings.WrongThread or CummyIpcClient.CummyStrings.Error)
             Plugin.Log.Information($"Cummy didn't creampie you ({hole}) for {source.Key}: {outcome}.");
 #if DEBUG
-        DebugLog($"Creampied myself ({hole}) for {source.Name}: {outcome ?? "Cummy off or too old"}");
+        DebugLog($"来自 {source.Name} 的内射（{hole}）：{outcome ?? "Cummy 未启用或版本过旧"}");
 #endif
         return outcome;
     }
@@ -463,8 +463,8 @@ public sealed class SceneService : IDisposable, IEngineHost
 #if DEBUG
         var penis = "";
         if (anatomy == Anatomy.NotSet && ShotAim.PenisReadings(giverBones) is var (shaft, fromHips) && (shaft ?? fromHips) is not null)
-            penis = $"; penis shaft {shaft?.ToString("0.00") ?? "-"}y, tip from hips {fromHips?.ToString("0.00") ?? "-"}y";
-        DebugLog($"Aimed from {source} onto {(frame.FromBones ? "body" : "yaw")} frame: "
+            penis = $"；阴茎长度 {shaft?.ToString("0.00") ?? "-"}y，前端到髋部距离 {fromHips?.ToString("0.00") ?? "-"}y";
+        DebugLog($"从 {source} 瞄准，使用{(frame.FromBones ? "身体" : "朝向")}坐标系："
                  + string.Join(", ", order.Take(4).Select(p => points.TryGetValue(p, out var at) ? $"{p} {Vector3.Distance(at, from):0.00}y" : p))
                  + penis);
 #endif
@@ -501,7 +501,7 @@ public sealed class SceneService : IDisposable, IEngineHost
     /// Writes the logged-in character's progress to <paramref name="path"/>. Returns an error, or null when it worked.
     public string? Export(string path, DateTime now)
     {
-        if (Engine is not { } engine || contentId == 0) return "Log in to a character first.";
+        if (Engine is not { } engine || contentId == 0) return "请先登录角色。";
         engine.Flush();
         var save = progress.ForCharacter(contentId, now);
         try
@@ -512,14 +512,14 @@ public sealed class SceneService : IDisposable, IEngineHost
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Plugin.Log.Error(ex, "Couldn't export progress.");
-            return $"Couldn't write the export: {ex.Message}";
+            return $"无法导出：{ex.Message}";
         }
     }
 
     /// Why an import can't happen right now, or null when it can.
     public string? ImportRefusal()
-        => Engine is not { } engine || contentId == 0 ? "Log in to a character first."
-            : engine.Status.State is SceneState.Earning or SceneState.Waiting ? "Finish your scene before importing."
+        => Engine is not { } engine || contentId == 0 ? "请先登录角色。"
+            : engine.Status.State is SceneState.Earning or SceneState.Waiting ? "请先结束场景再导入。"
             : null;
 
     /// Replaces the logged-in character's progress with <paramref name="export"/>'s, after copying the current file
@@ -527,14 +527,14 @@ public sealed class SceneService : IDisposable, IEngineHost
     public string? Import(ProgressExport export, DateTime now)
     {
         if (ImportRefusal() is { } refusal) return refusal;
-        if (export.Save is null) return "That file isn't a Corruption progress export.";
+        if (export.Save is null) return "该文件不是 Corruption 导出的进度。";
 
         Engine!.Flush();
         try { SaveBackups.Safety(progressPath, backupDirectory, now); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Plugin.Log.Error(ex, "Couldn't back up before import.");
-            return $"Couldn't back up your current progress first, so nothing was imported: {ex.Message}";
+            return $"当前进度备份失败，未导入任何数据：{ex.Message}";
         }
 
         var key = contentId.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -583,14 +583,14 @@ public sealed class SceneService : IDisposable, IEngineHost
     {
         if (Plugin.ObjectTable.LocalPlayer is not { } me || Plugin.TargetManager.Target is not IPlayerCharacter target)
         {
-            DebugLog("Target a player first.");
+            DebugLog("请先选中一名玩家。");
             return;
         }
         var anatomy = Engine?.BodyOf(new PeerRecord { Name = target.Name.TextValue, World = target.HomeWorld.Value.Name.ExtractText() })?.Anatomy ?? Anatomy.NotSet;
-        DebugLog($"Their anatomy: {anatomy}.");
-        if (AimFrom(me, target, anatomy) is null) DebugLog("Couldn't read both skeletons.");
-        DebugInside(target, me, "Their tip to my holes");
-        DebugInside(me, target, "My tip to their holes");
+        DebugLog($"对方身体类型：{anatomy}.");
+        if (AimFrom(me, target, anatomy) is null) DebugLog("无法同时读取双方的骨骼。");
+        DebugInside(target, me, "对方前端到我的各入口");
+        DebugInside(me, target, "我的前端到对方各入口");
     }
 
     /// The tip-to-hole distances between two characters, for tuning the inside radius.
@@ -598,27 +598,27 @@ public sealed class SceneService : IDisposable, IEngineHost
     {
         if (BoneReader.Snapshot(giver) is not { } from || BoneReader.Snapshot(receiver) is not { } to)
         {
-            DebugLog($"{label}: couldn't read both skeletons.");
+            DebugLog($"{label}: 无法同时读取双方的骨骼。");
             return;
         }
         var distances = CreampieAim.Distances(names => BoneReader.Average(from.Bones, names), names => BoneReader.Average(to.Bones, names));
-        DebugLog($"{label}: {DescribeDistances(distances)} (inside within {ShotAim.InsideRadius:0.00}y).");
+        DebugLog($"{label}: {DescribeDistances(distances)}（进入判定半径 {ShotAim.InsideRadius:0.00}y）。");
         var readings = ContactAim.Readings(names => BoneReader.Average(from.Bones, names), names => BoneReader.Average(to.Bones, names),
             [CreampieAim.Pussy, CreampieAim.Ass, ContactAim.Mouth]);
-        DebugLog($"{label}, by the shaft: " + (readings.Count == 0 ? "no shaft or opening bones" : string.Join("; ", readings.Select(r =>
-            $"{r.Opening} {r.Distance:0.000}y away, depth {r.Depth:P0}, {r.Angle?.ToString("0") ?? "?"}°{(r.IsInside ? " (in)" : "")}"))));
+        DebugLog($"{label}，按阴茎骨骼测量：" + (readings.Count == 0 ? "缺少阴茎或入口骨骼" : string.Join("; ", readings.Select(r =>
+            $"{r.Opening} {r.Distance:0.000}y，深度 {r.Depth:P0}, {r.Angle?.ToString("0") ?? "?"}°{(r.IsInside ? "（已进入）" : "")}"))));
     }
 
     private static string DescribeDistances(IReadOnlyDictionary<string, float> distances)
-        => distances.Count == 0 ? "no tip or hole bones" : string.Join(", ", distances.Select(d => $"{d.Key} {d.Value:0.000}y"));
+        => distances.Count == 0 ? "缺少前端或入口骨骼" : string.Join(", ", distances.Select(d => $"{d.Key} {d.Value:0.000}y"));
 
     /// A real layer on this character through Cummy, as a partner's climax would give.
     public void DebugLayerMe()
     {
         var part = CummyParts.All[Random.Shared.Next(CummyParts.All.Count)];
         DebugLog(cummy.LayerSelf(part, DebugName, DebugWorld) is { } outcome
-            ? $"Cummy layered {part}: {outcome}."
-            : "Cummy is missing or older than plugin API version 3.");
+            ? $"Cummy 添加涂层（{part}）：{outcome}."
+            : "未安装 Cummy 或其 API 版本低于 3。");
     }
 #endif
 }

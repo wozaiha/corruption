@@ -22,11 +22,11 @@ public static unsafe class PoseReader
     /// The raw state, for the debug panel.
     public static string Describe(IPlayerCharacter? player)
     {
-        if (player is null) return "not loaded";
+        if (player is null) return "尚未加载";
         var character = (Character*)player.Address;
         return character == null
-            ? "no character"
-            : $"mode {character->Mode}, param {character->ModeParam}, cpose {character->EmoteController.CPoseState}";
+            ? "无角色"
+            : $"模式 {character->Mode}，参数 {character->ModeParam}，姿势 {character->EmoteController.CPoseState}";
     }
 
     /// The race of the body on screen, which a glamour plugin can change. Null when none is drawn, or it isn't a person.

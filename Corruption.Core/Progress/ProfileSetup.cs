@@ -41,16 +41,16 @@ public sealed class ProfileSetup
 
     public static string Describe(Difficulty difficulty) => difficulty switch
     {
-        Difficulty.Relaxed => "1.5x XP",
-        Difficulty.Hard => "0.7x XP",
-        _ => "Standard XP",
+        Difficulty.Relaxed => "1.5 倍经验",
+        Difficulty.Hard => "0.7 倍经验",
+        _ => "标准经验",
     };
 
     public static string Describe(DecayMode decay) => decay switch
     {
-        DecayMode.Off => "Corruption never fades",
-        DecayMode.Gentle => "After 7 days away, lose 3% of a level per day",
-        DecayMode.Harsh => "After 1 day away, lose 10% of a level per day",
-        _ => "After 3 days away, lose 5% of a level per day",
+        DecayMode.Off => "堕落进度不会衰减",
+        DecayMode.Gentle => "离开 7 天后，每天损失一级所需经验的 3%",
+        DecayMode.Harsh => "离开 1 天后，每天损失一级所需经验的 10%",
+        _ => "离开 3 天后，每天损失一级所需经验的 5%",
     };
 }

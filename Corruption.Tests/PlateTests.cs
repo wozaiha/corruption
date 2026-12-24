@@ -9,7 +9,7 @@ public class PlateComposerTests
     [Fact]
     public void DefaultTexts()
     {
-        Assert.Equal("Curious ♥ Lv. 12", PlateComposer.Render(PlateComposer.DefaultTemplate, Curious));
+        Assert.Equal("好奇 ♥ 12 级", PlateComposer.Render(PlateComposer.DefaultTemplate, Curious));
         Assert.Equal("♥ 72%", PlateComposer.Render(PlateComposer.DefaultActTemplate, Curious));
     }
 
@@ -24,7 +24,7 @@ public class PlateComposerTests
     public void EditedTextIsLeftAlone() => Assert.Equal("{tier}!", PlateComposer.UpgradeTemplate("{tier}!"));
 
     [Fact]
-    public void AllTokens() => Assert.Equal("Curious 12 72", PlateComposer.Render("{tier} {level} {arousal}", Curious));
+    public void AllTokens() => Assert.Equal("好奇 12 72", PlateComposer.Render("{tier} {level} {arousal}", Curious));
 
     [Theory]
     [InlineData(0, "♡♡♡♡♡")]
@@ -37,7 +37,7 @@ public class PlateComposerTests
     [Fact]
     public void UnknownTokenRendersAsWrittenAndIsFlagged()
     {
-        Assert.Equal("Curious {mood}", PlateComposer.Render("{tier} {mood}", Curious));
+        Assert.Equal("好奇 {mood}", PlateComposer.Render("{tier} {mood}", Curious));
         Assert.Equal(["mood"], PlateComposer.UnknownTokens("{tier} {mood}"));
         Assert.Empty(PlateComposer.UnknownTokens(PlateComposer.DefaultTemplate));
     }

@@ -30,7 +30,7 @@ public sealed class TitleSave
 public static partial class TitleCatalog
 {
     private static TitleDef Level(string id, string name, int level, double xp)
-        => new(id, name, TitleSource.Level, $"Reach level {level}", $"Scene XP ×{xp:0.##}", new Modifiers { TickXp = xp }, Level: level);
+        => new(id, name, TitleSource.Level, $"达到 {level} 级", $"场景经验 ×{xp:0.##}", new Modifiers { TickXp = xp }, Level: level);
 
     private static TitleDef Earned(string achievement, string name, string effect, Modifiers bonus, TitleSource source = TitleSource.Achievement)
         => new(achievement, name, source, "", effect, bonus, Achievement: achievement);
@@ -38,87 +38,87 @@ public static partial class TitleCatalog
     /// <paramref name="stars"/>: stars needed before it can be bought.
     private static TitleDef Shop(string id, string name, int price, string effect, Modifiers bonus, int stars = 0)
         => new(id, name, TitleSource.Shop,
-            stars > 0 ? $"Buy it in the shop for {price} Sins, with {StarText(stars)}" : $"Buy it in the shop for {price} Sins",
+            stars > 0 ? $"拥有 {price} 枚罪币且满足 {StarText(stars)} 的条件即可在商店购买" : $"在商店花费 {price} 枚罪币购买",
             effect, bonus, Stars: stars, Price: price);
 
-    public static string StarText(int stars) => stars == 1 ? "1 star" : $"{stars} stars";
+    public static string StarText(int stars) => stars == 1 ? "1 星" : $"{stars} 星";
 
     public static readonly IReadOnlyList<TitleDef> All =
     [
-        Level("lv_10", "Wanton", 10, 1.01),
-        Level("lv_25", "Libertine", 25, 1.02),
-        Level("lv_50", "Hedonist", 50, 1.03),
-        Level("lv_75", "Debauchee", 75, 1.04),
-        Level("lv_100", "Unrepentant", 100, 1.05),
+        Level("lv_10", "放浪者", 10, 1.01),
+        Level("lv_25", "风流浪子", 25, 1.02),
+        Level("lv_50", "享乐主义者", 50, 1.03),
+        Level("lv_75", "纵欲者", 75, 1.04),
+        Level("lv_100", "执迷不悟", 100, 1.05),
 
-        new("star_1", "Reborn", TitleSource.Prestige, "Prestige once", "Scene XP ×1.02", new Modifiers { TickXp = 1.02 }, Stars: 1),
-        new("star_10", "Starfallen", TitleSource.Prestige, "Reach 10 stars", "Scene XP ×1.06", new Modifiers { TickXp = 1.06 }, Stars: 10),
-        new("star_11", "Eternal", TitleSource.Prestige, "Reach 11 stars", "", Modifiers.None, Stars: 11),
+        new("star_1", "重生者", TitleSource.Prestige, "转生一次", "场景经验 ×1.02", new Modifiers { TickXp = 1.02 }, Stars: 1),
+        new("star_10", "陨星", TitleSource.Prestige, "达到 10 星", "场景经验 ×1.06", new Modifiers { TickXp = 1.06 }, Stars: 10),
+        new("star_11", "永恒者", TitleSource.Prestige, "达到 11 星", "", Modifiers.None, Stars: 11),
 
-        Earned("first_taste", "First Taste", "", Modifiers.None),
-        Earned("expecting", "Expecting", "", Modifiers.None),
-        Earned("worked_up", "Worked Up", "Arousal builds ×1.05 as fast", new Modifiers { Arousal = 1.05 }),
-        Earned("edged", "Edged", "Arousal builds ×0.9 as fast from 80", new Modifiers { HighArousal = 0.9 }),
-        Earned("well_travelled", "Well Travelled", "First scene with someone new pays ×2 XP", new Modifiers { FirstPartnerXp = 2 }),
-        Earned("well_travelled_2", "Well Travelled II", "First scene with someone new pays ×2.5 XP", new Modifiers { FirstPartnerXp = 2.5 }),
-        Earned("well_travelled_3", "Well Travelled III", "First scene with someone new pays ×3 XP", new Modifiers { FirstPartnerXp = 3 }),
-        Earned("collector", "Collector", "A new animation pays ×2 XP", new Modifiers { FirstActXp = 2 }),
-        Earned("shameless", "Shameless", "Watchers' bonus goes up to ×1.6", new Modifiers { WatcherCap = 1.6 }),
-        Earned("shameless_2", "Shameless II", "Watchers' bonus goes up to ×1.7", new Modifiers { WatcherCap = 1.7 }),
-        Earned("shameless_3", "Shameless III", "Watchers' bonus goes up to ×1.8", new Modifiers { WatcherCap = 1.8 }),
-        Earned("habit", "Habit", "Streak bonus goes up to ×1.35", new Modifiers { StreakCap = 1.35 }),
-        Earned("fallen", "Fallen", "Scene XP ×1.03", new Modifiers { TickXp = 1.03 }),
-        Earned("fallen_star", "Fallen Star", "Scene XP ×1.05", new Modifiers { TickXp = 1.05 }),
-        Earned("insatiable", "Insatiable", "Refractory period ×0.75", new Modifiers { Refractory = 0.75 }),
-        Earned("insatiable_2", "Insatiable II", "Refractory period ×0.65", new Modifiers { Refractory = 0.65 }),
-        Earned("insatiable_3", "Insatiable III", "Refractory period ×0.55", new Modifiers { Refractory = 0.55 }),
-        Earned("painted", "Painted", "Marked bonus goes up to ×1.35", new Modifiers { MarkedCap = 1.35 }),
-        Earned("cum_dump", "Cum Dump", "Marked bonus goes up to ×1.4", new Modifiers { MarkedCap = 1.4 }),
-        Earned("generous", "Generous", "A partner's climax pays you 75% of theirs", new Modifiers { PartnerClimaxShare = 0.75 }),
-        Earned("devoted", "Devoted", "Time with your bond counts ×1.2", new Modifiers { BondTime = 1.2 }),
-        Earned("soulmates", "Soulmates", "Climaxing together pays ×2 XP and Sins", new Modifiers { TogetherPay = 2 }),
-        Earned("brood_mother", "Brood Mother", "Your conception chance ×1.25", new Modifiers { ConceptionOwn = 1.25 }),
-        Earned("sire", "Sire", "Partners' conception chance with you ×1.15", new Modifiers { ConceptionPartner = 1.15 }),
-        Earned("labour_of_love", "Labour of Love", "Births pay ×1.5 Sins", new Modifiers { BirthSins = 1.5 }),
-        Earned("big_spender", "Big Spender", "Shop items cost 5% less", new Modifiers { ItemPrice = 0.95 }),
-        Earned("devout", "Devout", "Daily check-in +10 Sins", new Modifiers { CheckInBonus = 10 }),
+        Earned("first_taste", "初尝滋味", "", Modifiers.None),
+        Earned("expecting", "身怀有孕", "", Modifiers.None),
+        Earned("worked_up", "兴奋不已", "兴奋度增长速度 ×1.05", new Modifiers { Arousal = 1.05 }),
+        Earned("edged", "临界时刻", "兴奋度达到 80 后增长速度 ×0.9", new Modifiers { HighArousal = 0.9 }),
+        Earned("well_travelled", "见多识广", "与新伴侣首次互动经验 ×2", new Modifiers { FirstPartnerXp = 2 }),
+        Earned("well_travelled_2", "见多识广 II", "与新伴侣首次互动经验 ×2.5", new Modifiers { FirstPartnerXp = 2.5 }),
+        Earned("well_travelled_3", "见多识广 III", "与新伴侣首次互动经验 ×3", new Modifiers { FirstPartnerXp = 3 }),
+        Earned("collector", "收藏家", "新动画经验 ×2", new Modifiers { FirstActXp = 2 }),
+        Earned("shameless", "毫不羞怯", "旁观加成上限提高至 ×1.6", new Modifiers { WatcherCap = 1.6 }),
+        Earned("shameless_2", "毫不羞怯 II", "旁观加成上限提高至 ×1.7", new Modifiers { WatcherCap = 1.7 }),
+        Earned("shameless_3", "毫不羞怯 III", "旁观加成上限提高至 ×1.8", new Modifiers { WatcherCap = 1.8 }),
+        Earned("habit", "习以为常", "连续记录加成上限提高至 ×1.35", new Modifiers { StreakCap = 1.35 }),
+        Earned("fallen", "堕落者", "场景经验 ×1.03", new Modifiers { TickXp = 1.03 }),
+        Earned("fallen_star", "坠落之星", "场景经验 ×1.05", new Modifiers { TickXp = 1.05 }),
+        Earned("insatiable", "欲求不满", "不应期 ×0.75", new Modifiers { Refractory = 0.75 }),
+        Earned("insatiable_2", "欲求不满 II", "不应期 ×0.65", new Modifiers { Refractory = 0.65 }),
+        Earned("insatiable_3", "欲求不满 III", "不应期 ×0.55", new Modifiers { Refractory = 0.55 }),
+        Earned("painted", "着色", "标记加成上限提高至 ×1.35", new Modifiers { MarkedCap = 1.35 }),
+        Earned("cum_dump", "满载而归", "标记加成上限提高至 ×1.4", new Modifiers { MarkedCap = 1.4 }),
+        Earned("generous", "慷慨大方", "伴侣高潮时，你获得对方高潮经验的 75%", new Modifiers { PartnerClimaxShare = 0.75 }),
+        Earned("devoted", "一往情深", "羁绊累计时长 ×1.2", new Modifiers { BondTime = 1.2 }),
+        Earned("soulmates", "灵魂伴侣", "同时高潮获得的经验及罪币 ×2", new Modifiers { TogetherPay = 2 }),
+        Earned("brood_mother", "多子多福", "自身受孕概率 ×1.25", new Modifiers { ConceptionOwn = 1.25 }),
+        Earned("sire", "初为人父", "与你互动的伴侣受孕概率 ×1.15", new Modifiers { ConceptionPartner = 1.15 }),
+        Earned("labour_of_love", "爱的结晶", "分娩奖励罪币 ×1.5", new Modifiers { BirthSins = 1.5 }),
+        Earned("big_spender", "一掷千金", "商店物品价格降低 5%", new Modifiers { ItemPrice = 0.95 }),
+        Earned("devout", "虔诚", "每日签到额外获得 10 枚罪币", new Modifiers { CheckInBonus = 10 }),
 
-        Earned("marathon", "Marathon", "Fatigue starts 5 minutes later", new Modifiers { FatigueGraceMinutes = 5 }, TitleSource.Hidden),
-        Earned("crowd_pleaser", "Crowd Pleaser", "Each watcher counts ×1.25", new Modifiers { WatcherCount = 1.25 }, TitleSource.Hidden),
-        Earned("in_sync", "In Sync", "Climaxing together counts within 60 seconds", new Modifiers { TogetherSeconds = 60 }, TitleSource.Hidden),
-        Earned("glutton", "Glutton", "Cravings pay ×2 Sins", new Modifiers { CravingSins = 2 }, TitleSource.Hidden),
+        Earned("marathon", "马拉松", "疲劳推迟 5 分钟出现", new Modifiers { FatigueGraceMinutes = 5 }, TitleSource.Hidden),
+        Earned("crowd_pleaser", "万众瞩目", "每位旁观者按 1.25 人计算", new Modifiers { WatcherCount = 1.25 }, TitleSource.Hidden),
+        Earned("in_sync", "心有灵犀", "60 秒内均视为同时高潮", new Modifiers { TogetherSeconds = 60 }, TitleSource.Hidden),
+        Earned("glutton", "饕餮", "满足渴求获得的罪币 ×2", new Modifiers { CravingSins = 2 }, TitleSource.Hidden),
 
-        Earned("moon_touched", "Moon-Touched", "Scene XP ×1.08 during a Full Moon", new Modifiers { FullMoonTickXp = 1.08 }, TitleSource.Moon),
+        Earned("moon_touched", "月光眷顾", "满月期间场景经验 ×1.08", new Modifiers { FullMoonTickXp = 1.08 }, TitleSource.Moon),
 
-        Earned("self_love", "Self-Love", "5 more minutes of solo time a day", new Modifiers { SoloBudgetMinutes = 5 }),
-        Earned("hands_on", "Hands-On", "Climaxes alone pay ×1.5 XP", new Modifiers { SoloClimaxXp = 1.5 }),
-        Earned("self_sufficient", "Self-Sufficient", "Solo scenes pay ×1.2 XP", new Modifiers { SoloTickXp = 1.2 }),
-        Earned("me_time", "Me Time", "15 more minutes of solo time a day", new Modifiers { SoloBudgetMinutes = 15 }),
-        Earned("cleanup_crew", "Cleanup Crew", "Licking a partner clean pays ×2 XP", new Modifiers { LickXp = 2 }),
-        Earned("drenched", "Drenched", "Marked bonus goes up to ×1.45", new Modifiers { MarkedCap = 1.45 }),
-        Earned("head_to_toe", "Head to Toe", "Each layer worn adds 4% instead of 3%", new Modifiers { MarkedPerLayer = 0.04 }),
-        Earned("glazed", "Glazed", "Face layers count triple instead of double", new Modifiers { FaceWeight = 3 }),
-        Earned("filled", "Filled", "Creampies pay ×1.5 XP", new Modifiers { CreampieXp = 1.5 }),
-        Earned("both_ways", "Both Ways", "Each dripping hole counts as 4 layers instead of 3", new Modifiers { HoleStages = 4 }),
-        Earned("seconds", "Seconds", "Being creampied again while dripping gives 10 arousal", new Modifiers { RefreshArousal = 10 }),
-        Earned("well_bred", "Well Bred", "Your conception chance ×1.1", new Modifiers { ConceptionOwn = 1.1 }),
-        Earned("mouthful", "Mouthful", "Licking a partner clean pays ×1.5 XP", new Modifiers { LickXp = 1.5 }),
-        Earned("balls_deep", "Balls Deep", "Creampies pay ×1.25 XP", new Modifiers { CreampieXp = 1.25 }),
-        Earned("jackhammer", "Jackhammer", "Refractory period ×0.9", new Modifiers { Refractory = 0.9 }),
-        Earned("inseparable", "Inseparable", "Time with your bonded partner counts ×1.1 toward the bond", new Modifiers { BondTime = 1.1 }),
-        Earned("full_service", "Full Service", "Your climaxes pay ×1.1 XP", new Modifiers { ClimaxXp = 1.1 }, TitleSource.Hidden),
-        Earned("caught_in_the_act", "Caught in the Act", "Watchers count ×1.5 in solo scenes", new Modifiers { SoloWatcherCount = 1.5 }, TitleSource.Hidden),
+        Earned("self_love", "自我关爱", "每日单人时长增加 5 分钟", new Modifiers { SoloBudgetMinutes = 5 }),
+        Earned("hands_on", "亲力亲为", "单人高潮经验 ×1.5", new Modifiers { SoloClimaxXp = 1.5 }),
+        Earned("self_sufficient", "自给自足", "单人场景经验 ×1.2", new Modifiers { SoloTickXp = 1.2 }),
+        Earned("me_time", "独处时光", "每日单人时长增加 15 分钟", new Modifiers { SoloBudgetMinutes = 15 }),
+        Earned("cleanup_crew", "清洁队", "为伴侣舔净的经验 ×2", new Modifiers { LickXp = 2 }),
+        Earned("drenched", "湿透", "标记加成上限提高至 ×1.45", new Modifiers { MarkedCap = 1.45 }),
+        Earned("head_to_toe", "从头到脚", "每层覆盖加成从 3% 提高至 4%", new Modifiers { MarkedPerLayer = 0.04 }),
+        Earned("glazed", "覆满", "面部覆盖按三倍而非双倍计算", new Modifiers { FaceWeight = 3 }),
+        Earned("filled", "满溢", "内射经验 ×1.5", new Modifiers { CreampieXp = 1.5 }),
+        Earned("both_ways", "双管齐下", "每个滴漏部位按 4 层而非 3 层计算", new Modifiers { HoleStages = 4 }),
+        Earned("seconds", "再来一次", "滴漏期间再次被内射获得 10 点兴奋度", new Modifiers { RefreshArousal = 10 }),
+        Earned("well_bred", "受孕佳体", "自身受孕概率 ×1.1", new Modifiers { ConceptionOwn = 1.1 }),
+        Earned("mouthful", "满口", "为伴侣舔净的经验 ×1.5", new Modifiers { LickXp = 1.5 }),
+        Earned("balls_deep", "深入其中", "内射经验 ×1.25", new Modifiers { CreampieXp = 1.25 }),
+        Earned("jackhammer", "冲击钻", "不应期 ×0.9", new Modifiers { Refractory = 0.9 }),
+        Earned("inseparable", "形影不离", "羁绊累计时长 ×1.1", new Modifiers { BondTime = 1.1 }),
+        Earned("full_service", "全套服务", "自身高潮经验 ×1.1", new Modifiers { ClimaxXp = 1.1 }, TitleSource.Hidden),
+        Earned("caught_in_the_act", "当场撞见", "单人场景旁观人数 ×1.5", new Modifiers { SoloWatcherCount = 1.5 }, TitleSource.Hidden),
 
-        Shop("shop_tease", "Tease", 400, "/corr climax works from 60 arousal", new Modifiers { ManualClimaxMinimum = 60 }),
-        Shop("shop_harlot", "Harlot", 1200, "Scene time pays ×1.25 Sins", new Modifiers { SceneSins = 1.25 }),
-        Shop("shop_tireless", "Tireless", 800, "Fatigue starts 3 minutes later", new Modifiers { FatigueGraceMinutes = 3 }),
-        Shop("shop_unholy", "Unholy", 10000, "", Modifiers.None),
-        Shop("shop_lone_wolf", "Lone Wolf", 1000, "Arousal builds ×1.15 as fast in solo scenes", new Modifiers { SoloArousal = 1.15 }),
-        Shop("shop_sinner", "Sinner", 1500, "", Modifiers.None),
-        Shop("shop_heretic", "Heretic", 2500, "Goal rerolls cost half", new Modifiers { RerollPrice = 0.5 }),
-        Shop("shop_courtesan", "Courtesan", 3000, "Scene time pays ×1.4 Sins", new Modifiers { SceneSins = 1.4 }),
-        Shop("shop_profane", "Profane", 4000, "Timed items last ×1.15", new Modifiers { ItemDuration = 1.15 }),
-        Shop("shop_fallen_angel", "Fallen Angel", 6000, "Indulgence ranks cost 20% less", new Modifiers { IndulgencePrice = 0.8 }, stars: 1),
+        Shop("shop_tease", "撩人心弦", 400, "兴奋度达到 60 即可使用 /corr climax", new Modifiers { ManualClimaxMinimum = 60 }),
+        Shop("shop_harlot", "风尘客", 1200, "场景时长获得的罪币 ×1.25", new Modifiers { SceneSins = 1.25 }),
+        Shop("shop_tireless", "不知疲倦", 800, "疲劳推迟 3 分钟出现", new Modifiers { FatigueGraceMinutes = 3 }),
+        Shop("shop_unholy", "不洁者", 10000, "", Modifiers.None),
+        Shop("shop_lone_wolf", "独狼", 1000, "单人场景兴奋度增长速度 ×1.15", new Modifiers { SoloArousal = 1.15 }),
+        Shop("shop_sinner", "罪人", 1500, "", Modifiers.None),
+        Shop("shop_heretic", "异端", 2500, "重抽目标费用减半", new Modifiers { RerollPrice = 0.5 }),
+        Shop("shop_courtesan", "交际花", 3000, "场景时长获得的罪币 ×1.4", new Modifiers { SceneSins = 1.4 }),
+        Shop("shop_profane", "亵渎者", 4000, "限时物品持续时间 ×1.15", new Modifiers { ItemDuration = 1.15 }),
+        Shop("shop_fallen_angel", "堕天使", 6000, "放纵升级费用降低 20%", new Modifiers { IndulgencePrice = 0.8 }, stars: 1),
     ];
 
     public const string Unholy = "shop_unholy";
@@ -178,10 +178,10 @@ public static class TitleBook
 
     /// Why a shop title can't be bought right now, or null when it can.
     public static string? BuyRefusal(CharacterSave save, TitleDef title)
-        => title.Source != TitleSource.Shop ? "That title isn't for sale."
-            : IsUnlocked(save, title.Id) ? "You already own it."
-            : save.Prestige < title.Stars ? $"{title.Name} needs {TitleCatalog.StarText(title.Stars)}."
-            : save.Wallet.Sins < title.Price ? $"You need {title.Price - save.Wallet.Sins} more Sins."
+        => title.Source != TitleSource.Shop ? "此称号不出售。"
+            : IsUnlocked(save, title.Id) ? "已拥有此称号。"
+            : save.Prestige < title.Stars ? $"「{title.Name}」需要 {TitleCatalog.StarText(title.Stars)}。"
+            : save.Wallet.Sins < title.Price ? $"还差 {title.Price - save.Wallet.Sins} 枚罪币。"
             : null;
 
     /// Buys a shop title for good. False, with nothing taken, when refused.
@@ -195,7 +195,7 @@ public static class TitleBook
     /// Why this title can't be equipped, apart from the scene lock, or null when it can. Null id means none.
     public static string? EquipRefusal(CharacterSave save, string? id)
         => id is null ? null
-            : TitleCatalog.Find(id) is null ? "There's no such title."
-            : !IsUnlocked(save, id) ? "You haven't unlocked that title yet."
+            : TitleCatalog.Find(id) is null ? "该称号不存在。"
+            : !IsUnlocked(save, id) ? "尚未解锁该称号。"
             : null;
 }

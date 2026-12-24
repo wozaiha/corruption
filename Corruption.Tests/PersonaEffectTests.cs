@@ -134,7 +134,7 @@ public class PersonaEffectTests
         r.Save.Arousal = 99.9;
         var before = TotalXp(r);
         r.Run(10);
-        Assert.Contains("You climaxed.", r.Host.Notes);
+        Assert.Contains("你高潮了。", r.Host.Notes);
         return (TotalXp(r) - before - r.Engine.Status.LastTickXp, r);
     }
 
@@ -202,7 +202,7 @@ public class PersonaEffectTests
     public void SubmissiveNeedsEighty()
     {
         var r = ByHand(PersonaIds.Submissive, 75);
-        Assert.Equal("Your arousal needs to be at least 80 (it's 75).", r.Engine.TryManualClimax(r.Now));
+        Assert.Equal("兴奋度至少需要 80（当前 75）。", r.Engine.TryManualClimax(r.Now));
         r.Save.Arousal = 80;
         Assert.Null(r.Engine.TryManualClimax(r.Now));
     }

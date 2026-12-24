@@ -60,7 +60,7 @@ public class AbsolutionTests
         for (var i = 0; i < 4; i++) Assert.Null(Absolution.Buy(save, T0));
         Assert.Equal(T0.AddDays(12), save.AbsolvedUntilUtc);
         var sins = save.Wallet.Sins;
-        Assert.Equal("Absolution can't reach past 14 days.", Absolution.Buy(save, T0));
+        Assert.Equal("赦免时长不能超过 14 天。", Absolution.Buy(save, T0));
         Assert.Equal((T0.AddDays(12), sins), (save.AbsolvedUntilUtc, save.Wallet.Sins));
     }
 
@@ -68,7 +68,7 @@ public class AbsolutionTests
     public void NotEnoughSins()
     {
         var save = Normal(150);
-        Assert.Equal("You need 50 more Sins for Absolution.", Absolution.Buy(save, T0));
+        Assert.Equal("购买赦免还差 50 枚罪币。", Absolution.Buy(save, T0));
         Assert.Equal(default, save.AbsolvedUntilUtc);
     }
 

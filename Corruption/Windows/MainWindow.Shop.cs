@@ -22,9 +22,9 @@ public sealed partial class MainWindow
             Theme.Icon(FontAwesomeIcon.Gem, Theme.Pink);
             ImGui.SameLine();
             ImGui.SetWindowFontScale(1.25f);
-            ImGui.TextColored(Theme.PinkSoft, $"{save.Wallet.Sins} Sins");
+            ImGui.TextColored(Theme.PinkSoft, $"{save.Wallet.Sins} 罪币");
             ImGui.SetWindowFontScale(1f);
-            Theme.MutedText("Earned from your daily check-in, scenes, levels, goals and achievements.");
+            Theme.MutedText("通过每日签到、场景、升级、目标和成就获得。");
             if (shopMessage is { } message) ImGui.TextColored(Theme.Warning, message);
         }, stripe: Theme.Pink);
 
@@ -38,9 +38,9 @@ public sealed partial class MainWindow
             if (!ImGui.CollapsingHeader($"{name}###shop{category}", ImGuiTreeNodeFlags.DefaultOpen)) continue;
             foreach (var item in items) DrawShopItem(engine, item);
         }
-        if (!save.Pregnancy.Enabled) Theme.MutedWrapped("Turn pregnancy on in Settings for fertility and pregnancy items.");
+        if (!save.Pregnancy.Enabled) Theme.MutedWrapped("在设置中启用怀孕后可购买生育和孕期物品。");
 
-        if (ImGui.CollapsingHeader("Indulgences and Absolution###shopSinks", ImGuiTreeNodeFlags.DefaultOpen))
+        if (ImGui.CollapsingHeader("放纵与赦免###shopSinks", ImGuiTreeNodeFlags.DefaultOpen))
         {
             DrawIndulgences(engine);
             if (Absolution.Offered(save)) DrawAbsolution(engine, now);
@@ -58,24 +58,24 @@ public sealed partial class MainWindow
             Theme.Icon(FontAwesomeIcon.Fire, Theme.Pink);
             ImGui.SameLine();
             ImGui.AlignTextToFramePadding();
-            ImGui.TextUnformatted("Indulgence");
+            ImGui.TextUnformatted("放纵");
             ImGui.SameLine();
-            Theme.Pill(save.IndulgenceRank > 0 ? $"Rank {save.IndulgenceRank}" : "None yet", Theme.Muted);
+            Theme.Pill(save.IndulgenceRank > 0 ? $"第 {save.IndulgenceRank} 阶" : "暂无", Theme.Muted);
             var price = Indulgences.PriceFor(save);
-            var label = $"{price} Sins";
+            var label = $"{price} 枚罪币";
             Theme.AlignRight(Theme.IconButtonWidth(FontAwesomeIcon.ShoppingCart, label));
             var afford = save.Wallet.Sins >= price;
             if (!afford) ImGui.BeginDisabled();
             if (Theme.PrimaryButton(FontAwesomeIcon.ShoppingCart, $"{label}##buyIndulgence"))
-                shopMessage = engine.BuyIndulgence() ?? $"You're at Indulgence rank {save.IndulgenceRank}.";
+                shopMessage = engine.BuyIndulgence() ?? $"当前放纵等级：{save.IndulgenceRank}。";
             if (!afford) ImGui.EndDisabled();
             if (!afford && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                ImGui.SetTooltip($"You need {price - save.Wallet.Sins} more Sins.");
+                ImGui.SetTooltip($"还差 {price - save.Wallet.Sins} 枚罪币。");
             var now = Indulgences.Factor(save.IndulgenceRank);
             var next = Indulgences.Factor(save.IndulgenceRank + 1);
             Theme.MutedWrapped(save.IndulgenceRank > 0
-                ? $"Scene XP ×{now:0.00} now, ×{next:0.00} with the next rank. Each rank costs more, and prestige starts them over."
-                : $"Each rank adds 2% scene XP: ×{next:0.00} with the first. Each rank costs more, and prestige starts them over.");
+                ? $"当前场景经验 ×{now:0.00}，下一级 ×{next:0.00}。费用逐级增加，转生后重置。"
+                : $"每级增加 2% 场景经验，首级倍率 ×{next:0.00}。费用逐级增加，转生后重置。");
         }, stripe: Theme.Pink);
     }
 
@@ -91,15 +91,15 @@ public sealed partial class MainWindow
             ImGui.SameLine();
             Theme.Pill(ItemIcons.Lasts(item), Theme.Muted);
             var price = ItemBook.PriceFor(save, item);
-            var label = $"{price} Sins";
+            var label = $"{price} 枚罪币";
             Theme.AlignRight(Theme.IconButtonWidth(FontAwesomeIcon.ShoppingCart, label));
             var afford = save.Wallet.Sins >= price;
             if (!afford) ImGui.BeginDisabled();
             if (Theme.PrimaryButton(FontAwesomeIcon.ShoppingCart, $"{label}##buy{item.Id}"))
-                shopMessage = engine.BuyItem(item.Id) ?? $"Bought {item.Name}. It's in your inventory.";
+                shopMessage = engine.BuyItem(item.Id) ?? $"已购买「{item.Name}」，物品已放入背包。";
             if (!afford) ImGui.EndDisabled();
             if (!afford && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                ImGui.SetTooltip($"You need {price - save.Wallet.Sins} more Sins.");
+                ImGui.SetTooltip($"还差 {price - save.Wallet.Sins} 枚罪币。");
             Theme.MutedText(item.Effect);
         });
     }
@@ -108,8 +108,8 @@ public sealed partial class MainWindow
     private void DrawShopTitles(SceneEngine engine)
     {
         var save = engine.Save;
-        if (!ImGui.CollapsingHeader("Titles###shopTitles", ImGuiTreeNodeFlags.DefaultOpen)) return;
-        Theme.MutedWrapped("Yours for good once bought. Wear one from the title picker on Profile: only the one you wear gives its bonus.");
+        if (!ImGui.CollapsingHeader("称号###shopTitles", ImGuiTreeNodeFlags.DefaultOpen)) return;
+        Theme.MutedWrapped("购买后永久拥有。请在个人资料页选择称号，只有佩戴中的称号提供加成。");
         foreach (var title in TitleCatalog.All.Where(t => t.Source == TitleSource.Shop).OrderBy(t => t.Price))
         {
             var color = new System.Numerics.Vector4(PlateComposer.TitleColor(title), 1f);
@@ -121,25 +121,25 @@ public sealed partial class MainWindow
                 ImGui.TextColored(color, title.Name);
                 if (TitleBook.IsUnlocked(save, title.Id))
                 {
-                    var state = TitleBook.Equipped(save)?.Id == title.Id ? "Wearing" : "Owned";
+                    var state = TitleBook.Equipped(save)?.Id == title.Id ? "佩戴中" : "已拥有";
                     Theme.AlignRight(Theme.PillWidth(state));
                     Theme.Pill(state, Theme.Good);
                 }
                 else
                 {
-                    var label = $"{title.Price} Sins";
+                    var label = $"{title.Price} 枚罪币";
                     Theme.AlignRight(Theme.IconButtonWidth(FontAwesomeIcon.ShoppingCart, label));
                     var refusal = TitleBook.BuyRefusal(save, title);
                     if (refusal is not null) ImGui.BeginDisabled();
                     if (Theme.PrimaryButton(FontAwesomeIcon.ShoppingCart, $"{label}##buy{title.Id}"))
-                        shopMessage = engine.BuyTitle(title.Id) ?? $"Bought the {title.Name} title. Wear it from Profile.";
+                        shopMessage = engine.BuyTitle(title.Id) ?? $"已购买称号「{title.Name}」，请在个人资料页佩戴。";
                     if (refusal is not null)
                     {
                         ImGui.EndDisabled();
                         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(refusal);
                     }
                 }
-                Theme.MutedText(title.IsCosmetic ? "Just for show, in a colour of its own" : title.Effect);
+                Theme.MutedText(title.IsCosmetic ? "仅装饰，拥有独立颜色" : title.Effect);
             }, stripe: color);
         }
     }
@@ -153,21 +153,21 @@ public sealed partial class MainWindow
             Theme.Icon(FontAwesomeIcon.Dove, Theme.Violet);
             ImGui.SameLine();
             ImGui.AlignTextToFramePadding();
-            ImGui.TextUnformatted("Absolution");
+            ImGui.TextUnformatted("赦免");
             ImGui.SameLine();
-            Theme.Pill(Absolution.IsActive(save, now) ? $"{ProfileTimers.Describe(save.AbsolvedUntilUtc - now)} left" : "+3 days", Theme.Muted);
-            var label = $"{Absolution.Price} Sins";
+            Theme.Pill(Absolution.IsActive(save, now) ? $"剩余 {ProfileTimers.Describe(save.AbsolvedUntilUtc - now)}" : "+3 天", Theme.Muted);
+            var label = $"{Absolution.Price} 枚罪币";
             Theme.AlignRight(Theme.IconButtonWidth(FontAwesomeIcon.ShoppingCart, label));
             var refusal = Absolution.Refusal(save, now);
             if (refusal is not null) ImGui.BeginDisabled();
             if (Theme.PrimaryButton(FontAwesomeIcon.ShoppingCart, $"{label}##buyAbsolution"))
-                shopMessage = engine.BuyAbsolution(now) ?? $"Absolved for {ProfileTimers.Describe(save.AbsolvedUntilUtc - now)}.";
+                shopMessage = engine.BuyAbsolution(now) ?? $"赦免剩余 {ProfileTimers.Describe(save.AbsolvedUntilUtc - now)}。";
             if (refusal is not null)
             {
                 ImGui.EndDisabled();
                 if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(refusal);
             }
-            Theme.MutedWrapped("Nothing fades while you're absolved, and decay waits its usual time after it ends. Buy it before a break: each adds 3 days, up to 14.");
+            Theme.MutedWrapped("赦免期间不会衰减，结束后重新计算衰减等待时间。可在休息前购买，每次增加 3 天，最多 14 天。");
         }, stripe: Theme.Violet);
     }
 
@@ -177,7 +177,7 @@ public sealed partial class MainWindow
         if (active.Count == 0) return;
         Theme.CardBox("effects", () =>
         {
-            Theme.Heading(FontAwesomeIcon.Magic, "Working now");
+            Theme.Heading(FontAwesomeIcon.Magic, "生效中");
             foreach (var (id, effect) in active)
             {
                 if (ItemCatalog.Find(id) is not { } item) continue;
@@ -185,7 +185,7 @@ public sealed partial class MainWindow
                 ImGui.SameLine();
                 ImGui.TextUnformatted(item.Name);
                 ImGui.SameLine();
-                Theme.MutedWrapped($"{ItemIcons.Remaining(effect, now)}: {item.Effect}");
+                Theme.MutedWrapped($"{ItemIcons.Remaining(effect, now)}：{item.Effect}");
             }
         }, stripe: Theme.Violet);
     }
@@ -196,7 +196,7 @@ public sealed partial class MainWindow
         if (owned.Count == 0) return;
         Theme.CardBox("inventory", () =>
         {
-            Theme.Heading(FontAwesomeIcon.Box, "Your items");
+            Theme.Heading(FontAwesomeIcon.Box, "你的物品");
             foreach (var (id, count) in owned)
             {
                 if (ItemCatalog.Find(id) is not { } item) continue;
@@ -204,8 +204,8 @@ public sealed partial class MainWindow
                 ImGui.SameLine();
                 ImGui.AlignTextToFramePadding();
                 ImGui.TextUnformatted(count > 1 ? $"{item.Name} ×{count}" : item.Name);
-                Theme.AlignRight(Theme.IconButtonWidth(FontAwesomeIcon.HandSparkles, "Use"));
-                if (Theme.PrimaryButton(FontAwesomeIcon.HandSparkles, $"Use##use{id}"))
+                Theme.AlignRight(Theme.IconButtonWidth(FontAwesomeIcon.HandSparkles, "使用"));
+                if (Theme.PrimaryButton(FontAwesomeIcon.HandSparkles, $"使用##use{id}"))
                     shopMessage = engine.UseItem(id, now);
             }
         });

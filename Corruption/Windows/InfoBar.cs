@@ -46,7 +46,7 @@ public sealed class InfoBar : IDisposable
         {
             if (text is null) return;
             entry = Plugin.DtrBar.Get(Title);
-            entry.Tooltip = "Corruption\nClick to open or close the window. Right-click for the HUD.";
+            entry.Tooltip = "Corruption\n左键打开或关闭主窗口，右键切换 HUD。";
             entry.OnClick = click => (click.ClickType == MouseClickType.Right ? toggleHud : openMainWindow)();
         }
         else if (text == shown) return;

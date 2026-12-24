@@ -37,7 +37,7 @@ public sealed partial class MainWindow
         DrawApiSelfTest();
     }
 
-    // ── Plugin API self-test ────────────────────────────────────────────────
+    // ── 插件 API 自检 ────────────────────────────────────────────────
 
     /// Corruption's own client file, used as another plugin would, so the gates and the client are checked together.
     private CorruptionIpcClient.CorruptionIpc? apiClient;
@@ -76,35 +76,35 @@ public sealed partial class MainWindow
 
     private void DrawApiSelfTest()
     {
-        Theme.Heading(FontAwesomeIcon.Plug, "Plugin API self-test");
+        Theme.Heading(FontAwesomeIcon.Plug, "插件 API 自检");
         var c = ApiClient();
-        Theme.MutedText($"API version {c.ApiVersion()}, available {c.IsAvailable}");
+        Theme.MutedText($"API 版本 {c.ApiVersion()}，可用状态 {(c.IsAvailable ? "是" : "否")}");
         Theme.MutedWrapped(c.GetProfile().ToString());
         Theme.MutedWrapped(c.GetArousal().ToString());
         Theme.MutedWrapped(c.GetScene().ToString());
         Theme.MutedWrapped(c.GetBond().ToString());
         Theme.MutedWrapped(c.GetCycle().ToString());
         Theme.MutedWrapped(c.GetPregnancy().ToString());
-        Theme.MutedText($"Births: {c.GetBirths().Count}");
+        Theme.MutedText($"分娩次数：{c.GetBirths().Count}");
         foreach (var n in c.GetNearby()) Theme.MutedWrapped(n.ToString());
 
         var target = Plugin.TargetManager.Target as IPlayerCharacter;
         var (name, world) = target is null ? ("", "") : (target.Name.TextValue, target.HomeWorld.Value.Name.ExtractText());
         ImGui.SetNextItemWidth(120 * ImGuiHelpers.GlobalScale);
-        ImGui.SliderFloat("Chance factor##apiFactor", ref apiBreedFactor, 0.25f, 3f, "×%.2f");
-        if (target is not null) Theme.MutedText($"Breed chance from {name}: {c.BreedChance(name, world, apiBreedFactor):P1}");
-        if (ImGui.Button("Breed me (target)") && target is not null) apiLastWrite = $"Breed: {c.Breed(name, world, "Self-test", apiBreedFactor)}";
+        ImGui.SliderFloat("概率倍率##apiFactor", ref apiBreedFactor, 0.25f, 3f, "×%.2f");
+        if (target is not null) Theme.MutedText($"与 {name} 的受孕概率：{c.BreedChance(name, world, apiBreedFactor):P1}");
+        if (ImGui.Button("让目标使我受孕") && target is not null) apiLastWrite = $"Breed: {c.Breed(name, world, "Self-test", apiBreedFactor)}";
         ImGui.SameLine();
-        if (ImGui.Button("Arousal +10")) apiLastWrite = $"AddArousal: {c.AddArousal(10, "Self-test")}";
+        if (ImGui.Button("兴奋度 +10")) apiLastWrite = $"AddArousal: {c.AddArousal(10, "Self-test")}";
         ImGui.SameLine();
-        if (ImGui.Button("Arousal -10")) apiLastWrite = $"AddArousal: {c.AddArousal(-10, "Self-test")}";
+        if (ImGui.Button("兴奋度 -10")) apiLastWrite = $"AddArousal: {c.AddArousal(-10, "Self-test")}";
         ImGui.SameLine();
-        if (ImGui.Button("Climax")) apiLastWrite = $"Climax: {c.RequestClimax("Self-test")}";
+        if (ImGui.Button("高潮")) apiLastWrite = $"Climax: {c.RequestClimax("Self-test")}";
         var forced = c.GetForceCreampie();
-        if (ImGui.Checkbox("My climaxes always creampie##apiForce", ref forced))
+        if (ImGui.Checkbox("我高潮时总是内射##apiForce", ref forced))
             apiLastWrite = $"SetForceCreampie: {c.SetForceCreampie("Self-test", forced)}";
         if (apiLastWrite.Length > 0) Theme.MutedText(apiLastWrite);
-        Theme.MutedText("Events:");
+        Theme.MutedText("事件记录：");
         foreach (var line in apiEvents) Theme.MutedText(line);
     }
 
@@ -121,7 +121,7 @@ public sealed partial class MainWindow
     /// Search by icon ID prefix. Localized names are only used for tooltips.
     private void DrawStatusIconBrowser()
     {
-        Theme.Heading(FontAwesomeIcon.Icons, "Status icons");
+        Theme.Heading(FontAwesomeIcon.Icons, "状态图标");
         // statusIcons ??= Plugin.DataManager.GetExcelSheet<Status>(ClientLanguage.English)
         // .Where(r => r.Icon != 0 && !r.Name.IsEmpty)
         // .Select(r => (r.Icon, Name: r.Name.ExtractText()))
@@ -135,15 +135,15 @@ public sealed partial class MainWindow
             .ToList();
         ImGui.SetNextItemWidth(220 * Scale);
         // ImGui.InputTextWithHint("##iconSearch", "Search by status name", ref iconSearch, 64);
-        ImGui.InputTextWithHint("##iconSearch", "Search by icon ID", ref iconSearch, 10);
+        ImGui.InputTextWithHint("##iconSearch", "按图标 ID 搜索", ref iconSearch, 10);
         ImGui.SameLine();
-        Theme.MutedText(pickedIcon == 0 ? "Click an icon to pick it." : $"Picked {pickedIcon} (copied).");
+        Theme.MutedText(pickedIcon == 0 ? "点击图标选择并复制 ID。" : $"已选择 {pickedIcon}，ID 已复制。");
         if (pickedIcon != 0)
         {
-            if (ImGui.Button("Preview as layers"))
+            if (ImGui.Button("预览体表层数状态"))
                 bridges.Moodles.Preview(MoodleKind.Marked, 3, (int)pickedIcon, "Corruption");
             ImGui.SameLine();
-            if (ImGui.Button("Preview as creampie"))
+            if (ImGui.Button("预览内射状态"))
                 bridges.Moodles.Preview(MoodleKind.Dripping, MoodlesPlan.DrippingPussy, (int)pickedIcon, "Corruption");
         }
         // if (iconSearch.Trim().Length < 2)
@@ -155,7 +155,7 @@ public sealed partial class MainWindow
         var prefix = iconSearch.Trim();
         if (prefix.Length < 2 || !prefix.All(char.IsAsciiDigit))
         {
-            Theme.MutedText("Type at least two digits.");
+            Theme.MutedText("请至少输入两位数字。");
             return;
         }
         if (prefix != lastIconPrefix)
@@ -165,7 +165,7 @@ public sealed partial class MainWindow
                 .Take(200).ToList();
         }
         var matches = iconMatches;
-        Theme.MutedText(matches.Count == 200 ? "The first 200 matches." : $"{matches.Count} matches.");
+        Theme.MutedText(matches.Count == 200 ? "仅显示前 200 条匹配结果。" : $"{matches.Count} 条匹配结果。");
         var size = new Vector2(32 * Scale, 42 * Scale);
         var perRow = Math.Max(1, (int)(ImGui.GetContentRegionAvail().X / (size.X + ImGui.GetStyle().ItemSpacing.X)));
         for (var i = 0; i < matches.Count; i++)
@@ -179,7 +179,7 @@ public sealed partial class MainWindow
                 pickedIcon = icon;
                 ImGui.SetClipboardText(icon.ToString());
             }
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"{name}\nIcon {icon}");
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"{name}\n图标 ID：{icon}");
             ImGui.PopID();
         }
     }
@@ -187,32 +187,32 @@ public sealed partial class MainWindow
     /// What the in-game spike needs: raw pose state, and what Penumbra serves for the current pose.
     private void DrawDetectionSpike()
     {
-        Theme.Heading(FontAwesomeIcon.Search, "Detection");
+        Theme.Heading(FontAwesomeIcon.Search, "动作检测");
         var me = Plugin.ObjectTable.LocalPlayer;
         var pose = PoseReader.Read(me);
         var race = PoseReader.RaceCode(me);
-        Theme.MutedText($"You: {PoseReader.Describe(me)}; pose {pose?.ToString() ?? "none"}; race {race ?? "?"}; {DescribeRace(me)}");
+        Theme.MutedText($"自己：{PoseReader.Describe(me)}；姿势 {pose?.ToString() ?? "无"}；种族 {race ?? "?"}; {DescribeRace(me)}");
         var target = Plugin.TargetManager.Target as IPlayerCharacter;
-        Theme.MutedText($"Target: {(target is null ? "none" : $"{PoseReader.Describe(target)}; pose {PoseReader.Read(target)?.ToString() ?? "none"}; {DescribeRace(target)}")}");
+        Theme.MutedText($"目标：{(target is null ? "无" : $"{PoseReader.Describe(target)}；姿势 {PoseReader.Read(target)?.ToString() ?? "无"}; {DescribeRace(target)}")}");
         var contact = scene.Contact;
-        Theme.MutedText($"Contact: {(contact.Contact is { } c ? $"{(c.Entering ? "entering" : "entered")} {c.Opening} {c.Depth:P0}" : "none")}; "
-                        + $"{contact.Strokes:0} strokes a minute, speed {contact.Speed:0.00}, readable {contact.Readable}, {scene.ContactCost:0.000} ms a reading");
-        Theme.MutedText($"Signal tag: {scene.DebugOwnSignal?.Format() ?? "none"}; countdown {scene.Engine?.Finish.Phase}");
-        Theme.MutedText($"Landing tag: {scene.DebugOwnLanding?.Format() ?? "none"}; picker {(scene.Engine?.Picker is { } pick ? $"open, {pick.Spots.Count} places" : "closed")}");
+        Theme.MutedText($"接触：{(contact.Contact is { } c ? $"{(c.Entering ? "正在进入" : "已进入")} {Zh.Part(c.Opening)} {c.Depth:P0}" : "无")}; "
+                        + $"{contact.Strokes:0} 次/分钟，速度 {contact.Speed:0.00}，可读取 {(contact.Readable ? "是" : "否")}, {scene.ContactCost:0.000} 毫秒/次");
+        Theme.MutedText($"同步信号：{scene.DebugOwnSignal?.Format() ?? "无"}；倒计时状态 {(scene.Engine?.Finish.Phase switch { FinishPhase.Asking => "已邀请", FinishPhase.Asked => "收到邀请", FinishPhase.Counting => "倒计时中", _ => "空闲" })}");
+        Theme.MutedText($"落点标签：{scene.DebugOwnLanding?.Format() ?? "无"}；选择器 {(scene.Engine?.Picker is { } pick ? $"已打开，{pick.Spots.Count} 个落点" : "已关闭")}");
         var nonLooping = acts.Candidates.Count(c => c.Pose is null);
-        Theme.MutedWrapped($"Nameplate: {plateRenderer.Diagnostics}");
-        Theme.MutedText($"Candidates: {acts.Candidates.Count}, of which {nonLooping} don't loop. Picked mods: {acts.File.Mods.Count}.");
+        Theme.MutedWrapped($"名牌：{plateRenderer.Diagnostics}");
+        Theme.MutedText($"候选动作：{acts.Candidates.Count}，其中 {nonLooping} 个非循环。已选模组：{acts.File.Mods.Count}.");
 
-        if (ImGui.Button("Explain current pose") && pose is { } current)
+        if (ImGui.Button("分析当前姿势") && pose is { } current)
         {
-            debugDump = string.Join("\n", detector.Explain(current, race).DefaultIfEmpty("No candidate for this pose."));
-            Plugin.Log.Information($"Corruption detection dump:\n{debugDump}");
+            debugDump = string.Join("\n", detector.Explain(current, race).DefaultIfEmpty("当前姿势没有候选动作。"));
+            Plugin.Log.Information($"Corruption 检测详情：\n{debugDump}");
         }
         ImGui.SameLine();
-        if (ImGui.Button("Log non-looping candidates"))
+        if (ImGui.Button("记录非循环候选动作"))
         {
             foreach (var candidate in acts.Candidates.Where(c => c.Pose is null))
-                Plugin.Log.Information($"Non-looping: {candidate.ModName} / {candidate.Group} / {candidate.Option}: {candidate.Trigger}");
+                Plugin.Log.Information($"非循环：{candidate.ModName} / {candidate.Group} / {candidate.Option}: {candidate.Trigger}");
         }
         if (debugDump.Length > 0)
         {
@@ -223,46 +223,46 @@ public sealed partial class MainWindow
     }
 
     private static string DescribeRace(IPlayerCharacter? player)
-        => player is null ? "" : $"drawn race {PoseReader.DrawnRace(player)?.ToString() ?? "?"}, own {PoseReader.OwnRace(player)}: {PoseReader.ExclusionOf(player)}";
+        => player is null ? "" : $"显示种族 {PoseReader.DrawnRace(player)?.ToString() ?? "?"}，原始种族 {PoseReader.OwnRace(player)}: {(PoseReader.ExclusionOf(player) switch { Exclusion.Lalafell => "拉拉菲尔族", Exclusion.Unreadable => "无法读取", _ => "允许" })}";
 
     private void DrawSimulator(SceneEngine engine)
     {
-        Theme.Heading(FontAwesomeIcon.Robot, "Partner simulator");
+        Theme.Heading(FontAwesomeIcon.Robot, "搭档模拟器");
         var active = scene.DebugPartnerActive;
-        if (ImGui.Checkbox("Simulated player is here", ref active)) scene.DebugPartnerActive = active;
+        if (ImGui.Checkbox("模拟玩家在场", ref active)) scene.DebugPartnerActive = active;
         if (!active) return;
 
         var distance = scene.DebugDistance;
         ImGui.SetNextItemWidth(160 * Scale);
-        if (ImGui.SliderFloat("Distance", ref distance, 0, 15, "%.1f y")) scene.DebugDistance = distance;
+        if (ImGui.SliderFloat("距离", ref distance, 0, 15, "%.1f y")) scene.DebugDistance = distance;
 
         var tag = scene.DebugTag;
         var playing = tag.Pose is not null;
-        if (ImGui.Checkbox("In an act", ref playing)) tag = tag with { Pose = playing ? new PoseKey(50, 0) : null };
+        if (ImGui.Checkbox("正在播放动作", ref playing)) tag = tag with { Pose = playing ? new PoseKey(50, 0) : null };
         ImGui.SameLine();
         var paused = tag.Paused;
-        if (ImGui.Checkbox("Paused", ref paused)) tag = tag with { Paused = paused };
+        if (ImGui.Checkbox("已暂停", ref paused)) tag = tag with { Paused = paused };
         ImGui.SetNextItemWidth(160 * Scale);
         var level = tag.Level;
-        if (ImGui.SliderInt("Level", ref level, 1, 100)) tag = tag with { Level = level };
-        if (ImGui.Button("Climax")) tag = tag with { ClimaxCount = tag.ClimaxCount + 1, Arousal = 20 };
+        if (ImGui.SliderInt("等级", ref level, 1, 100)) tag = tag with { Level = level };
+        if (ImGui.Button("高潮")) tag = tag with { ClimaxCount = tag.ClimaxCount + 1, Arousal = 20 };
         ImGui.SameLine();
-        if (ImGui.Button("Layer me through Cummy")) scene.DebugLayerMe();
+        if (ImGui.Button("通过 Cummy 给自己添加一层")) scene.DebugLayerMe();
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("通过 Cummy API 3 在随机部位实际添加一层，不获得经验。要测试经验收益，请点击模拟搭档的“高潮”按钮。");
         ImGui.SameLine();
-        if (ImGui.Button("Aim from my target")) scene.DebugAimFromTarget();
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Shows the nearest parts on you to your target's genitals, as a climax from them would land. Nothing is layered.");
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("A real layer on a random part, through Cummy plugin API 3. It pays no XP: the simulated player's Climax button does that, as a real partner would.");
+        if (ImGui.Button("从目标位置测试落点")) scene.DebugAimFromTarget();
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("显示自己身上离目标生殖器最近的部位，预测对方高潮时的落点。仅预览，不添加涂层。");
         scene.DebugTag = tag;
         DrawSimulatedSignal(engine);
         DrawSimulatedLanding(engine);
 
-        if (ImGui.Button("Arousal +10")) engine.Save.Arousal = Math.Min(99, engine.Save.Arousal + 10);
+        if (ImGui.Button("兴奋度 +10")) engine.Save.Arousal = Math.Min(99, engine.Save.Arousal + 10);
         ImGui.SameLine();
-        if (ImGui.Button("Level 100")) engine.Save.Level = 100;
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Test prestige. This changes your real save.");
+        if (ImGui.Button("升至 100 级")) engine.Save.Level = 100;
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("用于测试转生，会修改真实存档。");
         DrawSimulatedExtra(engine);
 
-        Theme.MutedText($"Status: {SceneCheck.Describe(engine.Status.Failure)}; last tick {engine.Status.LastTickXp:0.##} XP");
+        Theme.MutedText($"状态：{SceneCheck.Describe(engine.Status.Failure)}；上次结算 {engine.Status.LastTickXp:0.##} XP");
         foreach (var line in scene.DebugMessages) Theme.MutedText(line);
     }
 
@@ -270,7 +270,7 @@ public sealed partial class MainWindow
     private void DrawSimulatedLanding(SceneEngine engine)
     {
         if (engine.SelfKey is not { } key) return;
-        ImGui.TextUnformatted("Climax and pick:");
+        ImGui.TextUnformatted("高潮并选择落点：");
         foreach (var spot in new[] { "mo", "ch", "bt", CreampieAim.Pussy, CreampieAim.Ass, LandingTag.ByItself })
         {
             ImGui.SameLine();
@@ -280,7 +280,7 @@ public sealed partial class MainWindow
             scene.DebugLanding = new LandingTag(BondHashes.Of(key), count, spot);
         }
         ImGui.SameLine();
-        if (ImGui.SmallButton("old client"))
+        if (ImGui.SmallButton("旧版客户端"))
         {
             scene.DebugTag = scene.DebugTag with { ClimaxCount = scene.DebugTag.ClimaxCount + 1, Arousal = 20 };
             scene.DebugLanding = null;
@@ -296,20 +296,20 @@ public sealed partial class MainWindow
         var signal = scene.DebugSignal ?? new SignalTag(BondHashes.Of(key), false, SignalState.None, 0, 0);
         var now = DateTime.UtcNow;
         var close = signal.Close;
-        if (ImGui.Checkbox("Close##simulated", ref close)) signal = signal with { Close = close };
+        if (ImGui.Checkbox("即将高潮##simulated", ref close)) signal = signal with { Close = close };
         ImGui.SameLine();
-        if (ImGui.Button("Ask 20s")) signal = signal with { State = SignalState.Ask, Ask = ++simulatedAsk, Seconds = 20 };
+        if (ImGui.Button("邀请 20 秒后同步高潮")) signal = signal with { State = SignalState.Ask, Ask = ++simulatedAsk, Seconds = 20 };
         ImGui.SameLine();
         // Answers the own ask when there is one, otherwise goes on with the simulated player's.
         var own = engine.Finish.Tag(now) is { State: SignalState.Ask or SignalState.Run } mine ? mine : signal;
         var length = own.Seconds == 0 ? 20 : own.Seconds;
-        if (ImGui.Button("Accept")) signal = signal with { State = SignalState.Run, Ask = own.Ask, Seconds = length };
+        if (ImGui.Button("接受")) signal = signal with { State = SignalState.Run, Ask = own.Ask, Seconds = length };
         ImGui.SameLine();
-        if (ImGui.Button("Refuse")) signal = signal with { State = SignalState.No, Ask = own.Ask, Seconds = length };
+        if (ImGui.Button("拒绝")) signal = signal with { State = SignalState.No, Ask = own.Ask, Seconds = length };
         ImGui.SameLine();
-        if (ImGui.Button("Call off")) signal = signal with { State = SignalState.Off, Ask = own.Ask, Seconds = length };
+        if (ImGui.Button("取消")) signal = signal with { State = SignalState.Off, Ask = own.Ask, Seconds = length };
         ImGui.SameLine();
-        if (ImGui.Button("Nothing")) signal = signal with { State = SignalState.None, Ask = 0, Seconds = 0 };
+        if (ImGui.Button("清除信号")) signal = signal with { State = SignalState.None, Ask = 0, Seconds = 0 };
         scene.DebugSignal = signal;
     }
 #endif

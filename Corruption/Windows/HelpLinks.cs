@@ -26,10 +26,10 @@ internal static class HelpLinks
         if (!ImGui.BeginPopup(PopupId))
             return;
 
-        ImGui.TextUnformatted("Need help or found a bug?");
+        ImGui.TextUnformatted("需要帮助或发现了问题？");
         ImGui.Spacing();
 
-        if (ImGui.Button("Report an issue on GitHub"))
+        if (ImGui.Button("在 GitHub 上反馈"))
             Dalamud.Utility.Util.OpenLink(IssuesUrl);
         if (ImGui.IsItemHovered())
             ImGui.SetTooltip("github.com/RaylaPetal/corruption/issues");
@@ -37,7 +37,7 @@ internal static class HelpLinks
         if (ImGui.Button($"Discord: {DiscordHandle}"))
             ImGui.SetClipboardText(DiscordHandle);
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Click to copy the username, then add or message it on Discord");
+            ImGui.SetTooltip("点击复制用户名，随后可在 Discord 添加好友或发消息。");
 
         ImGui.EndPopup();
     }

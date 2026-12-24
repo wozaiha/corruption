@@ -23,37 +23,37 @@ public static class FinishControls
         {
             Theme.Icon(FontAwesomeIcon.Heartbeat, Theme.Pink);
             ImGui.SameLine();
-            ImGui.TextColored(Theme.Pink, $"{partner.Name} is close");
+            ImGui.TextColored(Theme.Pink, $"{partner.Name} 即将高潮");
         }
 
         switch (plan.Phase)
         {
             case FinishPhase.Asking:
-                Theme.MutedText($"Asked to finish together in {plan.Seconds}s");
-                if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Undo, "Take it back")) engine.CallOffFinish(now);
+                Theme.MutedText($"已请求 {plan.Seconds} 秒后同时高潮");
+                if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Undo, "收回")) engine.CallOffFinish(now);
                 break;
 
             case FinishPhase.Asked:
-                ImGui.TextColored(Theme.PinkSoft, $"{partner.Name} wants to finish together in {plan.Seconds} seconds");
+                ImGui.TextColored(Theme.PinkSoft, $"{partner.Name} 希望在 {plan.Seconds} 秒后同时高潮");
                 Readiness(engine, now);
-                if (Theme.PrimaryButton(FontAwesomeIcon.Check, "Yes")) Tell(engine.AcceptFinish(now));
+                if (Theme.PrimaryButton(FontAwesomeIcon.Check, "是")) Tell(engine.AcceptFinish(now));
                 ImGui.SameLine();
-                if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Times, "Not yet")) engine.RefuseFinish(now);
+                if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Times, "暂不")) engine.RefuseFinish(now);
                 break;
 
             case FinishPhase.Counting:
                 var left = plan.SecondsLeft(now);
-                Theme.GradientBar((float)(left / plan.Seconds), Theme.PinkDeep, Theme.Pink, $"Together in {Math.Ceiling(left):0}", width: width);
-                if (Theme.DangerButton(FontAwesomeIcon.Times, "Call it off")) engine.CallOffFinish(now);
+                Theme.GradientBar((float)(left / plan.Seconds), Theme.PinkDeep, Theme.Pink, $"同时高潮倒计时：{Math.Ceiling(left):0}", width: width);
+                if (Theme.DangerButton(FontAwesomeIcon.Times, "取消请求")) engine.CallOffFinish(now);
                 Close(engine, now);
                 break;
 
             default:
                 var refusal = engine.ClimaxRefusal(now);
-                if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Heart, $"Finish together ({settings.FinishSeconds}s)"))
+                if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Heart, $"同时高潮（{settings.FinishSeconds} 秒）"))
                     Tell(engine.AskToFinish(now, settings.FinishSeconds));
                 if (ImGui.IsItemHovered())
-                    ImGui.SetTooltip($"Asks {partner.Name} for a countdown you both climax at the end of. Nothing starts until they accept.\n{ReadinessText(refusal)}");
+                    ImGui.SetTooltip($"邀请 {partner.Name} 在倒计时结束时与你同时高潮。对方同意后才会开始。\n{ReadinessText(refusal)}");
                 if (!compact)
                 {
                     ImGui.SameLine();
@@ -68,11 +68,11 @@ public static class FinishControls
     /// The countdown's length, for the scene card and Settings.
     public static void Seconds(Settings settings)
     {
-        ImGui.SetNextItemWidth(ImGui.CalcTextSize("30 seconds").X + ImGui.GetFrameHeight() * 2);
-        if (!ImGui.BeginCombo("##finishSeconds", $"{settings.FinishSeconds} seconds")) return;
+        ImGui.SetNextItemWidth(ImGui.CalcTextSize("30 秒").X + ImGui.GetFrameHeight() * 2);
+        if (!ImGui.BeginCombo("##finishSeconds", $"{settings.FinishSeconds} 秒")) return;
         foreach (var seconds in FinishPlan.Lengths)
         {
-            if (!ImGui.Selectable($"{seconds} seconds", seconds == settings.FinishSeconds)) continue;
+            if (!ImGui.Selectable($"{seconds} 秒", seconds == settings.FinishSeconds)) continue;
             settings.FinishSeconds = seconds;
             settings.Save();
         }
@@ -83,9 +83,9 @@ public static class FinishControls
     {
         if (!newLine) ImGui.SameLine();
         var on = engine.Finish.IsClose(now);
-        var pressed = on ? Theme.PrimaryButton(FontAwesomeIcon.Heartbeat, "Close") : ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Heartbeat, "Close");
+        var pressed = on ? Theme.PrimaryButton(FontAwesomeIcon.Heartbeat, "即将高潮") : ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Heartbeat, "即将高潮");
         if (pressed) Tell(engine.ToggleClose(now));
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip(on ? "Your partner can see you're close. Press to take it back." : "Tells your partner you're close, for a minute.");
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip(on ? "伴侣可以看到你即将高潮，点击撤回。" : "告知伴侣你即将高潮，持续一分钟。");
     }
 
     private static void Readiness(SceneEngine engine, DateTime now)
@@ -94,7 +94,7 @@ public static class FinishControls
         ImGui.TextColored(refusal is null ? Theme.Good : Theme.Warning, ReadinessText(refusal));
     }
 
-    private static string ReadinessText(string? refusal) => refusal is null ? "You could climax now." : $"You couldn't climax yet. {refusal}";
+    private static string ReadinessText(string? refusal) => refusal is null ? "现在可以高潮了。" : $"暂时无法高潮。{refusal}";
 
     private static void Tell(string? refusal)
     {

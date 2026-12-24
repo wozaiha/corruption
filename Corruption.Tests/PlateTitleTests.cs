@@ -6,7 +6,7 @@ namespace Corruption.Tests;
 public class PlateTitleTests
 {
     [Theory]
-    [InlineData("insatiable", "Insatiable")]
+    [InlineData("insatiable", "欲求不满")]
     [InlineData(null, "")]
     [InlineData("from_a_newer_version", "")]
     public void TheTitleToken(string? id, string shown)
@@ -19,7 +19,7 @@ public class PlateTitleTests
     public void APlateCarriesItsTitleLine()
     {
         var plate = PlateComposer.Compose("{tier}", new PlateValues(30, 0, 0, "insatiable"));
-        Assert.Equal(new PlateTitle("Insatiable", PlateComposer.TitleColor(TitleCatalog.Find("insatiable")!)), plate.Title);
+        Assert.Equal(new PlateTitle("欲求不满", PlateComposer.TitleColor(TitleCatalog.Find("insatiable")!)), plate.Title);
         Assert.Null(PlateComposer.Compose("{tier}", new PlateValues(30, 0)).Title);
         Assert.Null(PlateComposer.Compose("{tier}", new PlateValues(30, 0, 0, "from_a_newer_version")).Title);
     }
@@ -38,7 +38,7 @@ public class PlateTitleTests
     {
         var plate = PlateComposer.TitleOnly(new PlateValues(30, 0, 0, "devout"))!;
         Assert.Equal("", plate.Text);
-        Assert.Equal("Devout", plate.Title!.Text);
+        Assert.Equal("虔诚", plate.Title!.Text);
         Assert.Null(PlateComposer.TitleOnly(new PlateValues(30, 0)));
     }
 
@@ -84,7 +84,7 @@ public class PlateTitleTests
 public class PlatePersonalityTests
 {
     [Theory]
-    [InlineData(PersonaIds.Shy, "Shy")]
+    [InlineData(PersonaIds.Shy, "害羞")]
     [InlineData(PersonaIds.Easygoing, "")]
     [InlineData("from_the_future", "")]
     [InlineData(null, "")]

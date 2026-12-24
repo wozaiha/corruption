@@ -5,8 +5,8 @@ public static class PrestigeRules
 {
     /// Why prestige isn't possible right now, or null when it is.
     public static string? Refusal(CharacterSave save, Balance b)
-        => save.Setup is null ? "Finish your profile setup first."
-            : save.Level < b.LevelCap ? $"Prestige needs level {b.LevelCap} (you're level {save.Level})."
+        => save.Setup is null ? "请先完成个人资料设置。"
+            : save.Level < b.LevelCap ? $"转生需要达到 {b.LevelCap} 级（当前 {save.Level} 级）。"
             : null;
 
     /// Back to level 1 with no XP, arousal or Indulgences, plus a star. Everything else stays. False when refused.
@@ -29,5 +29,5 @@ public static class PrestigeRules
     public static string Label(int stars, int starsWithBonus = 10)
         => stars <= 0 ? ""
             : stars <= starsWithBonus ? $"★{stars}"
-            : $"★ Eternal {stars - starsWithBonus}";
+            : $"★ 永恒 {stars - starsWithBonus}";
 }

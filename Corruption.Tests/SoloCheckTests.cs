@@ -57,7 +57,7 @@ public class SoloCheckTests
     public void EvaluateStillGivesTheFailure()
     {
         Assert.Equal(SceneFailure.None, SceneCheck.Evaluate(Alone(), Range));
-        Assert.Equal("Your solo time for today is used up", SceneCheck.Describe(SceneFailure.SoloBudgetSpent));
+        Assert.Equal("今日单人时长已用完", SceneCheck.Describe(SceneFailure.SoloBudgetSpent));
     }
 
     // ── The budget ──────────────────────────────────────────────────────────

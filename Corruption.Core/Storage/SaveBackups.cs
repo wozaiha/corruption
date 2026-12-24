@@ -45,7 +45,7 @@ public static class SaveBackups
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return $"Couldn't back up {Path.GetFileName(path)}: {ex.Message}";
+            return $"无法备份 {Path.GetFileName(path)}：{ex.Message}";
         }
     }
 
@@ -76,14 +76,14 @@ public static class SaveBackups
         foreach (var backup in candidates)
         {
             if (!TryRead<T>(backup, out var recovered)) continue;
-            var what = missing ? $"{Path.GetFileName(path)} was missing" : $"{Path.GetFileName(path)} couldn't be read";
-            message = $"{what}, so your progress was restored from {Describe(backup)}.";
+            var what = missing ? $"{Path.GetFileName(path)} 丢失" : $"{Path.GetFileName(path)} 无法读取";
+            message = $"{what}，已从 {Describe(backup)} 恢复进度。";
             return recovered;
         }
 
         message = missing
-            ? $"{Path.GetFileName(path)} was missing and no backup could be read, so progress starts fresh."
-            : $"{error} No backup could be read either, so progress starts fresh.";
+            ? $"{Path.GetFileName(path)} 丢失且无可用备份，将从头开始。"
+            : $"{error} 也没有可读取的备份，将从头开始。";
         return value;
     }
 
@@ -107,9 +107,9 @@ public static class SaveBackups
         var name = Path.GetFileNameWithoutExtension(backup);
         if (name.StartsWith(SafetyPrefix, StringComparison.Ordinal)
             && DateTime.TryParseExact(name[SafetyPrefix.Length..], "yyyyMMddHHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var at))
-            return $"the copy saved before an import on {at:d MMMM yyyy}";
+            return $"{at:d MMMM yyyy} 导入前的存档";
         return DateTime.TryParseExact(name[^8..], "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
-            ? $"the backup of {day:d MMMM yyyy}"
+            ? $"{day:d MMMM yyyy} 的备份"
             : Path.GetFileName(backup);
     }
 }

@@ -26,21 +26,21 @@ public sealed partial class MainWindow
 
         if (open is { State: LickState.Offered })
         {
-            if (ImGui.Button($"Lick {open.Partner.Name} clean##lick{onlyFor?.Key}"))
+            if (ImGui.Button($"为 {open.Partner.Name} 舔净##lick{onlyFor?.Key}"))
                 engine.TryLickClean(now);
             if (ImGui.IsItemHovered())
                 ImGui.SetTooltip(open.Hole is { } hole
-                    ? $"You came inside their {hole}: lick it out. Cummy's own rules decide if it goes through."
-                    : "Lick off the part your climax most likely landed on. Cummy's own rules decide if it goes through.");
+                    ? $"你在对方的{Zh.Part(hole)}内射精，点击舔净。是否生效由 Cummy 的规则决定。"
+                    : "舔净最可能的落点，是否生效由 Cummy 的规则决定。");
             ImGui.SameLine();
             ImGui.AlignTextToFramePadding();
-            Theme.MutedText($"{(int)open.Left(now).TotalSeconds}s left");
+            Theme.MutedText($"剩余 {(int)open.Left(now).TotalSeconds} 秒");
         }
         else if (open is { State: LickState.Waiting })
         {
             Theme.Icon(FontAwesomeIcon.Tint, Theme.PinkSoft);
             ImGui.SameLine();
-            Theme.MutedText($"Licking {open.Partner.Name}...");
+            Theme.MutedText($"正在为 {open.Partner.Name} 舔净…");
         }
         if (shown.Message is { } message)
             ImGui.TextColored(shown.State == LickState.Paid ? Theme.Good : Theme.Warning, message);
@@ -55,24 +55,24 @@ public sealed partial class MainWindow
         var dripping = DrippingLeft();
         if (layered.Count == 0 && cummy.Blocked.Count == 0 && dripping.Count == 0) return;
         ImGui.Spacing();
-        Theme.MutedText("Layered now");
+        Theme.MutedText("当前覆盖效果");
         var first = true;
         foreach (var (part, stage) in layered.OrderBy(s => CummyParts.All.ToList().IndexOf(s.Key)))
         {
-            var label = $"{cummy.PartNames.GetValueOrDefault(part, part)} {stage}/{cummy.PartSizes.GetValueOrDefault(part, stage)}";
+            var label = $"{ClimaxPickerWindow.PartLabel(part, cummy)} {stage}/{cummy.PartSizes.GetValueOrDefault(part, stage)}";
             if (first) Theme.Pill(label, Theme.VioletSoft);
             else Theme.NextPill(label, Theme.VioletSoft);
             first = false;
         }
-        if (layered.Count == 0) Theme.MutedText("Nothing layered right now.");
+        if (layered.Count == 0) Theme.MutedText("目前没有覆盖效果。");
         foreach (var (hole, left) in dripping)
         {
             Theme.Icon(FontAwesomeIcon.Tint, Theme.PinkSoft);
             ImGui.SameLine();
-            Theme.MutedText($"{(hole == CreampieAim.Pussy ? "Pussy" : "Ass")} dripping, {(int)left.TotalMinutes}:{left.Seconds:00}");
+            Theme.MutedText($"{(hole == CreampieAim.Pussy ? "阴道" : "肛门")}滴漏中，{(int)left.TotalMinutes}:{left.Seconds:00}");
         }
         if (cummy.Blocked.Count > 0)
-            Theme.MutedWrapped($"Blocked: {string.Join(", ", cummy.Blocked.Select(p => cummy.PartNames.GetValueOrDefault(p, p)))}");
+            Theme.MutedWrapped($"已屏蔽：{string.Join(", ", cummy.Blocked.Select(p => ClimaxPickerWindow.PartLabel(p, cummy)))}");
     }
 
     /// Each dripping hole and the time it has left, counted down from Cummy's last answer. Empty below version 6.

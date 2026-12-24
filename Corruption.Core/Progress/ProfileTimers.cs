@@ -52,9 +52,9 @@ public static class ProfileTimers
     public static string Describe(TimeSpan span)
     {
         if (span < TimeSpan.Zero) span = TimeSpan.Zero;
-        if (span.TotalDays >= 1) return $"{(int)span.TotalDays}d {span.Hours}h";
-        if (span.TotalHours >= 1) return $"{(int)span.TotalHours}h {span.Minutes}m";
-        if (span.TotalMinutes >= 1) return $"{span.Minutes}m {span.Seconds}s";
+        if (span.TotalDays >= 1) return $"{(int)span.TotalDays}天{span.Hours}小时";
+        if (span.TotalHours >= 1) return $"{(int)span.TotalHours}小时{span.Minutes}分";
+        if (span.TotalMinutes >= 1) return $"{span.Minutes}分{span.Seconds}秒";
         return $"{span.Seconds}s";
     }
 

@@ -25,7 +25,7 @@ public sealed class HudWindow : Window
     private readonly Balance balance;
     private readonly Action openMainWindow;
 
-    public HudWindow(Settings settings, SceneService scene, Balance balance, Action openMainWindow) : base("Corruption HUD###CorruptionHud", BaseFlags)
+    public HudWindow(Settings settings, SceneService scene, Balance balance, Action openMainWindow) : base("Corruption 状态栏###CorruptionHud", BaseFlags)
     {
         this.settings = settings;
         this.scene = scene;
@@ -66,7 +66,7 @@ public sealed class HudWindow : Window
         var spacing = ImGui.GetStyle().ItemSpacing.X;
 
         // Row 1: who you are on the left, the menu on the right. The HUD widens rather than letting them overlap.
-        var label = $"{tier} ♥ Lv. {save.Level}";
+        var label = $"{Zh.Stage(tier)} ♥ {save.Level} 级";
         if (save.Prestige > 0) label += $" {PrestigeRules.Label(save.Prestige, balance.StarsWithBonus)}";
         var buttonWidth = Theme.IconOnlyButtonWidth(FontAwesomeIcon.Bars);
         width = MathF.Max(width, Theme.PillWidth(label) + spacing * 2 + buttonWidth);
@@ -77,7 +77,7 @@ public sealed class HudWindow : Window
         ImGui.SameLine();
         ImGui.SetCursorScreenPos(new Vector2(left + width - buttonWidth, ImGui.GetItemRectMin().Y));
         if (ImGuiComponents.IconButton(FontAwesomeIcon.Bars)) openMainWindow();
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Open Corruption");
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("打开 Corruption");
 
         // The title, and a moon event while one is on.
         var title = TitleBook.Equipped(save);
@@ -89,7 +89,7 @@ public sealed class HudWindow : Window
             if (title is not null) ImGui.SameLine();
             Theme.Icon(FontAwesomeIcon.Moon, Theme.VioletSoft);
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip($"{EorzeaMoon.Name(moon.Phase)}: {EorzeaMoon.Effect(moon.Phase, balance)}. {MainWindow.Left(moon.PhaseEndsUtc - DateTime.UtcNow)} left.");
+                ImGui.SetTooltip($"{EorzeaMoon.Name(moon.Phase)}：{EorzeaMoon.Effect(moon.Phase, balance)}。剩余 {MainWindow.Left(moon.PhaseEndsUtc - DateTime.UtcNow)}。");
         }
 
         // Row 2: the bars, exactly the HUD's width.
@@ -106,18 +106,18 @@ public sealed class HudWindow : Window
         else if (status.Act is { Solo: true })
         {
             var soloLeft = engine.SoloSecondsLeft(DateTime.UtcNow);
-            Line(FontAwesomeIcon.User, soloLeft > 0 ? $"Alone, {Math.Ceiling(soloLeft / 60):0} min left" : "Alone, no time left today",
+            Line(FontAwesomeIcon.User, soloLeft > 0 ? $"单人，剩余 {Math.Ceiling(soloLeft / 60):0} 分钟" : "单人：今日时长已用完",
                 soloLeft > 0 ? Theme.VioletSoft : Theme.Warning);
         }
         if (status.Act is { } act) Line(FontAwesomeIcon.Fire, act.DisplayName, Theme.VioletSoft);
         if (engine.IsPentUp)
-            Line(FontAwesomeIcon.Fire, $"Pent Up, {Math.Ceiling(save.PentUpSecondsLeft / 60):0}m left", Theme.Warning);
-        if (status.Watchers > 0) Line(FontAwesomeIcon.Eye, status.Watchers == 1 ? "1 watching" : $"{status.Watchers} watching", Theme.Pink);
+            Line(FontAwesomeIcon.Fire, $"压抑，剩余 {Math.Ceiling(save.PentUpSecondsLeft / 60):0} 分钟", Theme.Warning);
+        if (status.Watchers > 0) Line(FontAwesomeIcon.Eye, status.Watchers == 1 ? "1 人旁观" : $"{status.Watchers} 人旁观", Theme.Pink);
         if (status.SceneStartedUtc is { } started)
         {
             var elapsed = DateTime.UtcNow - started;
             var line = $"{(int)elapsed.TotalMinutes}:{elapsed.Seconds:00}";
-            if (status.Fatigue < 1) line += $"  fatigue {status.Fatigue:P0}";
+            if (status.Fatigue < 1) line += $"  疲劳 {status.Fatigue:P0}";
             Line(FontAwesomeIcon.Clock, line, Theme.Muted);
         }
 
@@ -138,13 +138,13 @@ public sealed class HudWindow : Window
         var now = DateTime.UtcNow;
         var days = PregnancyBook.DaysPregnant(p, now);
         BabyIllustration.Draw(MathF.Min(64 * ImGuiHelpers.GlobalScale, width * 0.3f), days / PregnancyBook.DaysLong);
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip($"About the size of {BabyIllustration.SizeOn(days)}");
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip($"大小约为{BabyIllustration.SizeOn(days)}");
         ImGui.SameLine();
         ImGui.BeginGroup();
-        ImGui.TextColored(Theme.PinkSoft, "Pregnant");
+        ImGui.TextColored(Theme.PinkSoft, "已怀孕");
         var left = Math.Ceiling((p.DueUtc!.Value - now).TotalDays);
-        Theme.MutedText(left <= 1 ? "Due today" : $"{left:0} days to go");
-        if (p.Craving is { } craving && !p.CravingMet) Theme.MutedText($"Craving: {CravingBook.Describe(craving).ToLowerInvariant()}");
+        Theme.MutedText(left <= 1 ? "今日预产" : $"剩余 {left:0} 天");
+        if (p.Craving is { } craving && !p.CravingMet) Theme.MutedText($"渴求：{CravingBook.Describe(craving).ToLowerInvariant()}");
         ImGui.EndGroup();
     }
 
@@ -159,7 +159,7 @@ public sealed class HudWindow : Window
             if (!first) ImGui.SameLine();
             first = false;
             Theme.Icon(ItemIcons.Of(id), Theme.PinkSoft);
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"{item.Name}: {ItemIcons.Remaining(effect, now)}\n{item.Effect}");
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"{item.Name}：{ItemIcons.Remaining(effect, now)}\n{item.Effect}");
         }
     }
 

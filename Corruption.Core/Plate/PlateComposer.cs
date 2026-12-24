@@ -32,14 +32,22 @@ public sealed record RenderedPlate(string Text, Vector3 Color, Vector3? Glow, Pl
 
 public static partial class PlateComposer
 {
-    public const string DefaultTemplate = "{tier} ♥ Lv. {level}";
+    public const string DefaultTemplate = "{tier} ♥ {level} 级";
 
     /// Every earlier default, so saved settings can move on. Text the user wrote isn't touched.
-    private static readonly string[] OldDefaults = ["{tier} ♥{arousal}", "{tier}", "{tier} Lv {level}", "{tier} ♥ {level}"];
+    private static readonly string[] OldDefaults = ["{tier} ♥ Lv. {level}", "{tier} ♥{arousal}", "{tier}", "{tier} Lv {level}", "{tier} ♥ {level}"];
 
     public static string UpgradeTemplate(string template) => OldDefaults.Contains(template) ? DefaultTemplate : template;
     public const string DefaultActTemplate = "♥ {arousal}%";
-    public const string DefaultClimaxTemplate = "♥ Climaxing ♥";
+    public const string DefaultClimaxTemplate = "♥ 高潮中 ♥";
+
+    // Translate only exact factory defaults from an English installation, keeping custom text intact.
+    public static string LocalizedDefault(string template) => template switch
+    {
+        "{tier} ♥ Lv. {level}" => DefaultTemplate,
+        "♥ Climaxing ♥" => DefaultClimaxTemplate,
+        _ => template,
+    };
 
     public const double GlowFrom = 80;
 
@@ -53,7 +61,7 @@ public static partial class PlateComposer
     public static string Render(string template, PlateValues values)
         => TokenPattern().Replace(template, match => match.Groups[1].Value switch
         {
-            "tier" => values.Tier.ToString(),
+            "tier" => Zh.Stage(values.Tier),
             "level" => values.Level.ToString(CultureInfo.InvariantCulture),
             "arousal" => ArousalNumber(values.Arousal).ToString(CultureInfo.InvariantCulture),
             "arousalBar" => ArousalBar(values.Arousal),

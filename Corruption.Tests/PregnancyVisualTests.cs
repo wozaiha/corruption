@@ -137,11 +137,11 @@ public class PregnancyMoodleTests
         => Assert.Empty(MoodlesPlan.Plan(Base with { Visible = false, Trimester = 3, Fertile = true }));
 
     [Theory]
-    [InlineData("Bob Smith", "Carrying Bob Smith's child.")]
-    [InlineData(" Bob Smith ", "Carrying Bob Smith's child.")]
-    [InlineData(null, "Carrying a child.")]
-    [InlineData("", "Carrying a child.")]
-    [InlineData("  ", "Carrying a child.")]
+    [InlineData("Bob Smith", "怀着 Bob Smith 的孩子。")]
+    [InlineData(" Bob Smith ", "怀着 Bob Smith 的孩子。")]
+    [InlineData(null, "正在孕育新生命。")]
+    [InlineData("", "正在孕育新生命。")]
+    [InlineData("  ", "正在孕育新生命。")]
     public void PregnantDescriptionNamesTheFather(string? father, string expected)
         => Assert.Equal(expected, MoodlesPlan.PregnantDescription(father));
 

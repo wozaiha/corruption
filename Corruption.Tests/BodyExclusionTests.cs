@@ -71,8 +71,8 @@ public class BodyExclusionTests
     {
         var r = Changed();
         r.Save.Arousal = 90;
-        Assert.Contains("Lalafell", r.Engine.TryManualClimax(r.Now));
-        Assert.Contains("Lalafell", r.Engine.TryLickClean(r.Now));
+        Assert.Contains("拉拉菲尔族", r.Engine.TryManualClimax(r.Now));
+        Assert.Contains("拉拉菲尔族", r.Engine.TryLickClean(r.Now));
         Assert.Equal(90, r.Save.Arousal);
     }
 

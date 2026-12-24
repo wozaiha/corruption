@@ -23,10 +23,10 @@ public class PopupTests
         r.Run(11);
 
         var kinds = r.Host.Celebrated.Select(c => (c.Kind, c.Title)).ToList();
-        var tier = kinds.IndexOf((RewardKind.Tier, "Curious"));
-        var title = kinds.IndexOf((RewardKind.Title, "Wanton"));
+        var tier = kinds.IndexOf((RewardKind.Tier, "好奇"));
+        var title = kinds.IndexOf((RewardKind.Title, "放浪者"));
         Assert.True(tier >= 0 && title > tier, string.Join(", ", kinds));
-        Assert.Equal("Scene XP ×1.01", r.Host.Celebrated[title].Detail);
+        Assert.Equal("场景经验 ×1.01", r.Host.Celebrated[title].Detail);
     }
 
     [Fact]
@@ -59,8 +59,8 @@ public class PopupTests
         r.Save.Goals.Stats["CrowdSeconds"] = 3600;
         r.Run(1);
         var kinds = r.Host.Celebrated.Select(c => (c.Kind, c.Title)).ToList();
-        var achievement = kinds.IndexOf((RewardKind.Achievement, "Shameless"));
-        var title = kinds.IndexOf((RewardKind.Title, "Shameless"));
+        var achievement = kinds.IndexOf((RewardKind.Achievement, "毫不羞怯"));
+        var title = kinds.IndexOf((RewardKind.Title, "毫不羞怯"));
         Assert.True(achievement >= 0 && title > achievement, string.Join(", ", kinds));
     }
 
@@ -80,7 +80,7 @@ public class PopupTests
             Partners = ["Bob B@W", "Carol C@W"],
         };
         Assert.Equal(
-            ["14:20 · +412 XP · +18 Sins", "1 climax · 2 partner climaxes · up to 3 watchers", "With Bob B, Carol C"],
+            ["14:20 · +412 经验 · +18 罪币", "1 次高潮 · 2 次伴侣高潮 · 最多 3 人旁观", "与 Bob B, Carol C 一起"],
             SceneSummaries.Lines(summary));
         var reward = SceneSummaries.Reward(summary);
         Assert.Equal(RewardKind.Scene, reward.Kind);
@@ -89,6 +89,6 @@ public class PopupTests
 
     [Fact]
     public void AQuietSceneLeavesOutWhatDidntHappen()
-        => Assert.Equal(["1:05 · +6 XP · +1 Sins", "With Bob B"],
+        => Assert.Equal(["1:05 · +6 经验 · +1 罪币", "与 Bob B 一起"],
             SceneSummaries.Lines(new SceneSummary { VerifiedSeconds = 65, Xp = 6, Sins = 1, Partners = ["Bob B@W"] }));
 }

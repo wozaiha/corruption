@@ -242,7 +242,7 @@ public class PregnancyTests
         r.Engine.Conceived += (name, _, s) => source = $"{name}/{s}";
         r.Save.Inventory[ItemIds.PregnancyTest] = 1;
         Assert.Null(r.Engine.UseItem(ItemIds.PregnancyTest, r.Now));
-        Assert.Contains(r.Host.Notes, n => n == $"Positive. You're pregnant with {r.Bob.Name}'s child.");
+        Assert.Contains(r.Host.Notes, n => n == $"阳性。你怀着 {r.Bob.Name} 的孩子。");
         Assert.Equal($"{r.Bob.Name}/scene", source);
         Assert.Equal(1, r.Save.Pregnancy.Conceptions);
         r.Run(2);
@@ -382,7 +382,7 @@ public class PregnancyTests
         var sins = r.Save.Wallet.Sins;
         r.Now = r.Now.AddDays(15);
         r.Run(1);
-        Assert.Contains(r.Host.Notes, n => n.Contains("gave birth"));
+        Assert.Contains(r.Host.Notes, n => n.Contains("分娩"));
         // A new day, so the check-in pays too.
         Assert.Equal(sins + Sins.Birth + Sins.CheckInBase, r.Save.Wallet.Sins);
     }
@@ -495,7 +495,7 @@ public class CravingTests
         r.Run(craving == CravingKind.TenMinutes ? 611 : 11);
         if (craving == CravingKind.Layer) r.BobClimaxes();
         Assert.True(r.Save.Pregnancy.CravingMet, craving.ToString());
-        Assert.Contains(r.Host.Notes, n => n.Contains("craving is satisfied"));
+        Assert.Contains(r.Host.Notes, n => n.Contains("渴求已满足"));
     }
 
     [Fact]
@@ -519,14 +519,14 @@ public class FatherAndAchievementTests
     {
         var r = new EngineRig { Playing = false, BobBody = Carrying("Alice A@W") };
         r.Run(5);
-        Assert.Single(r.Host.Notes, n => n.Contains("carrying your child"));
+        Assert.Single(r.Host.Notes, n => n.Contains("怀着你的孩子"));
         Assert.Equal(1, r.Save.Pregnancy.Fathered);
 
         r.BobBody = BodyTag.Empty;
         r.Run(1);
         r.BobBody = Carrying("Alice A@W");
         r.Run(1);
-        Assert.Equal(2, r.Host.Notes.Count(n => n.Contains("carrying your child")));
+        Assert.Equal(2, r.Host.Notes.Count(n => n.Contains("怀着你的孩子")));
     }
 
     [Fact]
@@ -534,7 +534,7 @@ public class FatherAndAchievementTests
     {
         var r = new EngineRig { Playing = false, BobBody = Carrying("Carol C@W") };
         r.Run(5);
-        Assert.DoesNotContain(r.Host.Notes, n => n.Contains("carrying your child"));
+        Assert.DoesNotContain(r.Host.Notes, n => n.Contains("怀着你的孩子"));
     }
 
     [Theory]
@@ -588,7 +588,7 @@ public class StoryTests
         KnownPregnancy.Conceive(r.Save.Pregnancy, r.Now, "Bob B@W");
         r.Now = r.Now.AddDays(15);
         r.Run(1);
-        Assert.Contains(r.Host.Notes, n => n.Contains("gave birth to Bob B's child"));
+        Assert.Contains(r.Host.Notes, n => n.Contains("分娩，生下了Bob B 的孩子"));
     }
 
     [Fact]

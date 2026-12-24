@@ -109,7 +109,7 @@ public class FinishPlanTests
         p.Bob.Refuse(p.Now);
         p.Run(2);
         Assert.Contains(p.AliceNews, n => n.Event == FinishEvent.Refused);
-        Assert.Contains("said no", p.Alice.Ask(p.Now, 20));
+        Assert.Contains("刚刚拒绝", p.Alice.Ask(p.Now, 20));
         p.Run(30);
         Assert.Null(p.Alice.Ask(p.Now, 20));
         p.Run(2);
@@ -286,7 +286,7 @@ public class FinishEngineTests
         var r = Counting(50);
         r.Run(12);
         Assert.Null(r.Engine.LastOwnClimaxUtc);
-        Assert.Contains(r.Host.Notes, n => n.Contains("at least 70"));
+        Assert.Contains(r.Host.Notes, n => n.Contains("至少需要 70"));
     }
 
     [Fact]

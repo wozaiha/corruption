@@ -83,9 +83,9 @@ public class QuickKeyTests
     }
 
     [Theory]
-    [InlineData(SceneState.Earning, "♥ 62 Earning")]
-    [InlineData(SceneState.Waiting, "♥ 62 Waiting")]
-    [InlineData(SceneState.Paused, "♥ 62 Paused")]
+    [InlineData(SceneState.Earning, "♥ 62 收益中")]
+    [InlineData(SceneState.Waiting, "♥ 62 等待中")]
+    [InlineData(SceneState.Paused, "♥ 62 已暂停")]
     [InlineData(SceneState.Idle, "♥ 62")]
     public void TheInfoBarShowsArousalAndState(SceneState state, string text) => Assert.Equal(text, InfoBarText.Of(62.9, state));
 }

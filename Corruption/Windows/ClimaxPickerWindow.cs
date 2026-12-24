@@ -19,28 +19,31 @@ public sealed class ClimaxPickerWindow : Window
     private const ImGuiWindowFlags PickerFlags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.AlwaysAutoResize
         | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoFocusOnAppearing;
 
-    /// Cummy's own names, for when Cummy isn't there to give them.
+    /// Chinese labels keyed by the original Cummy part IDs.
     private static readonly Dictionary<string, string> Names = new()
     {
-        ["mo"] = "Face", ["ch"] = "Chest", ["st"] = "Stomach", ["gr"] = "Groin", ["bk"] = "Back", ["bt"] = "Butt",
-        ["bl"] = "Leg Left Back", ["br"] = "Leg Right Back", ["al"] = "Arm Left", ["ar"] = "Arm Right", ["hl"] = "Hand Left",
-        ["hr"] = "Hand Right", ["ll"] = "Leg Left", ["lr"] = "Leg Right", ["fl"] = "Feet Left", ["fr"] = "Feet Right",
+        ["mo"] = "面部", ["ch"] = "胸部", ["st"] = "腹部", ["gr"] = "下身", ["bk"] = "背部", ["bt"] = "臀部",
+        ["bl"] = "左腿后侧", ["br"] = "右腿后侧", ["al"] = "左臂", ["ar"] = "右臂", ["hl"] = "左手",
+        ["hr"] = "右手", ["ll"] = "左腿", ["lr"] = "右腿", ["fl"] = "左脚", ["fr"] = "右脚",
     };
+
+    internal static string PartLabel(string id, CummyBridge bridge)
+        => Names.GetValueOrDefault(id) ?? Zh.Part(bridge.PartNames.GetValueOrDefault(id, id));
 
     private static readonly (string Heading, string[] Spots)[] Groups =
     [
-        ("Inside", [CreampieAim.Pussy, CreampieAim.Ass]),
-        ("Face", ["mo"]),
-        ("Front", ["ch", "st", "gr"]),
-        ("Back", ["bk", "bt", "bl", "br"]),
-        ("Arms and hands", ["al", "ar", "hl", "hr"]),
-        ("Legs and feet", ["ll", "lr", "fl", "fr"]),
+        ("体内", [CreampieAim.Pussy, CreampieAim.Ass]),
+        ("面部", ["mo"]),
+        ("正面", ["ch", "st", "gr"]),
+        ("背部", ["bk", "bt", "bl", "br"]),
+        ("手臂和手", ["al", "ar", "hl", "hr"]),
+        ("腿和脚", ["ll", "lr", "fl", "fr"]),
     ];
 
     private readonly SceneService scene;
     private readonly CummyBridge cummy;
 
-    public ClimaxPickerWindow(SceneService scene, CummyBridge cummy) : base("Where it lands###CorruptionPicker", PickerFlags)
+    public ClimaxPickerWindow(SceneService scene, CummyBridge cummy) : base("选择落点###CorruptionPicker", PickerFlags)
     {
         this.scene = scene;
         this.cummy = cummy;
@@ -61,7 +64,7 @@ public sealed class ClimaxPickerWindow : Window
         using var content = Theme.Content();
         if (scene.Engine is not { Picker: { } pick } engine) return;
         var now = DateTime.UtcNow;
-        Theme.Heading(FontAwesomeIcon.Tint, pick.Partner is { } partner ? $"Where on {partner.Name}?" : "Where on you?");
+        Theme.Heading(FontAwesomeIcon.Tint, pick.Partner is { } partner ? $"选择 {partner.Name} 身上的部位" : "选择身体部位");
         var left = Math.Max(0, (pick.ClosesAt - now).TotalSeconds);
         Theme.GradientBar((float)(left / ClimaxPicker.OpenFor.TotalSeconds), Theme.VioletDeep, Theme.Pink, $"{Math.Ceiling(left):0}s");
 
@@ -76,16 +79,16 @@ public sealed class ClimaxPickerWindow : Window
                 var spot = offered[i];
                 var label = spot switch
                 {
-                    CreampieAim.Pussy => "Pussy",
-                    CreampieAim.Ass => "Ass",
-                    _ => cummy.PartNames.GetValueOrDefault(spot) ?? Names.GetValueOrDefault(spot, spot),
+                    CreampieAim.Pussy => "阴道",
+                    CreampieAim.Ass => "肛门",
+                    _ => PartLabel(spot, cummy),
                 };
                 var pressed = LandingSpots.IsHole(spot) ? Theme.PrimaryButton(FontAwesomeIcon.Heart, label) : ImGui.Button($"{label}##{spot}");
                 if (pressed) Tell(engine.PickLanding(now, spot));
             }
         }
-        if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Random, "Let it land")) Tell(engine.PickLanding(now, null));
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Where your bodies are, as it worked before. The same happens if you don't pick.");
+        if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Random, "按身体位置自动判断")) Tell(engine.PickLanding(now, null));
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("按双方身体位置决定，与旧版相同。不选择时也使用此方式。");
     }
 
     private static void Tell(string? refusal)

@@ -28,21 +28,21 @@ public static class EorzeaMoon
 
     public static string Name(MoonPhase phase) => phase switch
     {
-        MoonPhase.NewMoon => "New Moon",
-        MoonPhase.WaxingCrescent => "Waxing Crescent",
-        MoonPhase.FirstQuarter => "First Quarter",
-        MoonPhase.WaxingGibbous => "Waxing Gibbous",
-        MoonPhase.FullMoon => "Full Moon",
-        MoonPhase.WaningGibbous => "Waning Gibbous",
-        MoonPhase.LastQuarter => "Last Quarter",
-        _ => "Waning Crescent",
+        MoonPhase.NewMoon => "新月",
+        MoonPhase.WaxingCrescent => "蛾眉月",
+        MoonPhase.FirstQuarter => "上弦月",
+        MoonPhase.WaxingGibbous => "盈凸月",
+        MoonPhase.FullMoon => "满月",
+        MoonPhase.WaningGibbous => "亏凸月",
+        MoonPhase.LastQuarter => "下弦月",
+        _ => "残月",
     };
 
     /// What a moon event does, or empty for a phase without one.
     public static string Effect(MoonPhase phase, Balance b) => phase switch
     {
-        MoonPhase.FullMoon => $"Arousal builds ×{b.FullMoonArousalFactor:0.##} as fast",
-        MoonPhase.NewMoon => $"Scene time pays ×{b.NewMoonSceneSinsFactor:0.##} Sins",
+        MoonPhase.FullMoon => $"兴奋度增长速度 ×{b.FullMoonArousalFactor:0.##}",
+        MoonPhase.NewMoon => $"场景时长获得的罪币 ×{b.NewMoonSceneSinsFactor:0.##}",
         _ => "",
     };
 

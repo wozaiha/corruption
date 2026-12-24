@@ -74,7 +74,7 @@ public class WalletTests
         var r = new EngineRig();
         r.Save.Goals.Achievements.UnionWith(GoalCatalog.Achievements.Select(a => a.Id));
         r.Run(61);
-        Assert.Contains(r.Host.Notes, n => n == "Daily check-in: +20 Sins.");
+        Assert.Contains(r.Host.Notes, n => n == "每日签到：+20 罪币。");
         // 20 check-in, 6 ticks = 1 minute, and the first-time XP takes level 1 to 3 or so.
         var levelSins = Enumerable.Range(2, r.Save.Level - 1).Sum(Sins.ForLevel);
         Assert.Equal(20 + 1 + levelSins, r.Save.Wallet.Sins);
@@ -85,7 +85,7 @@ public class WalletTests
     {
         var r = new EngineRig();
         r.Run(25);
-        Assert.Contains(r.Host.Notes, n => n.Contains("First Taste") && n.Contains("+100 Sins"));
+        Assert.Contains(r.Host.Notes, n => n.Contains("初尝滋味") && n.Contains("+100 罪币"));
     }
 
     [Fact]

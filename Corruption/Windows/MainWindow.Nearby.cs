@@ -17,22 +17,22 @@ public sealed partial class MainWindow
         Theme.CardBox("hide", () =>
         {
             var hidden = engine.Save.Hidden;
-            if (ImGui.Checkbox("Hide me", ref hidden)) scene.SetHidden(hidden);
+            if (ImGui.Checkbox("隐藏自己", ref hidden)) scene.SetHidden(hidden);
             Theme.MutedWrapped(engine.Save.Hidden
-                ? "Other players can't see you have Corruption, or your level and arousal. Scenes can't earn until you turn this off."
-                : "Players with Corruption who are synced with you can see your level, arousal and whether you're in an act.");
+                ? "其他玩家看不到你在使用 Corruption，也看不到等级和兴奋度。取消隐藏前无法获得场景收益。"
+                : "与你同步的 Corruption 玩家可看到你的等级、兴奋度和动作状态。");
         }, stripe: engine.Save.Hidden ? Theme.Warning : null);
 
         DrawBondCard(engine);
 
         if (!heels.IsAvailable)
-            ImGui.TextColored(Theme.Warning, "SimpleHeels is unavailable, and it's required to find other players.");
+            ImGui.TextColored(Theme.Warning, "SimpleHeels 不可用，无法查找其他玩家。");
 
         var current = engine.Status.Partner;
-        Theme.Heading(FontAwesomeIcon.UserFriends, "Nearby with Corruption");
+        Theme.Heading(FontAwesomeIcon.UserFriends, "附近使用 Corruption 的玩家");
         if (scene.Nearby.Count == 0)
         {
-            Theme.MutedWrapped("Nobody yet. You'll only see someone here if they run Corruption and SimpleHeels, and you're synced with them through Lightless or a similar service.");
+            Theme.MutedWrapped("暂未发现玩家。对方需启用 Corruption 和 SimpleHeels，并通过 Lightless 等服务与你同步。");
         }
         foreach (var nearby in scene.Nearby.OrderBy(n => n.Distance))
         {
@@ -47,7 +47,7 @@ public sealed partial class MainWindow
                 ImGui.TextUnformatted(nearby.Player.Name);
                 ImGui.SameLine();
                 Theme.MutedWrapped($"@{nearby.Player.World}");
-                Theme.NextPill($"{tier} ♥ Lv. {tag.Level}", Theme.TierColor(tier));
+                Theme.NextPill($"{Zh.Stage(tier)} ♥ {tag.Level} 级", Theme.TierColor(tier));
                 if (engine.StarsOf(nearby.Player) is > 0 and var stars)
                 {
                     Theme.NextPill(PrestigeRules.Label(stars, balance.StarsWithBonus), Theme.Warning);
@@ -57,8 +57,8 @@ public sealed partial class MainWindow
                     Theme.NextPill(title.Name, new System.Numerics.Vector4(PlateComposer.TitleColor(title), 1f));
                 }
                 Theme.NextPill($"{tag.Arousal}%", Theme.Pink);
-                Theme.NextPill(tag.Paused ? "Paused" : tag.Pose is not null ? "In an act" : "Idle", tag.Paused ? Theme.Danger : tag.Pose is not null ? Theme.Good : Theme.Muted);
-                var distance = $"{nearby.Distance:0.#} y";
+                Theme.NextPill(tag.Paused ? "已暂停" : tag.Pose is not null ? "动作中" : "空闲", tag.Paused ? Theme.Danger : tag.Pose is not null ? Theme.Good : Theme.Muted);
+                var distance = $"{nearby.Distance:0.#} 星码";
                 Theme.AlignRight(ImGui.CalcTextSize(distance).X);
                 ImGui.AlignTextToFramePadding();
                 Theme.MutedText(distance);
@@ -87,21 +87,21 @@ public sealed partial class MainWindow
         {
             Next();
             Theme.Pill(personality.Name, Theme.Violet);
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"{personality.Upside}. {personality.Downside}.");
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"{personality.Upside}。{personality.Downside}。");
         }
         foreach (var trait in persona.KnownTraits)
         {
             Next();
             Theme.Pill(trait.Name, Theme.PinkSoft);
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"{trait.Upside}. {trait.Downside}.");
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"{trait.Upside}。{trait.Downside}。");
         }
         if (engine.HasChemistryWith(player))
         {
             Next();
             Theme.Icon(FontAwesomeIcon.HeartCircleBolt, Theme.Pink);
             ImGui.SameLine();
-            ImGui.TextColored(Theme.Pink, "Chemistry");
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"Your personalities suit each other: scenes together pay ×{PersonaCatalog.ChemistryXp:0.##} XP.");
+            ImGui.TextColored(Theme.Pink, "契合度");
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"你们性格契合：共同场景的经验倍率为 ×{PersonaCatalog.ChemistryXp:0.##}。");
         }
     }
 
@@ -112,7 +112,7 @@ public sealed partial class MainWindow
             .OrderByDescending(p => p.Value.LastUtc ?? DateTime.MinValue).ToList();
         if (partners.Count == 0) return;
         ImGuiHelpers.ScaledDummy(2f);
-        if (!ImGui.TreeNode($"Past partners ({partners.Count})###pastPartners")) return;
+        if (!ImGui.TreeNode($"历史伴侣（{partners.Count}）###pastPartners")) return;
         foreach (var (key, record) in partners)
         {
             var at = key.IndexOf('@');
@@ -131,16 +131,16 @@ public sealed partial class MainWindow
     /// Like "5 scenes · 2h 10m together · last 3d ago".
     private static string History(PartnerRecord record)
     {
-        var scenes = record.Scenes == 1 ? "1 scene" : $"{record.Scenes} scenes";
+        var scenes = record.Scenes == 1 ? "1 场" : $"{record.Scenes} 场";
         var parts = new List<string> { scenes };
-        if (record.Seconds >= 60) parts.Add($"{Together(record.Seconds)} together");
-        parts.Add(record.LastUtc is { } last ? $"last {Ago(DateTime.UtcNow - last)}" : "last scene unknown");
+        if (record.Seconds >= 60) parts.Add($"共同互动 {Together(record.Seconds)}");
+        parts.Add(record.LastUtc is { } last ? $"上次：{Ago(DateTime.UtcNow - last)}" : "上次场景时间未知");
         return string.Join(" · ", parts);
     }
 
     private static string Together(double seconds)
     {
         var span = TimeSpan.FromSeconds(seconds);
-        return span.TotalHours >= 1 ? $"{(int)span.TotalHours}h {span.Minutes}m" : $"{span.Minutes}m";
+        return span.TotalHours >= 1 ? $"{(int)span.TotalHours}小时{span.Minutes}分" : $"{span.Minutes}m";
     }
 }

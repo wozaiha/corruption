@@ -18,23 +18,23 @@ public sealed partial class MainWindow
         var now = DateTime.UtcNow;
         Theme.CardBox("daily", () =>
         {
-            Theme.Heading(FontAwesomeIcon.Sun, "Daily");
+            Theme.Heading(FontAwesomeIcon.Sun, "每日");
             DrawGoalList(data.Daily, engine, now);
-            Theme.MutedText($"New goals in {Remaining(now.Date.AddDays(1) - now)}");
+            Theme.MutedText($"{Remaining(now.Date.AddDays(1) - now)}后刷新目标");
             if (goalMessage is { } message) ImGui.TextColored(Theme.Warning, message);
         }, stripe: Theme.Pink);
 
         Theme.CardBox("weekly", () =>
         {
-            Theme.Heading(FontAwesomeIcon.CalendarAlt, "Weekly");
+            Theme.Heading(FontAwesomeIcon.CalendarAlt, "每周");
             DrawGoalList(data.Weekly, null, now);
-            Theme.MutedText($"New goals in {Remaining(GoalBook.StartOfWeek(now).AddDays(7) - now)}");
+            Theme.MutedText($"{Remaining(GoalBook.StartOfWeek(now).AddDays(7) - now)}后刷新目标");
         }, stripe: Theme.Violet);
 
         var earned = GoalCatalog.Achievements.Count(a => data.Achievements.Contains(a.Id));
         Theme.CardBox("achievements", () =>
         {
-            Theme.Heading(FontAwesomeIcon.Trophy, $"Achievements: {earned} of {GoalCatalog.Achievements.Count}");
+            Theme.Heading(FontAwesomeIcon.Trophy, $"成就：{earned} / {GoalCatalog.Achievements.Count}");
             foreach (var achievement in GoalCatalog.Shown(engine.Save).OrderByDescending(a => data.Achievements.Contains(a.Id)))
                 DrawAchievement(engine.Save, achievement, data.Achievements.Contains(achievement.Id));
         });
@@ -43,7 +43,7 @@ public sealed partial class MainWindow
     /// <paramref name="rerollWith"/>: the engine for dailies, which can be rerolled; null for weeklies.
     private void DrawGoalList(List<GoalState> goals, SceneEngine? rerollWith, DateTime now)
     {
-        if (goals.Count == 0) Theme.MutedText("Your goals appear once you're logged in.");
+        if (goals.Count == 0) Theme.MutedText("登录后显示目标。");
         var price = rerollWith?.RerollPrice(now) ?? 0;
         for (var index = 0; index < goals.Count; index++)
         {
@@ -57,10 +57,10 @@ public sealed partial class MainWindow
             // A reroll button sits on the same line, so the XP doesn't wrap under it.
             if (rerollWith is { } engine && !goal.Done && engine.Save.Setup is not null)
             {
-                Theme.MutedText($"+{def.Xp:0} XP");
+                Theme.MutedText($"+{def.Xp:0} 经验");
                 DrawReroll(engine, index, price, now);
             }
-            else Theme.MutedWrapped($"+{def.Xp:0} XP");
+            else Theme.MutedWrapped($"+{def.Xp:0} 经验");
             if (!goal.Done)
                 Theme.GradientBar((float)goal.Progress / def.Target, Theme.VioletDeep, Theme.Pink, ProgressText(def.Kind, goal.Progress, def.Target), 14f * Scale);
         }
@@ -68,7 +68,7 @@ public sealed partial class MainWindow
 
     private void DrawReroll(SceneEngine engine, int index, long price, DateTime now)
     {
-        var label = $"{price} Sins";
+        var label = $"{price} 枚罪币";
         ImGui.SameLine();
         Theme.AlignRight(Theme.IconButtonWidth(FontAwesomeIcon.Dice, label));
         var afford = engine.Save.Wallet.Sins >= price;
@@ -78,8 +78,8 @@ public sealed partial class MainWindow
         if (!afford) ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
             ImGui.SetTooltip(afford
-                ? "Reroll: swap this goal for another. Each reroll today costs twice the last."
-                : $"You need {price - engine.Save.Wallet.Sins} more Sins to reroll.");
+                ? "重抽可更换此目标。当天每次重抽费用翻倍。"
+                : $"还差 {price - engine.Save.Wallet.Sins} 枚罪币才能重抽。");
     }
 
     private static void DrawAchievement(CharacterSave save, AchievementDef achievement, bool earned)
@@ -90,7 +90,7 @@ public sealed partial class MainWindow
         {
             ImGui.TextColored(Theme.Faint, "???");
             ImGui.SameLine();
-            Theme.MutedWrapped("A hidden achievement");
+            Theme.MutedWrapped("隐藏成就");
             return;
         }
         if (earned) ImGui.TextColored(Theme.PinkSoft, achievement.Name);
@@ -102,7 +102,7 @@ public sealed partial class MainWindow
             ImGui.SameLine();
             Theme.Icon(FontAwesomeIcon.Crown, earned ? new System.Numerics.Vector4(PlateComposer.TitleColor(title), 1f) : Theme.Faint);
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip($"Unlocks the {title.Name} title: {(title.IsCosmetic ? "just for show" : title.Effect)}.");
+                ImGui.SetTooltip($"解锁称号「{title.Name}」：{(title.IsCosmetic ? "仅装饰" : title.Effect)}.");
         }
         if (!earned && achievement.Target > 1)
         {
@@ -113,9 +113,9 @@ public sealed partial class MainWindow
 
     private static string ProgressText(GoalKind kind, long progress, long target)
         => kind is GoalKind.SceneSeconds or GoalKind.WatchedSeconds
-            ? $"{progress / 60} / {target / 60} min"
+            ? $"{progress / 60} / {target / 60} 分钟"
             : $"{progress} / {target}";
 
     private static string Remaining(TimeSpan span)
-        => span.TotalDays >= 1 ? $"{(int)span.TotalDays}d {span.Hours}h" : $"{span.Hours}h {span.Minutes}m";
+        => span.TotalDays >= 1 ? $"{(int)span.TotalDays}天{span.Hours}小时" : $"{span.Hours}时{span.Minutes}分";
 }

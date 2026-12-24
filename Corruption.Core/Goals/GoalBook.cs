@@ -108,46 +108,46 @@ public static class GoalCatalog
     /// need pregnancy or a bond are only picked for characters who have them.
     public static readonly IReadOnlyList<GoalDef> Daily =
     [
-        new("d_scene15", "Spend 15 minutes in scenes", GoalKind.SceneSeconds, 15 * 60, 75),
-        new("d_scene30", "Spend 30 minutes in scenes", GoalKind.SceneSeconds, 30 * 60, 150),
-        new("d_climax1", "Climax", GoalKind.Climaxes, 1, 50),
-        new("d_climax3", "Climax 3 times", GoalKind.Climaxes, 3, 125),
-        new("d_partnerclimax", "Be there when a partner climaxes", GoalKind.PartnerClimaxes, 1, 50),
-        new("d_watched", "Be watched for 5 minutes", GoalKind.WatchedSeconds, 5 * 60, 100),
-        new("d_variety", "Play 3 different animations", GoalKind.DistinctAnimations, 3, 75),
-        new("d_edge", "Hold at 100 arousal for 2 minutes", GoalKind.EdgedSeconds, 2 * 60, 100, ClimaxesByHand),
-        new("d_item", "Use an item", GoalKind.ItemsUsed, 1, 50),
-        new("d_crowd", "Be watched by 3 or more for 3 minutes", GoalKind.CrowdSeconds, 3 * 60, 125),
-        new("d_craving", "Satisfy today's craving", GoalKind.CravingsSatisfied, 1, 75, Pregnant),
-        new("d_together", "Climax together with your bonded partner", GoalKind.ClimaxesTogether, 1, 100, TogetherBond),
-        new("d_solo_climax", "Climax alone", GoalKind.SoloClimaxes, 1, 75, HadSolo),
-        new("d_solo15", "Spend 15 minutes in solo scenes", GoalKind.SoloSeconds, 15 * 60, 50, HadSolo),
-        new("d_lick", "Lick a partner clean", GoalKind.Licks, 1, 75, HasCummyV5),
-        new("d_creampie", "Take a creampie", GoalKind.Creampies, 1, 75, HasCummyV6),
-        new("d_contact10", "Spend 10 minutes inside a partner, or them in you", GoalKind.ContactSeconds, 10 * 60, 75, HadContact),
-        new("d_mouth5", "Spend 5 minutes on oral", GoalKind.MouthSeconds, 5 * 60, 75, HadContact),
+        new("d_scene15", "场景累计 15 分钟", GoalKind.SceneSeconds, 15 * 60, 75),
+        new("d_scene30", "场景累计 30 分钟", GoalKind.SceneSeconds, 30 * 60, 150),
+        new("d_climax1", "高潮一次", GoalKind.Climaxes, 1, 50),
+        new("d_climax3", "高潮 3 次", GoalKind.Climaxes, 3, 125),
+        new("d_partnerclimax", "陪伴伴侣高潮", GoalKind.PartnerClimaxes, 1, 50),
+        new("d_watched", "被旁观 5 分钟", GoalKind.WatchedSeconds, 5 * 60, 100),
+        new("d_variety", "播放 3 种不同动画", GoalKind.DistinctAnimations, 3, 75),
+        new("d_edge", "兴奋度维持在 100 达 2 分钟", GoalKind.EdgedSeconds, 2 * 60, 100, ClimaxesByHand),
+        new("d_item", "使用一件物品", GoalKind.ItemsUsed, 1, 50),
+        new("d_crowd", "被至少 3 人同时旁观 3 分钟", GoalKind.CrowdSeconds, 3 * 60, 125),
+        new("d_craving", "满足今天的渴求", GoalKind.CravingsSatisfied, 1, 75, Pregnant),
+        new("d_together", "与羁绊对象同时高潮", GoalKind.ClimaxesTogether, 1, 100, TogetherBond),
+        new("d_solo_climax", "单人高潮", GoalKind.SoloClimaxes, 1, 75, HadSolo),
+        new("d_solo15", "单人场景累计 15 分钟", GoalKind.SoloSeconds, 15 * 60, 50, HadSolo),
+        new("d_lick", "为伴侣舔净", GoalKind.Licks, 1, 75, HasCummyV5),
+        new("d_creampie", "被内射一次", GoalKind.Creampies, 1, 75, HasCummyV6),
+        new("d_contact10", "双方插入互动累计 10 分钟", GoalKind.ContactSeconds, 10 * 60, 75, HadContact),
+        new("d_mouth5", "口交累计 5 分钟", GoalKind.MouthSeconds, 5 * 60, 75, HadContact),
     ];
 
     public static readonly IReadOnlyList<GoalDef> Weekly =
     [
-        new("w_scene120", "Spend 2 hours in scenes", GoalKind.SceneSeconds, 120 * 60, 750),
-        new("w_climax15", "Climax 15 times", GoalKind.Climaxes, 15, 600),
-        new("w_partnerclimax", "Be there for 10 of a partner's climaxes", GoalKind.PartnerClimaxes, 10, 400),
-        new("w_watched", "Be watched for 30 minutes", GoalKind.WatchedSeconds, 30 * 60, 500),
-        new("w_variety", "Play 10 different animations", GoalKind.DistinctAnimations, 10, 400),
-        new("w_partners", "Have scenes with 2 different partners", GoalKind.DistinctPartners, 2, 400),
-        new("w_days", "Have a scene on 4 different days", GoalKind.ActiveDays, 4, 500),
-        new("w_edge", "Hold at 100 arousal for 10 minutes", GoalKind.EdgedSeconds, 10 * 60, 500, ClimaxesByHand),
-        new("w_items", "Use 5 items", GoalKind.ItemsUsed, 5, 400),
-        new("w_crowd", "Be watched by 3 or more for 15 minutes", GoalKind.CrowdSeconds, 15 * 60, 600),
-        new("w_cravings", "Satisfy 4 cravings", GoalKind.CravingsSatisfied, 4, 500, Pregnant),
-        new("w_together", "Climax together 3 times", GoalKind.ClimaxesTogether, 3, 600, TogetherBond),
-        new("w_solo_climax", "Climax alone 5 times", GoalKind.SoloClimaxes, 5, 450, HadSolo),
-        new("w_solo120", "Spend 2 hours in solo scenes", GoalKind.SoloSeconds, 120 * 60, 500, HadSolo),
-        new("w_lick", "Lick partners clean 5 times", GoalKind.Licks, 5, 450, HasCummyV5),
-        new("w_creampie", "Take 5 creampies", GoalKind.Creampies, 5, 450, HasCummyV6),
-        new("w_contact60", "Spend an hour inside a partner, or them in you", GoalKind.ContactSeconds, 60 * 60, 500, HadContact),
-        new("w_fast20", "Keep up 60 strokes a minute for 20 minutes", GoalKind.FastSeconds, 20 * 60, 450, HadContact),
+        new("w_scene120", "场景累计 2 小时", GoalKind.SceneSeconds, 120 * 60, 750),
+        new("w_climax15", "高潮 15 次", GoalKind.Climaxes, 15, 600),
+        new("w_partnerclimax", "陪伴伴侣高潮 10 次", GoalKind.PartnerClimaxes, 10, 400),
+        new("w_watched", "被旁观 30 分钟", GoalKind.WatchedSeconds, 30 * 60, 500),
+        new("w_variety", "播放 10 种不同动画", GoalKind.DistinctAnimations, 10, 400),
+        new("w_partners", "与 2 名不同伴侣互动", GoalKind.DistinctPartners, 2, 400),
+        new("w_days", "在 4 个不同日期参与场景", GoalKind.ActiveDays, 4, 500),
+        new("w_edge", "兴奋度维持在 100 达 10 分钟", GoalKind.EdgedSeconds, 10 * 60, 500, ClimaxesByHand),
+        new("w_items", "使用 5 件物品", GoalKind.ItemsUsed, 5, 400),
+        new("w_crowd", "被至少 3 人同时旁观 15 分钟", GoalKind.CrowdSeconds, 15 * 60, 600),
+        new("w_cravings", "满足 4 次渴求", GoalKind.CravingsSatisfied, 4, 500, Pregnant),
+        new("w_together", "同时高潮 3 次", GoalKind.ClimaxesTogether, 3, 600, TogetherBond),
+        new("w_solo_climax", "单人高潮 5 次", GoalKind.SoloClimaxes, 5, 450, HadSolo),
+        new("w_solo120", "单人场景累计 2 小时", GoalKind.SoloSeconds, 120 * 60, 500, HadSolo),
+        new("w_lick", "为伴侣舔净 5 次", GoalKind.Licks, 5, 450, HasCummyV5),
+        new("w_creampie", "被内射 5 次", GoalKind.Creampies, 5, 450, HasCummyV6),
+        new("w_contact60", "双方插入互动累计 1 小时", GoalKind.ContactSeconds, 60 * 60, 500, HadContact),
+        new("w_fast20", "以每分钟 60 次的节奏持续 20 分钟", GoalKind.FastSeconds, 20 * 60, 450, HadContact),
     ];
 
     private static long Stat(CharacterSave save, GoalKind kind)
@@ -155,71 +155,71 @@ public static class GoalCatalog
 
     public static readonly IReadOnlyList<AchievementDef> Achievements =
     [
-        new("first_taste", "First Taste", "Earn from your first scene", 125, 1, s => Stat(s, GoalKind.SceneSeconds) > 0 ? 1 : 0),
-        new("worked_up", "Worked Up", "Climax 10 times", 250, 10, s => Stat(s, GoalKind.Climaxes)),
-        new("insatiable", "Insatiable", "Climax 100 times", 1500, 100, s => Stat(s, GoalKind.Climaxes)),
-        new("well_travelled", "Well Travelled", "Have scenes with 10 different partners", 750, 10, s => s.SeenPartners.Count),
-        new("devoted", "Devoted", "Have 50 scenes with one partner", 1500, 50, s => s.Goals.PartnerScenes.Count == 0 ? 0 : s.Goals.PartnerScenes.Values.Max()),
-        new("collector", "Collector", "Play 50 different animations", 750, 50, s => s.SeenActs.Count),
-        new("shameless", "Shameless", "Spend an hour watched by 3 or more people", 1500, 3600, s => Stat(s, GoalKind.CrowdSeconds)),
-        new("painted", "Painted", "Receive 10 layers from a climax", 250, 10, s => Stat(s, GoalKind.LayersReceived)),
-        new("cum_dump", "Cum Dump", "Receive 100 layers from a climax", 1500, 100, s => Stat(s, GoalKind.LayersReceived)),
+        new("first_taste", "初尝滋味", "首次获得场景收益", 125, 1, s => Stat(s, GoalKind.SceneSeconds) > 0 ? 1 : 0),
+        new("worked_up", "兴奋不已", "高潮 10 次", 250, 10, s => Stat(s, GoalKind.Climaxes)),
+        new("insatiable", "欲求不满", "高潮 100 次", 1500, 100, s => Stat(s, GoalKind.Climaxes)),
+        new("well_travelled", "见多识广", "与 10 名不同伴侣互动", 750, 10, s => s.SeenPartners.Count),
+        new("devoted", "一往情深", "与同一伴侣互动 50 场", 1500, 50, s => s.Goals.PartnerScenes.Count == 0 ? 0 : s.Goals.PartnerScenes.Values.Max()),
+        new("collector", "收藏家", "播放 50 种不同动画", 750, 50, s => s.SeenActs.Count),
+        new("shameless", "毫不羞怯", "被至少 3 人同时旁观 1 小时", 1500, 3600, s => Stat(s, GoalKind.CrowdSeconds)),
+        new("painted", "着色", "因高潮获得 10 层覆盖", 250, 10, s => Stat(s, GoalKind.LayersReceived)),
+        new("cum_dump", "满载而归", "因高潮获得 100 层覆盖", 1500, 100, s => Stat(s, GoalKind.LayersReceived)),
         // Was "give 50 layers": each client now layers itself, so the giver can't count layers. Same id, so anyone who
         // earned it keeps it.
-        new("generous", "Generous", "Be there for 50 of your partners' climaxes", 750, 50, s => Stat(s, GoalKind.PartnerClimaxes)),
-        new("edged", "Edged", "Hold at 100 arousal in a scene for 10 minutes", 750, 600, s => Stat(s, GoalKind.EdgedSeconds)),
-        new("habit", "Habit", "Reach a 7 day streak", 500, 7, s => s.StreakDays),
-        new("fallen", "Fallen", "Reach the Fallen tier", 2500, 95, s => s.Level),
-        new("fallen_star", "Fallen Star", "Prestige 5 times", 5000, 5, s => s.Prestige),
-        new("expecting", "Expecting", "Conceive for the first time", 500, 1, s => s.Pregnancy.Conceptions),
-        new("labour_of_love", "Labour of Love", "Give birth", 1000, 1, s => s.Pregnancy.Births),
-        new("brood_mother", "Brood Mother", "Give birth 3 times", 2500, 3, s => s.Pregnancy.Births),
-        new("sire", "Sire", "Father a child", 500, 1, s => s.Pregnancy.Fathered),
-        new("soulmates", "Soulmates", "Reach bond level 5", 1500, 5, s => BondBook.HighestLevel(s)),
-        new("big_spender", "Big Spender", "Spend 3,000 Sins in the shop", 500, 3000, s => s.Wallet.SpentTotal),
-        new("devout", "Devout", "Check in 14 days in a row", 750, 14, s => s.Wallet.CheckInStreak),
+        new("generous", "慷慨大方", "陪伴伴侣高潮 50 次", 750, 50, s => Stat(s, GoalKind.PartnerClimaxes)),
+        new("edged", "临界时刻", "场景中兴奋度维持在 100 达 10 分钟", 750, 600, s => Stat(s, GoalKind.EdgedSeconds)),
+        new("habit", "习以为常", "连续记录达到 7 天", 500, 7, s => s.StreakDays),
+        new("fallen", "堕落者", "达到堕落者阶段", 2500, 95, s => s.Level),
+        new("fallen_star", "坠落之星", "转生 5 次", 5000, 5, s => s.Prestige),
+        new("expecting", "身怀有孕", "首次受孕", 500, 1, s => s.Pregnancy.Conceptions),
+        new("labour_of_love", "爱的结晶", "完成分娩", 1000, 1, s => s.Pregnancy.Births),
+        new("brood_mother", "多子多福", "分娩 3 次", 2500, 3, s => s.Pregnancy.Births),
+        new("sire", "初为人父", "成为孩子的父亲", 500, 1, s => s.Pregnancy.Fathered),
+        new("soulmates", "灵魂伴侣", "羁绊达到 5 级", 1500, 5, s => BondBook.HighestLevel(s)),
+        new("big_spender", "一掷千金", "在商店消费 3,000 枚罪币", 500, 3000, s => s.Wallet.SpentTotal),
+        new("devout", "虔诚", "连续签到 14 天", 750, 14, s => s.Wallet.CheckInStreak),
 
         // Higher tiers. Only the next one is shown until it's earned.
-        new("insatiable_2", "Insatiable II", "Climax 250 times", 2000, 250, s => Stat(s, GoalKind.Climaxes), Series: "insatiable"),
-        new("insatiable_3", "Insatiable III", "Climax 500 times", 2500, 500, s => Stat(s, GoalKind.Climaxes), Series: "insatiable"),
-        new("well_travelled_2", "Well Travelled II", "Have scenes with 25 different partners", 1000, 25, s => s.SeenPartners.Count, Series: "well_travelled"),
-        new("well_travelled_3", "Well Travelled III", "Have scenes with 50 different partners", 1500, 50, s => s.SeenPartners.Count, Series: "well_travelled"),
-        new("shameless_2", "Shameless II", "Spend 5 hours watched by 3 or more people", 2000, 5 * 3600, s => Stat(s, GoalKind.CrowdSeconds), Series: "shameless"),
-        new("shameless_3", "Shameless III", "Spend 10 hours watched by 3 or more people", 2500, 10 * 3600, s => Stat(s, GoalKind.CrowdSeconds), Series: "shameless"),
+        new("insatiable_2", "欲求不满 II", "高潮 250 次", 2000, 250, s => Stat(s, GoalKind.Climaxes), Series: "insatiable"),
+        new("insatiable_3", "欲求不满 III", "高潮 500 次", 2500, 500, s => Stat(s, GoalKind.Climaxes), Series: "insatiable"),
+        new("well_travelled_2", "见多识广 II", "与 25 名不同伴侣互动", 1000, 25, s => s.SeenPartners.Count, Series: "well_travelled"),
+        new("well_travelled_3", "见多识广 III", "与 50 名不同伴侣互动", 1500, 50, s => s.SeenPartners.Count, Series: "well_travelled"),
+        new("shameless_2", "毫不羞怯 II", "被至少 3 人同时旁观 5 小时", 2000, 5 * 3600, s => Stat(s, GoalKind.CrowdSeconds), Series: "shameless"),
+        new("shameless_3", "毫不羞怯 III", "被至少 3 人同时旁观 10 小时", 2500, 10 * 3600, s => Stat(s, GoalKind.CrowdSeconds), Series: "shameless"),
 
         // Hidden until earned.
-        new("marathon", "Marathon", "Have a single scene of 60 minutes", 750, 3600, s => (long)s.LongestVerifiedSceneSeconds, Hidden: true),
-        new("crowd_pleaser", "Crowd Pleaser", "Be watched by 6 or more at once", 750, 6, s => s.PeakWatchers, Hidden: true),
-        new("in_sync", "In Sync", "Climax together 10 times", 1000, 10, s => Stat(s, GoalKind.ClimaxesTogether), Hidden: true),
-        new("glutton", "Glutton", "Satisfy 10 cravings", 500, 10, s => Stat(s, GoalKind.CravingsSatisfied), Hidden: true),
+        new("marathon", "马拉松", "单场持续 60 分钟", 750, 3600, s => (long)s.LongestVerifiedSceneSeconds, Hidden: true),
+        new("crowd_pleaser", "万众瞩目", "同时被至少 6 人旁观", 750, 6, s => s.PeakWatchers, Hidden: true),
+        new("in_sync", "心有灵犀", "同时高潮 10 次", 1000, 10, s => Stat(s, GoalKind.ClimaxesTogether), Hidden: true),
+        new("glutton", "饕餮", "满足 10 次渴求", 500, 10, s => Stat(s, GoalKind.CravingsSatisfied), Hidden: true),
 
-        new("moon_touched", "Moon-Touched", "Have scenes during 5 different Full Moons", 750, 5, s => s.FullMoonsSeen),
+        new("moon_touched", "月光眷顾", "在 5 个不同的满月期间参与场景", 750, 5, s => s.FullMoonsSeen),
 
         // Alone.
-        new("self_love", "Self-Love", "Climax alone", 250, 1, s => Stat(s, GoalKind.SoloClimaxes)),
-        new("hands_on", "Hands-On", "Climax alone 25 times", 750, 25, s => Stat(s, GoalKind.SoloClimaxes)),
-        new("self_sufficient", "Self-Sufficient", "Climax alone 100 times", 1500, 100, s => Stat(s, GoalKind.SoloClimaxes), Series: "hands_on"),
-        new("me_time", "Me Time", "Spend 5 hours in solo scenes", 1000, 5 * 3600, s => Stat(s, GoalKind.SoloSeconds)),
-        new("caught_in_the_act", "Caught in the Act", "Climax alone while 3 or more watch", 750, 1, s => s.CaughtInTheAct, Hidden: true),
+        new("self_love", "自我关爱", "单人高潮", 250, 1, s => Stat(s, GoalKind.SoloClimaxes)),
+        new("hands_on", "亲力亲为", "单人高潮 25 次", 750, 25, s => Stat(s, GoalKind.SoloClimaxes)),
+        new("self_sufficient", "自给自足", "单人高潮 100 次", 1500, 100, s => Stat(s, GoalKind.SoloClimaxes), Series: "hands_on"),
+        new("me_time", "独处时光", "单人场景累计 5 小时", 1000, 5 * 3600, s => Stat(s, GoalKind.SoloSeconds)),
+        new("caught_in_the_act", "当场撞见", "至少 3 人旁观时单人高潮", 750, 1, s => s.CaughtInTheAct, Hidden: true),
 
         // Through Cummy's plugin API 5.
-        new("cleanup_crew", "Cleanup Crew", "Lick partners clean 25 times", 750, 25, s => Stat(s, GoalKind.Licks)),
-        new("drenched", "Drenched", "Be layered Full Body by three quick climaxes", 1000, 1, s => Stat(s, GoalKind.FullBodyLayers)),
-        new("head_to_toe", "Head to Toe", "Have every unblocked part layered at once", 750, 1, s => s.HeadToToe),
-        new("glazed", "Glazed", "Have your face at its top stage", 500, 1, s => s.Glazed),
+        new("cleanup_crew", "清洁队", "为伴侣舔净 25 次", 750, 25, s => Stat(s, GoalKind.Licks)),
+        new("drenched", "湿透", "连续 3 次快速高潮触发全身覆盖", 1000, 1, s => Stat(s, GoalKind.FullBodyLayers)),
+        new("head_to_toe", "从头到脚", "所有未屏蔽部位同时有覆盖效果", 750, 1, s => s.HeadToToe),
+        new("glazed", "覆满", "面部覆盖达到最高阶段", 500, 1, s => s.Glazed),
 
         // Through Cummy's plugin API 6.
-        new("filled", "Filled", "Take 25 creampies", 750, 25, s => Stat(s, GoalKind.Creampies)),
-        new("both_ways", "Both Ways", "Have your pussy and ass dripping at once", 500, 1, s => s.BothWays),
-        new("seconds", "Seconds", "Be creampied again while still dripping", 300, 1, s => s.CreampieRefreshes),
-        new("well_bred", "Well Bred", "Be creampied by 5 different partners", 750, 5, s => s.CreampiePartners.Count),
+        new("filled", "满溢", "被内射 25 次", 750, 25, s => Stat(s, GoalKind.Creampies)),
+        new("both_ways", "双管齐下", "阴道和肛门同时滴漏", 500, 1, s => s.BothWays),
+        new("seconds", "再来一次", "滴漏期间再次被内射", 300, 1, s => s.CreampieRefreshes),
+        new("well_bred", "受孕佳体", "被 5 名不同伴侣内射", 750, 5, s => s.CreampiePartners.Count),
 
         // From contact, read from both bodies' bones. Both partners count it.
-        new("mouthful", "Mouthful", "Spend 30 minutes on oral", 500, 30 * 60, s => Stat(s, GoalKind.MouthSeconds)),
-        new("balls_deep", "Balls Deep", "Spend 30 minutes at 80% depth or more", 500, 30 * 60, s => Stat(s, GoalKind.DeepSeconds)),
-        new("jackhammer", "Jackhammer", "Keep up 60 strokes a minute for an hour", 750, 60 * 60, s => Stat(s, GoalKind.FastSeconds)),
-        new("inseparable", "Inseparable", "Spend 10 hours inside a partner, or them in you", 1500, 10 * 3600, s => Stat(s, GoalKind.ContactSeconds)),
-        new("full_service", "Full Service", "Use a pussy, an ass and a mouth in one scene", 750, 1, s => s.FullService, Hidden: true),
+        new("mouthful", "满口", "口交累计 30 分钟", 500, 30 * 60, s => Stat(s, GoalKind.MouthSeconds)),
+        new("balls_deep", "深入其中", "深度至少 80% 累计 30 分钟", 500, 30 * 60, s => Stat(s, GoalKind.DeepSeconds)),
+        new("jackhammer", "冲击钻", "以每分钟 60 次的节奏持续 1 小时", 750, 60 * 60, s => Stat(s, GoalKind.FastSeconds)),
+        new("inseparable", "形影不离", "双方插入互动累计 10 小时", 1500, 10 * 3600, s => Stat(s, GoalKind.ContactSeconds)),
+        new("full_service", "全套服务", "在同一场景中完成阴道、肛门和口腔互动", 750, 1, s => s.FullService, Hidden: true),
     ];
 
     public static AchievementDef? FindAchievement(string id) => Achievements.FirstOrDefault(a => a.Id == id);
@@ -284,11 +284,11 @@ public sealed class GoalBook(CharacterSave save)
     /// <see cref="RerollPrice"/>. Null when done, otherwise why not, with nothing taken.
     public string? Reroll(int index, DateTime now)
     {
-        if (save.Setup is null) return "Finish your profile setup first.";
+        if (save.Setup is null) return "请先完成个人资料设置。";
         Roll(now);
-        if (index < 0 || index >= Data.Daily.Count) return "There's no such goal.";
+        if (index < 0 || index >= Data.Daily.Count) return "该目标不存在。";
         var goal = Data.Daily[index];
-        if (goal.Done) return "Completed goals can't be rerolled.";
+        if (goal.Done) return "已完成的目标不能重抽。";
 
         var day = DayKey(now);
         if (Data.RerollDayKey != day)
@@ -301,10 +301,10 @@ public sealed class GoalBook(CharacterSave save)
         var candidates = GoalCatalog.Daily
             .Where(g => g.Eligible?.Invoke(save) != false && !today.Contains(g.Id) && !Data.RerolledAway.Contains(g.Id) && g.Id != goal.Id)
             .ToArray();
-        if (candidates.Length == 0) return "There's no other goal to pick today.";
+        if (candidates.Length == 0) return "今天没有其他目标可选。";
 
         var price = RerollPrice(now);
-        if (!Sins.TrySpend(save.Wallet, price)) return $"You need {price - save.Wallet.Sins} more Sins to reroll.";
+        if (!Sins.TrySpend(save.Wallet, price)) return $"还差 {price - save.Wallet.Sins} 枚罪币才能重抽。";
 
         Data.RerolledAway.Add(goal.Id);
         Data.RerollsToday++;
@@ -377,7 +377,7 @@ public sealed class GoalBook(CharacterSave save)
             goal.Progress = Math.Min(def.Target, goal.Progress + amount);
             if (goal.Progress < def.Target) continue;
             goal.Done = true;
-            rewards.Add(new GoalReward(rewardKind, def.Text, $"{(rewardKind == RewardKind.Daily ? "Daily" : "Weekly")} goal done: {def.Text}.", def.Xp));
+            rewards.Add(new GoalReward(rewardKind, def.Text, $"{(rewardKind == RewardKind.Daily ? "每日" : "每周")}目标已完成：{def.Text}。", def.Xp));
         }
     }
 
@@ -388,7 +388,7 @@ public sealed class GoalBook(CharacterSave save)
         {
             if (Data.Achievements.Contains(achievement.Id) || achievement.Progress(save) < achievement.Target) continue;
             Data.Achievements.Add(achievement.Id);
-            rewards.Add(new GoalReward(RewardKind.Achievement, achievement.Name, $"Achievement unlocked: {achievement.Name}.", achievement.Xp));
+            rewards.Add(new GoalReward(RewardKind.Achievement, achievement.Name, $"已解锁成就：{achievement.Name}。", achievement.Xp));
         }
 
         var taken = rewards.ToList();

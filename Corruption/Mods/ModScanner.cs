@@ -26,11 +26,11 @@ public sealed record ActCandidate(
 
     public string Trigger => Pose switch
     {
-        null => Command is null ? "unknown" : $"/{Command} (doesn't loop)",
-        { EmoteMode: 1 } pose => $"Ground sit {pose.Variant}",
-        { EmoteMode: 2 } pose => $"Sit {pose.Variant}",
-        { EmoteMode: 3 } pose => $"Doze {pose.Variant}",
-        _ => Command is null ? $"Emote {Pose.Value.EmoteMode}" : $"/{Command}",
+        null => Command is null ? "未知" : $"/{Command}（非循环）",
+        { EmoteMode: 1 } pose => $"地坐 {pose.Variant}",
+        { EmoteMode: 2 } pose => $"椅坐 {pose.Variant}",
+        { EmoteMode: 3 } pose => $"躺下 {pose.Variant}",
+        _ => Command is null ? $"情感动作 {Pose.Value.EmoteMode}" : $"/{Command}",
     };
 }
 

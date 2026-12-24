@@ -191,10 +191,10 @@ internal static class Theme
 
     public static void XpBar(double xp, long needed, float height = 0, float width = -1)
         => GradientBar(needed == 0 ? 1f : (float)(xp / needed), VioletDeep, Violet,
-            needed == 0 ? "Max level" : $"{Math.Floor(xp):0} / {needed} XP", height, width);
+            needed == 0 ? "满级" : $"{Math.Floor(xp):0} / {needed} 经验", height, width);
 
     public static void ArousalBar(double arousal, float height = 0, float width = -1)
-        => GradientBar((float)(arousal / 100), PinkDeep, Pink, $"Arousal {PlateComposer.ArousalNumber(arousal)}", height, width);
+        => GradientBar((float)(arousal / 100), PinkDeep, Pink, $"兴奋度 {PlateComposer.ArousalNumber(arousal)}", height, width);
 
     /// Five hearts that fill one at a time.
     public static void Hearts(double arousal)
@@ -285,10 +285,10 @@ internal static class Theme
 
     public static string StateName(SceneState state) => state switch
     {
-        SceneState.Earning => "Earning",
-        SceneState.Waiting => "Waiting",
-        SceneState.Paused => "Paused",
-        _ => "Idle",
+        SceneState.Earning => "收益中",
+        SceneState.Waiting => "等待中",
+        SceneState.Paused => "已暂停",
+        _ => "空闲",
     };
 
     // ── Cards ────────────────────────────────────────────────────────────────

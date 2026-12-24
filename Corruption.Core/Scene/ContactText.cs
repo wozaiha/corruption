@@ -7,6 +7,7 @@ public static class ContactText
     public static string Describe(Contact contact, string? partner)
     {
         var name = string.IsNullOrEmpty(partner) ? null : partner.Split(' ')[0];
-        return contact.Entering ? $"You're in {(name is null ? "their" : name + "'s")} {contact.Opening}" : $"{name ?? "Your partner"} is in your {contact.Opening}";
+        var part = Zh.Part(contact.Opening);
+        return contact.Entering ? $"你正在插入{name ?? "对方"}的{part}" : $"{name ?? "伴侣"}正在插入你的{part}";
     }
 }

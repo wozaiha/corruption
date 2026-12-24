@@ -283,7 +283,7 @@ public class PluginArousalTests
         r.Engine.AddArousalFromPlugin(r.Now, 15, "Milkers");
         Assert.Equal(100, r.Save.Arousal, 6);
         r.Run(11);
-        Assert.Contains("You climaxed.", r.Host.Notes);
+        Assert.Contains("你高潮了。", r.Host.Notes);
     }
 
     [Fact]
@@ -296,7 +296,7 @@ public class PluginArousalTests
         r.Run(5);
         r.Save.Arousal = 30;
         Assert.Equal(ApiOutcomes.TooLow, r.Engine.ClimaxFromPlugin(r.Now, "Milkers"));
-        Assert.DoesNotContain("You climaxed.", r.Host.Notes);
+        Assert.DoesNotContain("你高潮了。", r.Host.Notes);
     }
 
     [Fact]

@@ -116,9 +116,9 @@ public class ContactAimTests
 
 public class ContactTextTests
 {
-    [Fact] public void Entering() => Assert.Equal("You're in Bob's ass", ContactText.Describe(new(true, "ass", 1), "Bob B"));
-    [Fact] public void Entered() => Assert.Equal("Bob is in your mouth", ContactText.Describe(new(false, "mouth", 1), "Bob B"));
-    [Fact] public void Unnamed() => Assert.Equal("Your partner is in your pussy", ContactText.Describe(new(false, "pussy", 1), null));
+    [Fact] public void Entering() => Assert.Equal("你正在插入Bob的肛门", ContactText.Describe(new(true, "ass", 1), "Bob B"));
+    [Fact] public void Entered() => Assert.Equal("Bob正在插入你的口腔", ContactText.Describe(new(false, "mouth", 1), "Bob B"));
+    [Fact] public void Unnamed() => Assert.Equal("伴侣正在插入你的阴道", ContactText.Describe(new(false, "pussy", 1), null));
 }
 
 public class ContactTrackerTests
