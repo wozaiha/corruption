@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Corruption.Core;
-using Dalamud.Game;
+// using Dalamud.Game;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Plugin.Ipc;
@@ -40,6 +40,8 @@ public sealed class MoodlesService
         [MoodleKind.Dripping] = new Guid("c0aa7105-0000-4c0e-9a11-00000000000c"),
     };
 
+    // Original English candidates, retained for reference.
+    /*
     /// Game statuses whose icons fit, in order of preference, looked up by English name.
     private static readonly Dictionary<MoodleKind, string[]> IconNames = new()
     {
@@ -56,6 +58,50 @@ public sealed class MoodlesService
         [MoodleKind.Recovering] = ["Regen", "Rest", "Well Fed"],
         [MoodleKind.Dripping] = ["Dropsy", "Soaked", "Wet", "Doused", "Water Resistance Down", "Sludge"],
     };
+    */
+
+    // Status.Icon IDs, preferred first. Keep each motif distinct even when using a fallback.
+    private static readonly Dictionary<MoodleKind, int[]> IconIds = new()
+    {
+        [MoodleKind.Aroused] = [214889, 214139, 215977],     // Rising hearts
+        // [MoodleKind.Marked] = [215583, 214138, 215569],
+        [MoodleKind.Marked] = [215007, 214138, 215569],      // Shared by all four coverage stages
+        [MoodleKind.Watched] = [215986, 215657, 215026],     // Watching eye
+        [MoodleKind.Bonded] = [215827, 215113, 213713],      // Heart
+        // [MoodleKind.Refractory] = [214888, 215044, 215013],
+        [MoodleKind.Refractory] = [215044, 214888, 215013],  // Exhaustion
+        // [MoodleKind.Fading] = [215190, 214812, 214870],
+        // [MoodleKind.Fading] = [214735, 214812, 214870],
+        [MoodleKind.Fading] = [214735, 215108, 215466],      // Lethargy
+        [MoodleKind.Fertile] = [212586, 215125, 215071],     // Blossom
+        [MoodleKind.Pregnant] = [215861, 215101, 212632],    // Protected core
+        // [MoodleKind.Craving] = [214147, 215459, 214115],
+        [MoodleKind.Craving] = [215153, 214147, 215459],     // Heart
+        [MoodleKind.Unsatisfied] = [215576, 215862, 215235], // Disappointment
+        // [MoodleKind.Recovering] = [214345, 212626, 229930],
+        [MoodleKind.Recovering] = [212626, 214345, 229930],  // Regeneration
+        // [MoodleKind.Dripping] = [215828, 215696, 215814],
+        [MoodleKind.Dripping] = [215927, 215828, 215696],    // Falling drop
+    };
+
+    /* Previous icon preferences, retained for reference.
+    // Status.Icon values in preference order, including the two manually pinned icons first.
+    private static readonly Dictionary<MoodleKind, int[]> IconIds = new()
+    {
+        [MoodleKind.Aroused] = [215552, 214140, 215008],
+        [MoodleKind.Marked] = [215583, 215026, 215020, 215010],
+        [MoodleKind.Watched] = [215008],
+        [MoodleKind.Bonded] = [213713, 213712, 212952],
+        [MoodleKind.Refractory] = [215010, 215002, 215009],
+        [MoodleKind.Fading] = [214735, 215009, 215010],
+        [MoodleKind.Fertile] = [212626],
+        [MoodleKind.Pregnant] = [216202, 210405, 212626],
+        [MoodleKind.Craving] = [215008],
+        [MoodleKind.Unsatisfied] = [215010, 215002, 215009],
+        [MoodleKind.Recovering] = [212626, 216202],
+        [MoodleKind.Dripping] = [215814, 215529, 217421, 215527],
+    };
+    */
 
     private readonly ICallGateSubscriber<MoodleTuple, IPlayerCharacter, object> addByData;
     private readonly ICallGateSubscriber<Guid, IPlayerCharacter, object> remove;
@@ -208,18 +254,28 @@ public sealed class MoodlesService
     {
         var (title, description, type) = kind switch
         {
-            MoodleKind.Aroused => ($"Aroused {Roman(level)}", $"Arousal at {PlateComposer.ArousalNumber(arousal)}%.", Special),
+            // MoodleKind.Aroused => ($"Aroused {Roman(level)}", $"Arousal at {PlateComposer.ArousalNumber(arousal)}%.", Special),
+            MoodleKind.Aroused => ($"性欲高涨 {Roman(level)}", $"Arousal at {PlateComposer.ArousalNumber(arousal)}%.", Special),
             MoodleKind.Marked => AsSpecial(CumStatusText.Layers(layers)),
-            MoodleKind.Watched => ("Watched", "Someone's watching the scene.", Positive),
-            MoodleKind.Bonded => ("Bonded", "In a scene with their bonded partner.", Positive),
-            MoodleKind.Refractory => ("Refractory", "Recovering after a climax.", Negative),
-            MoodleKind.Fading => ("Fading", "Their corruption is fading.", Negative),
-            MoodleKind.Fertile => ("Fertile", "Their body is ready to conceive.", Special),
-            MoodleKind.Pregnant => ($"Pregnant: {(level == 1 ? "first" : level == 2 ? "second" : "third")} trimester", MoodlesPlan.PregnantDescription(father), Positive),
-            MoodleKind.Craving => ("Craving", "Craving something only a scene can give.", Special),
-            MoodleKind.Unsatisfied => ("Unsatisfied", "Yesterday's craving went unmet.", Negative),
+            // MoodleKind.Watched => ("Watched", "Someone's watching the scene.", Positive),
+            MoodleKind.Watched => ("被人注视", "Someone's watching the scene.", Positive),
+            // MoodleKind.Bonded => ("Bonded", "In a scene with their bonded partner.", Positive),
+            MoodleKind.Bonded => ("伴侣羁绊", "In a scene with their bonded partner.", Positive),
+            // MoodleKind.Refractory => ("Refractory", "Recovering after a climax.", Negative),
+            MoodleKind.Refractory => ("不应期", "Recovering after a climax.", Negative),
+            // MoodleKind.Fading => ("Fading", "Their corruption is fading.", Negative),
+            MoodleKind.Fading => ("堕落消退", "Their corruption is fading.", Negative),
+            // MoodleKind.Fertile => ("Fertile", "Their body is ready to conceive.", Special),
+            MoodleKind.Fertile => ("易孕期", "Their body is ready to conceive.", Special),
+            // MoodleKind.Pregnant => ($"Pregnant: {(level == 1 ? "first" : level == 2 ? "second" : "third")} trimester", MoodlesPlan.PregnantDescription(father), Positive),
+            MoodleKind.Pregnant => ($"孕{(level == 1 ? "早" : level == 2 ? "中" : "晚")}期", MoodlesPlan.PregnantDescription(father), Positive),
+            // MoodleKind.Craving => ("Craving", "Craving something only a scene can give.", Special),
+            MoodleKind.Craving => ("渴求", "Craving something only a scene can give.", Special),
+            // MoodleKind.Unsatisfied => ("Unsatisfied", "Yesterday's craving went unmet.", Negative),
+            MoodleKind.Unsatisfied => ("欲求不满", "Yesterday's craving went unmet.", Negative),
             MoodleKind.Dripping => AsSpecial(CumStatusText.Creampie(level)),
-            _ => ("Recovering", "Recovering after giving birth.", Positive),
+            // _ => ("Recovering", "Recovering after giving birth.", Positive),
+            _ => ("产后恢复", "Recovering after giving birth.", Positive),
         };
         return (TupleVersion, Ids[kind], icon ?? IconFor(kind), title, description, "", -1L, type, 1, 0, 0u, Guid.Empty, 0,
             applier, "", false);
@@ -235,6 +291,39 @@ public sealed class MoodlesService
         return icons.TryGetValue(kind, out var icon) ? icon : 0;
     }
 
+    private static Dictionary<MoodleKind, int> ResolveIcons()
+    {
+        var available = new HashSet<int>();
+        var fallback = 0;
+        try
+        {
+            foreach (var row in Plugin.DataManager.GetExcelSheet<Status>())
+            {
+                var icon = (int)row.Icon;
+                if (icon == 0) continue;
+                if (fallback == 0) fallback = icon;
+                available.Add(icon);
+            }
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Warning($"Couldn't verify status icons, using preferred IDs: {ex.Message}");
+            return IconIds.ToDictionary(pair => pair.Key, pair => pair.Value[0]);
+        }
+
+        var result = new Dictionary<MoodleKind, int>();
+        foreach (var (kind, candidates) in IconIds)
+        {
+            var icon = candidates.FirstOrDefault(available.Contains, fallback);
+            if (icon != candidates[0])
+                Plugin.Log.Warning($"Moodles: {kind} icon {candidates[0]} is unavailable, using {icon}.");
+            result[kind] = icon;
+        }
+        return result;
+    }
+
+    // Original name-based resolver, retained for reference.
+    /*
     /// The game status icons picked by eye for the two cum statuses, with the Debug tab's icon browser. 0 means not
     /// picked yet, so the name candidates apply. Every client sends the same id, so everyone sees the same icon.
     private static readonly Dictionary<MoodleKind, int> PinnedIcons = new()
@@ -284,4 +373,5 @@ public sealed class MoodlesService
         }
         return result;
     }
+    */
 }

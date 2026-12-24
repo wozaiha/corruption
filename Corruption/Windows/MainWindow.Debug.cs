@@ -5,7 +5,7 @@ using System.Numerics;
 using Corruption.Core;
 using Corruption.Game;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Game;
+// using Dalamud.Game;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Interface;
 using Dalamud.Interface.Textures;
@@ -113,19 +113,29 @@ public sealed partial class MainWindow
     /// Every game status with an icon, one entry per icon: (icon, name). Read once.
     private List<(uint Icon, string Name)>? statusIcons;
     private string iconSearch = "";
+    private string? lastIconPrefix;
+    private List<(uint Icon, string Name)> iconMatches = [];
     private uint pickedIcon;
 
-    /// Finds game status icons by name, for pinning the Moodles icons of the cum statuses. Click one to copy its id.
+    // Finds game status icons by name, for pinning the Moodles icons of the cum statuses. Click one to copy its id.
+    /// Search by icon ID prefix. Localized names are only used for tooltips.
     private void DrawStatusIconBrowser()
     {
         Theme.Heading(FontAwesomeIcon.Icons, "Status icons");
-        statusIcons ??= Plugin.DataManager.GetExcelSheet<Status>(ClientLanguage.English)
-            .Where(r => r.Icon != 0 && !r.Name.IsEmpty)
-            .Select(r => (r.Icon, Name: r.Name.ExtractText()))
+        // statusIcons ??= Plugin.DataManager.GetExcelSheet<Status>(ClientLanguage.English)
+        // .Where(r => r.Icon != 0 && !r.Name.IsEmpty)
+        // .Select(r => (r.Icon, Name: r.Name.ExtractText()))
+        // .DistinctBy(r => r.Icon)
+        // .ToList();
+        statusIcons ??= Plugin.DataManager.GetExcelSheet<Status>()
+            .Where(r => r.Icon != 0)
             .DistinctBy(r => r.Icon)
+            .OrderBy(r => r.Icon)
+            .Select(r => (r.Icon, Name: r.Name.ExtractText()))
             .ToList();
         ImGui.SetNextItemWidth(220 * Scale);
-        ImGui.InputTextWithHint("##iconSearch", "Search by status name", ref iconSearch, 64);
+        // ImGui.InputTextWithHint("##iconSearch", "Search by status name", ref iconSearch, 64);
+        ImGui.InputTextWithHint("##iconSearch", "Search by icon ID", ref iconSearch, 10);
         ImGui.SameLine();
         Theme.MutedText(pickedIcon == 0 ? "Click an icon to pick it." : $"Picked {pickedIcon} (copied).");
         if (pickedIcon != 0)
@@ -136,12 +146,25 @@ public sealed partial class MainWindow
             if (ImGui.Button("Preview as creampie"))
                 bridges.Moodles.Preview(MoodleKind.Dripping, MoodlesPlan.DrippingPussy, (int)pickedIcon, "Corruption");
         }
-        if (iconSearch.Trim().Length < 2)
+        // if (iconSearch.Trim().Length < 2)
+        // {
+        // Theme.MutedText("Type at least two letters.");
+        // return;
+        // }
+        // var matches = statusIcons.Where(s => s.Name.Contains(iconSearch.Trim(), StringComparison.OrdinalIgnoreCase)).Take(200).ToList();
+        var prefix = iconSearch.Trim();
+        if (prefix.Length < 2 || !prefix.All(char.IsAsciiDigit))
         {
-            Theme.MutedText("Type at least two letters.");
+            Theme.MutedText("Type at least two digits.");
             return;
         }
-        var matches = statusIcons.Where(s => s.Name.Contains(iconSearch.Trim(), StringComparison.OrdinalIgnoreCase)).Take(200).ToList();
+        if (prefix != lastIconPrefix)
+        {
+            lastIconPrefix = prefix;
+            iconMatches = statusIcons.Where(s => s.Icon.ToString().StartsWith(prefix, StringComparison.Ordinal))
+                .Take(200).ToList();
+        }
+        var matches = iconMatches;
         Theme.MutedText(matches.Count == 200 ? "The first 200 matches." : $"{matches.Count} matches.");
         var size = new Vector2(32 * Scale, 42 * Scale);
         var perRow = Math.Max(1, (int)(ImGui.GetContentRegionAvail().X / (size.X + ImGui.GetStyle().ItemSpacing.X)));

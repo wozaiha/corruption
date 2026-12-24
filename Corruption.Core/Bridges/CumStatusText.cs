@@ -7,17 +7,24 @@ public static class CumStatusText
     /// By the number of layer stages worn: Marked (1), Glazed (2-4), Cum-Painted (5-9), Cum-Soaked (10 or more).
     public static (string Title, string Description) Layers(int stages) => Math.Max(1, stages) switch
     {
-        1 => ("Marked", "A fresh, sticky load clings to their skin."),
-        var n and <= 4 => ("Glazed", $"Glazed with {n} warm, sticky loads, still glistening."),
-        var n and <= 9 => ("Cum-Painted", $"Painted in {n} thick loads. They've clearly been used."),
-        var n => ("Cum-Soaked", $"Soaked in {n} loads head to toe, a dripping, well-used mess."),
+        // 1 => ("Marked", "A fresh, sticky load clings to their skin."),
+        1 => ("精液印记", "A fresh, sticky load clings to their skin."),
+        // var n and <= 4 => ("Glazed", $"Glazed with {n} warm, sticky loads, still glistening."),
+        var n and <= 4 => ("精液覆体", $"Glazed with {n} warm, sticky loads, still glistening."),
+        // var n and <= 9 => ("Cum-Painted", $"Painted in {n} thick loads. They've clearly been used."),
+        var n and <= 9 => ("精液涂身", $"Painted in {n} thick loads. They've clearly been used."),
+        // var n => ("Cum-Soaked", $"Soaked in {n} loads head to toe, a dripping, well-used mess."),
+        var n => ("精液浸透", $"Soaked in {n} loads head to toe, a dripping, well-used mess."),
     };
 
     /// By the dripping holes, as MoodlesPlan's mask: pussy, ass, or both.
     public static (string Title, string Description) Creampie(int holes) => holes switch
     {
-        MoodlesPlan.DrippingPussy => ("Creampied", "Their pussy was just filled, and a thick, warm load keeps seeping out."),
-        MoodlesPlan.DrippingAss => ("Ass Creampied", "Their ass was just filled, and cum keeps trickling out of it."),
-        _ => ("Double Creampied", "Stuffed in both holes, with cum leaking from their pussy and their ass."),
+        // MoodlesPlan.DrippingPussy => ("Creampied", "Their pussy was just filled, and a thick, warm load keeps seeping out."),
+        MoodlesPlan.DrippingPussy => ("阴道内射", "Their pussy was just filled, and a thick, warm load keeps seeping out."),
+        // MoodlesPlan.DrippingAss => ("Ass Creampied", "Their ass was just filled, and cum keeps trickling out of it."),
+        MoodlesPlan.DrippingAss => ("肛内射精", "Their ass was just filled, and cum keeps trickling out of it."),
+        // _ => ("Double Creampied", "Stuffed in both holes, with cum leaking from their pussy and their ass."),
+        _ => ("双穴内射", "Stuffed in both holes, with cum leaking from their pussy and their ass."),
     };
 }
