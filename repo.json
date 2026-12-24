@@ -3,7 +3,7 @@
     "Author": "Rayla Petal",
     "Name": "Corruption",
     "InternalName": "Corruption",
-    "AssemblyVersion": "0.4.2.4",
+    "AssemblyVersion": "0.4.2.5",
     "Description": "仅限成年人使用。与附近同样安装了本插件的玩家一起播放各自在 Penumbra 中选定的模组动作，即可获得经验和兴奋度。提升堕落阶段，与固定搭档建立羁绊，解锁并佩戴称号，在商店消费罪币。高潮时可通过 Cummy 添加涂层，也可自行开启怀孕系统。所有进度均保存在本机。\r\n需要 Penumbra、SimpleHeels 和 Lightless 等同步服务。Cummy、Glamourer、Moodles 和 Intiface Central 为可选插件。",
     "ApplicableVersion": "any",
     "DalamudApiLevel": 15,
@@ -18,9 +18,9 @@
     ],
     "IsHide": false,
     "IsTestingExclusive": false,
-    "DownloadLinkInstall": "https://github.com/wozaiha/corruption/releases/download/zh-cn-0.4.2.4/Corruption.zip",
-    "DownloadLinkUpdate": "https://github.com/wozaiha/corruption/releases/download/zh-cn-0.4.2.4/Corruption.zip",
+    "DownloadLinkInstall": "https://github.com/wozaiha/corruption/releases/download/zh-cn-0.4.2.5/Corruption.zip",
+    "DownloadLinkUpdate": "https://github.com/wozaiha/corruption/releases/download/zh-cn-0.4.2.5/Corruption.zip",
     "Changelog": "开启“Slappy DPS互动视为计数”后，与范围内的 Corruption 搭档建立 DPS 互动即可获得 50% 周期经验。双方都在播放有效动画时获得 100%。仅打开 DPS 开关不会计数。\n普通双人动作满足条件时仍获全额经验，不重复结算。个人资料页会显示半额倍率。首次奖励、兴奋度、罪币和羁绊成长不受影响。",
-    "LastUpdate": "1798119930"
+    "LastUpdate": "1798121497"
   }
 ]
