@@ -45,7 +45,8 @@ public class ContinuousFinishTests
 
         public void FirstRound()
         {
-            Alice.Save.Arousal = Bob.Save.Arousal = 85;
+            Alice.Save.Arousal = 100;
+            Bob.Save.Arousal = 85;
             Invite();
             Assert.Null(Bob.Engine.AcceptFinish(Bob.Now));
             Run(13);
@@ -85,16 +86,19 @@ public class ContinuousFinishTests
         Assert.Equal((3, 3), (pair.AliceCount, pair.BobCount));
     }
 
-    [Fact]
-    public void SlowAcknowledgementStillFinishesTheSameRound()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void DelayedNotificationStillFinishesTheSameRound(int extraDelay)
     {
         var pair = new Pair();
         pair.FirstRound();
-        pair.ExtraDelay = 1;
+        pair.ExtraDelay = extraDelay;
         pair.Alice.Save.RefractoryUntilUtc = pair.Bob.Save.RefractoryUntilUtc = default;
         pair.Alice.Save.Arousal = 100;
         pair.Bob.Save.Arousal = 80;
-        pair.Run(12);
+        pair.Run(16);
         Assert.Equal((2, 2), (pair.AliceCount, pair.BobCount));
         Assert.Equal(FinishPhase.Waiting, pair.Alice.Engine.Finish.Phase);
         Assert.Equal(FinishPhase.Waiting, pair.Bob.Engine.Finish.Phase);
@@ -131,15 +135,184 @@ public class ContinuousFinishTests
         Assert.Equal((0, 0), (pair.AliceCount, pair.BobCount));
     }
 
-    [Fact]
-    public void DoesNotRepeatWhenFirstRoundFails()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FirstRoundWaitsForBothWithoutAnotherInvitation(bool senderReady)
     {
         var pair = new Pair();
+        var early = senderReady ? pair.Alice : pair.Bob;
+        var late = senderReady ? pair.Bob : pair.Alice;
+        early.Save.Arousal = 100;
+        late.Save.Arousal = 10;
+        pair.Invite();
+        Assert.Null(pair.Bob.Engine.AcceptFinish(pair.Bob.Now));
+        pair.Run(40);
+        Assert.Equal(FinishPhase.Waiting, early.Engine.Finish.Phase);
+        Assert.Equal(FinishPhase.Waiting, late.Engine.Finish.Phase);
+        late.Save.Arousal = 85;
+        late.Save.RefractoryUntilUtc = late.Now.AddSeconds(20);
+        pair.Run(20);
+        Assert.Equal((0, 0), (pair.AliceCount, pair.BobCount));
+        Assert.Equal(FinishPhase.Waiting, early.Engine.Finish.Phase);
+        pair.Run(3);
+        Assert.Equal(FinishPhase.Counting, early.Engine.Finish.Phase);
+        Assert.Equal(3, late.Engine.Finish.Seconds);
+        pair.Run(4);
+        Assert.Equal((1, 1), (pair.AliceCount, pair.BobCount));
+        Assert.True(early.Engine.Finish.Continuous);
+        Assert.True(late.Engine.Finish.Continuous);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FirstRoundWaitsForEitherPlayerToReachFullEvenWhenBothReady(bool senderFirst)
+    {
+        var pair = new Pair();
+        pair.Alice.Save.Arousal = pair.Bob.Save.Arousal = 80;
+        pair.Invite();
+        Assert.Null(pair.Bob.Engine.AcceptFinish(pair.Bob.Now));
+        pair.Run(15);
+        Assert.Equal((0, 0), (pair.AliceCount, pair.BobCount));
+        Assert.Equal(FinishPhase.Waiting, pair.Alice.Engine.Finish.Phase);
+        Assert.Equal(FinishPhase.Waiting, pair.Bob.Engine.Finish.Phase);
+        (senderFirst ? pair.Alice : pair.Bob).Save.Arousal = 100;
+        pair.Run(3);
+        Assert.Equal(FinishPhase.Counting, pair.Alice.Engine.Finish.Phase);
+        Assert.Equal(FinishPhase.Counting, pair.Bob.Engine.Finish.Phase);
+        Assert.Equal(3, pair.Alice.Engine.Finish.Seconds);
+        pair.Run(3);
+        Assert.Equal((1, 1), (pair.AliceCount, pair.BobCount));
+    }
+
+    [Fact]
+    public void CancellingFirstWaitCannotRestartFromStaleReadiness()
+    {
+        var pair = new Pair();
+        pair.Alice.Save.Arousal = 85;
+        pair.Invite();
+        Assert.Null(pair.Bob.Engine.AcceptFinish(pair.Bob.Now));
+        pair.Run(4);
+        var stale = pair.Alice.Engine.Finish.Tag(pair.Alice.Now);
+        Assert.Equal(SignalState.Ready, stale?.State);
+        pair.Bob.Engine.CallOffFinish(pair.Bob.Now);
+        pair.Run(3);
+        pair.Stopped();
+        pair.Bob.Save.Arousal = 85;
+        pair.Bob.BobSignal = stale;
+        pair.Bob.Run(14);
+        pair.Stopped();
+        Assert.Equal((0, 0), (pair.AliceCount, pair.BobCount));
+    }
+
+    [Fact]
+    public void SenderFiresOnceWithoutCountdownConfirmation()
+    {
+        var pair = new Pair();
+        pair.Alice.Save.Arousal = 100;
+        pair.Bob.Save.Arousal = 85;
+        pair.Invite();
+        Assert.Null(pair.Bob.Engine.AcceptFinish(pair.Bob.Now));
+        pair.Run(2);
+        Assert.Equal(FinishPhase.Counting, pair.Alice.Engine.Finish.Phase);
+        Assert.Equal(SignalState.Ready, pair.Alice.BobSignal?.State);
+        pair.Alice.Run(20);
+        Assert.True(pair.Alice.Engine.Finish.Continuous);
+        Assert.Equal(1, pair.AliceCount);
+    }
+
+    [Fact]
+    public void FirstCountdownPreservesThresholdUntilZero()
+    {
+        var pair = new Pair();
+        pair.Alice.Save.Arousal = 100;
+        pair.Bob.Save.Arousal = 70;
+        pair.Alice.Balance.ArousalDecaySeconds = pair.Bob.Balance.ArousalDecaySeconds = 8;
         pair.Invite();
         Assert.Null(pair.Bob.Engine.AcceptFinish(pair.Bob.Now));
         pair.Run(14);
-        pair.Stopped();
-        Assert.Equal((0, 0), (pair.AliceCount, pair.BobCount));
+        Assert.Equal((1, 1), (pair.AliceCount, pair.BobCount));
+    }
+
+    [Fact]
+    public void MissingSignalAtZeroDoesNotDelayCountdown()
+    {
+        var pair = new Pair();
+        pair.FirstRound();
+        pair.Alice.Save.RefractoryUntilUtc = pair.Bob.Save.RefractoryUntilUtc = default;
+        pair.Alice.Save.Arousal = 100;
+        pair.Bob.Save.Arousal = 85;
+        pair.Run(4);
+        Assert.Equal(0, pair.Alice.Engine.Finish.SecondsLeft(pair.Alice.Now));
+        pair.Alice.BobSignal = null;
+        pair.Alice.Run(1);
+        pair.Bob.Run(1);
+        Assert.Equal((2, 2), (pair.AliceCount, pair.BobCount));
+        pair.Run(4);
+        Assert.Equal((2, 2), (pair.AliceCount, pair.BobCount));
+        Assert.True(pair.Alice.Engine.Finish.Continuous);
+        Assert.True(pair.Bob.Engine.Finish.Continuous);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ContinuousSessionSurvivesUntilFifteenSecondsOfLoss(bool sceneLost)
+    {
+        var pair = new Pair();
+        pair.FirstRound();
+        var a = pair.Alice;
+        a.BobVisible = !sceneLost;
+        if (!sceneLost) a.BobSignal = null;
+        a.Run(15);
+        Assert.True(a.Engine.Finish.Continuous);
+        a.Run(1);
+        Assert.False(a.Engine.Finish.Continuous);
+    }
+
+    [Fact]
+    public void MissedNotificationSkipsOneRoundAndResynchronizes()
+    {
+        var pair = new Pair();
+        pair.FirstRound();
+        pair.Alice.Save.RefractoryUntilUtc = pair.Bob.Save.RefractoryUntilUtc = default;
+        pair.Alice.Save.Arousal = 100;
+        pair.Bob.Save.Arousal = 85;
+        pair.Run(2);
+        var stale = pair.Alice.Engine.Finish.Tag(pair.Alice.Now);
+        Assert.Equal(SignalState.Run, stale?.State);
+        pair.Bob.BobSignal = null;
+        pair.Alice.Run(5);
+        pair.Bob.Run(5);
+        pair.Run(3);
+        Assert.Equal((2, 1), (pair.AliceCount, pair.BobCount));
+        pair.Bob.BobSignal = stale;
+        pair.Bob.Run(1);
+        pair.Alice.Run(1);
+        Assert.Equal(1, pair.BobCount);
+        pair.NextRound(false);
+        Assert.Equal((3, 2), (pair.AliceCount, pair.BobCount));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FailedRoundDoesNotCancelSession(bool earlyClimax)
+    {
+        var pair = new Pair();
+        pair.FirstRound();
+        pair.Alice.Save.RefractoryUntilUtc = pair.Bob.Save.RefractoryUntilUtc = default;
+        pair.Alice.Save.Arousal = 100;
+        pair.Bob.Save.Arousal = 85;
+        pair.Run(3);
+        Assert.Equal(SignalState.Waiting, pair.Bob.Engine.Finish.Tag(pair.Bob.Now)?.State);
+        if (earlyClimax) Assert.Null(pair.Bob.Engine.TryManualClimax(pair.Bob.Now));
+        else pair.Bob.Save.Arousal = 0;
+        pair.Run(5);
+        Assert.Equal((2, earlyClimax ? 2 : 1), (pair.AliceCount, pair.BobCount));
+        pair.NextRound(true);
+        Assert.Equal((3, earlyClimax ? 3 : 2), (pair.AliceCount, pair.BobCount));
     }
 
     [Fact]
@@ -195,13 +368,19 @@ public class ContinuousFinishTests
         switch (reason)
         {
             case "cancel": b.Engine.CallOffFinish(b.Now); break;
-            case "pause": b.Engine.Pause(); break;
+            case "pause":
+                b.Engine.Pause();
+                b.Run(1);
+                // Pause is published on the presence tag, separate from the countdown signal.
+                pair.Alice.BobTag = b.Host.LastTag!.Value;
+                break;
             case "hidden": b.Engine.SetHidden(true); break;
             case "disabled": b.Engine.AllowFinishAsks = false; break;
             case "lost": b.BobVisible = false; break;
             case "partner": b.Bob.Name = "New partner"; break;
         }
-        pair.Run(10);
+        // A one-sided disappearance is only visible to the other client once the first drops its tag.
+        pair.Run(reason == "lost" ? 35 : reason is "hidden" or "partner" ? 18 : 10);
         pair.Stopped();
         Assert.Equal((1, 1), (pair.AliceCount, pair.BobCount));
     }

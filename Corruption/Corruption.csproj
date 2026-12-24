@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
-    <Version>0.4.2.5</Version>
+    <Version>0.4.2.6</Version>
     <Version Condition="'$(ZhBuildNumber)' != ''">$([System.Version]::Parse('$(Version)').ToString(3)).$(ZhBuildNumber)</Version>
     <!-- Manifest fields -->
     <Author>Rayla Petal</Author>

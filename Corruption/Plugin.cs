@@ -220,6 +220,7 @@ public sealed class Plugin : IDalamudPlugin
         Notifier.Info(refusal ?? engine.Finish.Phase switch
         {
             FinishPhase.Asking => $"已请求 {seconds} 秒后同时高潮，输入 /corr together 撤回。",
+            FinishPhase.Waiting => "已同意本场同步，任一方达到 100 且双方就绪后开始倒计时。输入 /corr together 取消。",
             FinishPhase.Counting => $"还剩 {engine.Finish.Seconds} 秒。输入 /corr together 取消。",
             _ => "已取消。",
         });

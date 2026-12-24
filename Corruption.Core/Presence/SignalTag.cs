@@ -35,11 +35,7 @@ public readonly record struct SignalTag(string TargetHash, bool Close, SignalSta
                 || !long.TryParse(parts[7], NumberStyles.None, CultureInfo.InvariantCulture, out var deadline)
                 || ask == 0 || state == SignalState.None || (state == SignalState.Run) != (deadline > 0)
                 || deadline > DateTimeOffset.MaxValue.ToUnixTimeMilliseconds()) return null;
-            if (round == 0)
-            {
-                if (!FinishPlan.Lengths.Contains(seconds) || state is SignalState.Waiting or SignalState.Ready or SignalState.Full) return null;
-            }
-            else if (seconds != FinishPlan.RepeatSeconds || state is SignalState.Ask or SignalState.No) return null;
+            if (seconds != FinishPlan.RepeatSeconds || round > 0 && state is SignalState.Ask or SignalState.No) return null;
             return new SignalTag(hash, close == "1", state, ask, seconds, round, deadline);
         }
         if (state is SignalState.Waiting or SignalState.Ready or SignalState.Full) return null;

@@ -29,50 +29,53 @@ public static class FinishControls
         switch (plan.Phase)
         {
             case FinishPhase.Asking:
-                Theme.MutedWrapped(plan.Continuous ? $"已邀请本场持续同步，首次倒计时 {plan.Seconds} 秒" : $"已请求 {plan.Seconds} 秒后同时高潮");
-                if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Undo, "收回")) engine.CallOffFinish(now);
+                Theme.MutedWrapped(plan.Continuous ? "已发送整场同步邀请，等待搭档接受。" : $"已发送单次同步邀请，接受后倒计时 {plan.Seconds} 秒。");
+                if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Undo, "撤回邀请")) engine.CallOffFinish(now);
                 break;
 
             case FinishPhase.Asked:
                 if (plan.Continuous)
                 {
-                    Theme.MutedWrapped($"{partner.Name} 邀请你本场持续同步。首次倒计时 {plan.Seconds} 秒。");
-                    Theme.MutedWrapped("之后任一方达到 100 且双方就绪时，自动倒计时 3 秒。可随时结束同步。");
+                    Theme.MutedWrapped($"{partner.Name} 邀请你整场同步高潮。");
+                    Theme.MutedWrapped("现在就可以接受。每轮任一方达到 100 且双方就绪后，自动倒计时 3 秒。");
                 }
-                else ImGui.TextColored(Theme.PinkSoft, $"{partner.Name} 希望在 {plan.Seconds} 秒后同时高潮");
-                Readiness(engine, now);
-                if (Theme.PrimaryButton(FontAwesomeIcon.Check, plan.Continuous ? "同意本场同步" : "是")) Tell(engine.AcceptFinish(now));
+                else
+                {
+                    ImGui.TextColored(Theme.PinkSoft, $"{partner.Name} 希望在 {plan.Seconds} 秒后同时高潮");
+                    Readiness(engine, now);
+                }
+                if (Theme.PrimaryButton(FontAwesomeIcon.Check, compact ? "接受" : plan.Continuous ? "接受整场同步" : "接受单次同步")) Tell(engine.AcceptFinish(now));
                 ImGui.SameLine();
-                if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Times, "暂不")) engine.RefuseFinish(now);
+                if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Times, compact ? "拒绝" : "拒绝邀请")) engine.RefuseFinish(now);
                 break;
 
             case FinishPhase.Waiting:
                 Theme.MutedWrapped(plan.WaitingForPartner
                     ? "兴奋度保持在 100，正在等待搭档就绪。"
                     : plan.PartnerAtFull ? "搭档已达到 100，正在等你就绪。"
-                    : "本场持续同步中，等待任一方兴奋度达到 100。");
-                if (Theme.DangerButton(FontAwesomeIcon.Times, "结束本场同步")) engine.CallOffFinish(now);
+                    : "整场同步中，等待任一方兴奋度达到 100。");
+                if (Theme.DangerButton(FontAwesomeIcon.Times, "结束整场同步")) engine.CallOffFinish(now);
                 Close(engine, now, newLine: compact);
                 break;
 
             case FinishPhase.Counting:
                 var left = plan.SecondsLeft(now);
                 Theme.GradientBar((float)(left / plan.Seconds), Theme.PinkDeep, Theme.Pink, $"同时高潮倒计时：{Math.Ceiling(left):0}", width: width);
-                if (Theme.DangerButton(FontAwesomeIcon.Times, plan.Continuous ? "结束本场同步" : "取消请求")) engine.CallOffFinish(now);
+                if (Theme.DangerButton(FontAwesomeIcon.Times, plan.Continuous ? "结束整场同步" : "取消倒计时")) engine.CallOffFinish(now);
                 Close(engine, now, newLine: compact);
                 break;
 
             default:
                 var refusal = engine.ClimaxRefusal(now);
-                if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Heart, $"同时高潮（{settings.FinishSeconds} 秒）"))
+                if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Heart, compact ? $"同时高潮（{settings.FinishSeconds} 秒）" : $"单次同步（{settings.FinishSeconds} 秒）"))
                     Tell(engine.AskToFinish(now, settings.FinishSeconds));
                 if (ImGui.IsItemHovered())
                     ImGui.SetTooltip($"邀请 {partner.Name} 在倒计时结束时与你同时高潮。对方同意后才会开始。\n{ReadinessText(refusal)}");
                 ImGui.SameLine();
-                if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Sync, compact ? "持续" : "本场持续同步"))
-                    Tell(engine.AskToFinish(now, settings.FinishSeconds, continuous: true));
+                if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Sync, "整场同步"))
+                    Tell(engine.AskToFinish(now, FinishPlan.RepeatSeconds, continuous: true));
                 if (ImGui.IsItemHovered())
-                    ImGui.SetTooltip("双方使用支持此功能的版本并同意后，本场与当前搭档持续同步。\n首次按所选时长倒计时。之后任一方达到 100 且双方就绪时自动倒计时 3 秒。\n等待不限时。可随时取消，暂停、更换搭档或结束场景时自动解除。");
+                    ImGui.SetTooltip("邀请当前搭档整场同步高潮。双方都可在兴奋度为 0 时接受。\n每轮任一方达到 100 且双方就绪时自动倒计时 3 秒。\n等待不限时。场景或信号中断可保留 15 秒。可随时取消，暂停、更换搭档或结束场景时自动解除。");
                 if (!compact)
                 {
                     ImGui.SameLine();
@@ -102,7 +105,7 @@ public static class FinishControls
     {
         if (!newLine) ImGui.SameLine();
         var on = engine.Finish.IsClose(now);
-        var pressed = on ? Theme.PrimaryButton(FontAwesomeIcon.Heartbeat, "即将高潮") : ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Heartbeat, "即将高潮");
+        var pressed = on ? Theme.PrimaryButton(FontAwesomeIcon.Heartbeat, "撤回预告") : ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Heartbeat, "即将高潮");
         if (pressed) Tell(engine.ToggleClose(now));
         if (ImGui.IsItemHovered()) ImGui.SetTooltip(on ? "伴侣可以看到你即将高潮，点击撤回。" : "告知伴侣你即将高潮，持续一分钟。");
     }

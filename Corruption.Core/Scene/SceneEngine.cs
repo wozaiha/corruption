@@ -305,8 +305,9 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             SampleExcluded(now, sample);
             return;
         }
-        // Keep a full bar while waiting, without accumulating decay to apply after cancellation.
-        if (finish.Continuous && finish.Phase is FinishPhase.Waiting or FinishPhase.Counting && save.Arousal >= 100)
+        // Don't lose eligibility during a shared countdown or decay a full bar while waiting.
+        if (finish.Continuous && (finish.Phase == FinishPhase.Counting ||
+            finish.Phase == FinishPhase.Waiting && save.Arousal >= 100))
             save.ArousalAnchorUtc = now;
         else
             Arousal.ApplyDecay(save, now, balance, ModifierBook.For(save).ArousalDecay);
@@ -1248,7 +1249,8 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         // Only a tag that names this character is for them.
         var theirs = nearest?.Signal is { } signal && selfKey is { } key && signal.TargetHash == BondHashes.Of(key) ? nearest.Value.Signal : null;
         var name = partner?.Name ?? "你的伴侣";
-        var ready = finish.Phase == FinishPhase.Waiting && ClimaxRefusal(now) is null;
+        var ready = (finish.Phase == FinishPhase.Waiting || finish.FirstRound && finish.Phase == FinishPhase.Asking)
+            && ClimaxRefusal(now) is null;
         foreach (var news in finish.Update(now, verified && !solo ? partner?.Key : null, theirs,
                      nearest?.Tag.Paused == true, AllowFinishAsks, ready, ready && save.Arousal >= 100))
         {
@@ -1256,7 +1258,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             {
                 case FinishEvent.PartnerClose: host.Notify($"{name} 即将高潮。"); break;
                 case FinishEvent.PartnerAsked:
-                    if (finish.Continuous) host.Notify($"{name} 邀请你本场持续同步高潮。首次倒计时 {finish.Seconds} 秒，后续自动倒计时 3 秒。输入 /corr together 同意。");
+                    if (finish.Continuous) host.Notify($"{name} 邀请你本场持续同步高潮。每轮任一方达到 100 且双方就绪后自动倒计时 {finish.Seconds} 秒。输入 /corr together 同意。");
                     else host.Notify($"{name} 邀请你在 {finish.Seconds} 秒后同时高潮。输入 /corr together 接受。{(ClimaxRefusal(now) is { } notYet ? $"尚不能高潮。{notYet}" : "现在可以高潮。")}");
                     break;
                 case FinishEvent.Started: host.Notify($"与 {name} 同步高潮，倒计时 {Math.Ceiling(finish.SecondsLeft(now))} 秒。"); break;
@@ -1272,8 +1274,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
                     heldClimax = false;
                     if (TryManualClimax(now) is { } why)
                     {
-                        if (finish.Continuous) finish.CallOff(now);
-                        host.Notify($"倒计时结束，但你未能高潮。{why}");
+                        host.Notify(finish.Continuous ? $"本轮未能高潮。{why}本场同步继续。" : $"倒计时结束，但你未能高潮。{why}");
                     }
                     break;
             }

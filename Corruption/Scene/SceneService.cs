@@ -278,12 +278,16 @@ public sealed class SceneService : IDisposable, IEngineHost
         if (!settings.SlappyCumOnClimax || Plugin.ClientState.IsGPosing) return;
         try
         {
-            if (Plugin.CommandManager.Commands.ContainsKey("/slappy") && SlappyEnabled())
-                Plugin.CommandManager.ProcessCommand("/slappy cum");
+            if (!Plugin.CommandManager.Commands.ContainsKey("/slappy") || !SlappyEnabled()) return;
+            // An empty set still means a live DPS link, just no matched synced player.
+            var inDps = Plugin.ObjectTable.LocalPlayer is { } me && SlappyPartners(me.Address, out _, out _) is not null;
+            var command = inDps ? "/slappy dps climax" : "/slappy cum";
+            if (!Plugin.CommandManager.ProcessCommand(command))
+                Plugin.Log.Warning($"Could not dispatch {command}.");
         }
         catch (Exception ex)
         {
-            Plugin.Log.Warning(ex, "Could not trigger Slappy Cum.");
+            Plugin.Log.Warning(ex, "Could not trigger Slappy climax.");
         }
     }
 

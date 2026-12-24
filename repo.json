@@ -20,7 +20,7 @@
     "IsTestingExclusive": false,
     "DownloadLinkInstall": "https://github.com/wozaiha/corruption/releases/download/zh-cn-0.4.2.5/Corruption.zip",
     "DownloadLinkUpdate": "https://github.com/wozaiha/corruption/releases/download/zh-cn-0.4.2.5/Corruption.zip",
-    "Changelog": "开启“Slappy DPS互动视为计数”后，与范围内的 Corruption 搭档建立 DPS 互动即可获得 50% 周期经验。双方都在播放有效动画时获得 100%。仅打开 DPS 开关不会计数。\n普通双人动作满足条件时仍获全额经验，不重复结算。个人资料页会显示半额倍率。首次奖励、兴奋度、罪币和羁绊成长不受影响。",
+    "Changelog": "整场同步需要双方更新至 0.4.2.6 或更高版本。双方同意后，从首轮开始，任一方兴奋度达到 100 且双方就绪时自动倒计时 3 秒。单次同步仍可选择 10、20 或 30 秒。\n整场同步改用单向倒计时通知，场景或信号中断可容忍 15 秒。错过一轮仍可继续下一轮。更新了场景卡片和 HUD 的按钮提示。\n原“Slappy Cum”开关更名为“自身高潮时同步触发 Slappy 高潮”，沿用原设置。参与 DPS 互动时执行 /slappy dps climax，可能触发整个 Slappy 互动组。其他情况下执行 /slappy cum，仅触发自身。",
     "LastUpdate": "1798121497"
   }
 ]

@@ -23,6 +23,8 @@ public sealed class FinishPlan(Random? random = null)
     /// The partner can fail the scene check for a moment, such as in a redraw, without ending anything.
     public static readonly TimeSpan Grace = TimeSpan.FromSeconds(3);
 
+    private static readonly TimeSpan SessionGrace = TimeSpan.FromSeconds(15);
+
     /// How long a "no" or a call-off stays up, so a slow sync still delivers it.
     private static readonly TimeSpan Linger = TimeSpan.FromSeconds(15);
 
@@ -39,12 +41,13 @@ public sealed class FinishPlan(Random? random = null)
     private DateTime closeUntil = DateTime.MinValue;
     private (SignalState State, int Ask, int Seconds, int Round, DateTime Until)? lingering;
 
-    // Round zero is the explicitly accepted invitation. Only its sender schedules later rounds.
+    // Round zero is the explicitly accepted invitation. Only its sender schedules countdowns.
     private int round = -1;
     private bool initiator;
     private SignalState readiness;
     private DateTime? signalLostSince;
     public bool Continuous => round >= 0;
+    public bool FirstRound => round == 0;
     public bool WaitingForPartner => readiness == SignalState.Full;
     public bool PartnerAtFull { get; private set; }
 
@@ -70,7 +73,8 @@ public sealed class FinishPlan(Random? random = null)
         if (partner is not null && !Same(partner, with))
         {
             missingSince ??= now;
-            if (with is null && !partnerPaused && now - missingSince < Grace) return events;
+            if (with is null && !partnerPaused && (!Continuous || allowAsks)
+                && now - missingSince < (Continuous ? SessionGrace : Grace)) return events;
             if (Phase == FinishPhase.Counting || Continuous) events.Add(FinishEvent.Lost);
             Reset();
         }
@@ -112,11 +116,14 @@ public sealed class FinishPlan(Random? random = null)
                 break;
 
             case FinishPhase.Asking:
-                if (state == SignalState.Run && ask == number && theirs?.Round == round)
+                if (FirstRound && ask == number && theirs?.Round == 0 && theirs.Value.Seconds == Seconds
+                    && state is SignalState.Waiting or SignalState.Ready or SignalState.Full)
                 {
-                    if (!Continuous) Start(now, events);
-                    else JoinCountdown(now, theirs.Value, events);
+                    Phase = FinishPhase.Waiting;
+                    UpdateContinuous(now, theirs, ready, full, events);
                 }
+                else if (!Continuous && state == SignalState.Run && ask == number && theirs?.Round == round)
+                    Start(now, events);
                 else if (state is SignalState.No or SignalState.Off && ask == number && theirs?.Round == round)
                 {
                     refused[with] = now;
@@ -127,7 +134,8 @@ public sealed class FinishPlan(Random? random = null)
                 else if (state == SignalState.Ask && theirs?.Round == round && handled.Add((with, ask)) && ask < number)
                 {
                     Enter(FinishPhase.Asked, ask, theirs!.Value.Seconds, now, theirs.Value.Round);
-                    Start(now, events);
+                    Accept(now);
+                    if (!Continuous) events.Add(FinishEvent.Started);
                 }
                 else if (now - since >= AskFor)
                 {
@@ -159,18 +167,24 @@ public sealed class FinishPlan(Random? random = null)
 
     private static bool Same(string a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
-    // Echo one UTC deadline so the three-second countdown doesn't restart on delivery.
+    // Follow the sender's UTC deadline, without restarting the timer on receipt.
     private void JoinCountdown(DateTime now, SignalTag signal, List<FinishEvent> events)
     {
         var deadline = DateTimeOffset.FromUnixTimeMilliseconds(signal.Deadline).UtcDateTime;
-        if (signal.Seconds != Seconds || deadline <= now || deadline > now.AddSeconds(Seconds + 1))
-        {
-            CallOff(now);
-            events.Add(FinishEvent.Lost);
-            return;
-        }
-        Start(now, events);
+        if (signal.Seconds != Seconds || deadline > now.AddSeconds(Seconds) + Grace) return;
         endsAt = deadline;
+        Phase = FinishPhase.Counting;
+        if (deadline <= now) TickCountdown(now, events);
+        else events.Add(FinishEvent.Started);
+    }
+
+    private void NextRound()
+    {
+        round++;
+        Seconds = RepeatSeconds;
+        Phase = FinishPhase.Waiting;
+        readiness = SignalState.Waiting;
+        PartnerAtFull = false;
     }
 
     private void UpdateContinuous(DateTime now, SignalTag? theirs, bool ready, bool full, List<FinishEvent> events)
@@ -178,11 +192,12 @@ public sealed class FinishPlan(Random? random = null)
         if (theirs is not { Continuous: true } peer || peer.Ask != number)
         {
             signalLostSince ??= now;
-            if (now - signalLostSince >= Grace || Phase == FinishPhase.Counting && now >= endsAt)
+            if (now - signalLostSince >= SessionGrace)
             {
                 CallOff(now);
                 events.Add(FinishEvent.Lost);
             }
+            else if (Phase == FinishPhase.Counting) TickCountdown(now, events);
             return;
         }
         signalLostSince = null;
@@ -195,29 +210,16 @@ public sealed class FinishPlan(Random? random = null)
 
         if (Phase == FinishPhase.Counting)
         {
-            if (now < endsAt) return;
-            // The other side must have acknowledged this deadline or just finished this round.
-            var acknowledged = peer.Round == round && peer.State == SignalState.Run
-                && peer.Deadline == new DateTimeOffset(endsAt).ToUnixTimeMilliseconds();
-            var alreadyFinished = peer.Round == round + 1 && peer.State is SignalState.Waiting or SignalState.Ready or SignalState.Full;
-            if (!acknowledged && !alreadyFinished)
-            {
-                // Allow for the return trip of the shorter automatic countdown. Never fire on a stale Ready alone.
-                if (round > 0 && initiator && peer.Round == round && now - endsAt < Grace
-                    && peer.State is SignalState.Ready or SignalState.Full) return;
-                CallOff(now);
-                events.Add(FinishEvent.Lost);
-                return;
-            }
-            round++;
-            Seconds = RepeatSeconds;
-            Phase = FinishPhase.Waiting;
-            readiness = SignalState.Waiting;
-            PartnerAtFull = false;
-            events.Add(FinishEvent.Zero);
+            TickCountdown(now, events);
             return;
         }
 
+        // Only the sender schedules rounds. If an entire notification was missed, skip it.
+        if (!initiator && peer.Round > round)
+        {
+            round = peer.Round;
+            Seconds = RepeatSeconds;
+        }
         readiness = !ready ? SignalState.Waiting : full ? SignalState.Full : SignalState.Ready;
         PartnerAtFull = peer.Round == round && peer.State == SignalState.Full;
         if (peer.Round != round || !ready) return;
@@ -225,6 +227,13 @@ public sealed class FinishPlan(Random? random = null)
             Start(now, events);
         else if (!initiator && peer.State == SignalState.Run)
             JoinCountdown(now, peer, events);
+    }
+
+    private void TickCountdown(DateTime now, List<FinishEvent> events)
+    {
+        if (now < endsAt) return;
+        NextRound();
+        if (now - endsAt < SessionGrace) events.Add(FinishEvent.Zero);
     }
 
     private void End()
@@ -262,7 +271,8 @@ public sealed class FinishPlan(Random? random = null)
     public string? Ask(DateTime now, int seconds, bool continuous = false)
     {
         if (partner is null) return "目前没有与你互动的伴侣。";
-        if (!Lengths.Contains(seconds)) return "请选择 10、20 或 30 秒。";
+        if (continuous) seconds = RepeatSeconds;
+        else if (!Lengths.Contains(seconds)) return "请选择 10、20 或 30 秒。";
         if (Phase != FinishPhase.Idle) return "已有倒计时在进行中。";
         if (refused.TryGetValue(partner, out var at) && now - at < AfterRefusal)
             return $"对方刚刚拒绝，请在 {Math.Ceiling((AfterRefusal - (now - at)).TotalSeconds):0} 秒后再试。";
@@ -275,7 +285,8 @@ public sealed class FinishPlan(Random? random = null)
     public bool Accept(DateTime now)
     {
         if (Phase != FinishPhase.Asked) return false;
-        Start(now);
+        if (Continuous) Phase = FinishPhase.Waiting;
+        else Start(now);
         return true;
     }
 
@@ -305,11 +316,13 @@ public sealed class FinishPlan(Random? random = null)
         return true;
     }
 
-    /// This player climaxed. Doing it early is the end of a countdown for both.
+    /// An early climax consumes only this round in a continuous session.
     public void Climaxed(DateTime now)
     {
         SetClose(now, false);
-        if (Phase == FinishPhase.Counting) CallOff(now);
+        if (Phase != FinishPhase.Counting) return;
+        if (Continuous) NextRound();
+        else CallOff(now);
     }
 
     /// Drops everything, saying nothing: the safeword, hiding, and the scene ending all show in other ways.
@@ -331,6 +344,7 @@ public sealed class FinishPlan(Random? random = null)
         var (state, ask, seconds) = Phase switch
         {
             FinishPhase.Asking => (SignalState.Ask, number, Seconds),
+            FinishPhase.Counting when Continuous && !initiator => (SignalState.Waiting, number, Seconds),
             FinishPhase.Counting => (SignalState.Run, number, Seconds),
             FinishPhase.Waiting => (readiness, number, Seconds),
             _ when lingering is { } said && now < said.Until => (said.State, said.Ask, said.Seconds),
@@ -340,6 +354,6 @@ public sealed class FinishPlan(Random? random = null)
         var signalRound = Phase == FinishPhase.Idle ? lingering?.Round ?? -1 : round;
         return new SignalTag(BondHashes.Of(partner), IsClose(now), state, ask, seconds,
             state == SignalState.None ? -1 : signalRound,
-            Continuous && Phase == FinishPhase.Counting ? new DateTimeOffset(endsAt).ToUnixTimeMilliseconds() : 0);
+            Continuous && state == SignalState.Run ? new DateTimeOffset(endsAt).ToUnixTimeMilliseconds() : 0);
     }
 }

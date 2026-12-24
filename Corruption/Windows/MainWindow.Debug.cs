@@ -307,7 +307,7 @@ public sealed partial class MainWindow
         var contact = scene.Contact;
         Theme.MutedText($"接触：{(contact.Contact is { } c ? $"{(c.Entering ? "正在进入" : "已进入")} {Zh.Part(c.Opening)} {c.Depth:P0}" : "无")}; "
                         + $"{contact.Strokes:0} 次/分钟，速度 {contact.Speed:0.00}，可读取 {(contact.Readable ? "是" : "否")}, {scene.ContactCost:0.000} 毫秒/次");
-        Theme.MutedText($"同步信号：{scene.DebugOwnSignal?.Format() ?? "无"}；倒计时状态 {(scene.Engine?.Finish.Phase switch { FinishPhase.Asking => "已邀请", FinishPhase.Asked => "收到邀请", FinishPhase.Counting => "倒计时中", _ => "空闲" })}");
+        Theme.MutedText($"同步信号：{scene.DebugOwnSignal?.Format() ?? "无"}；倒计时状态 {(scene.Engine?.Finish.Phase switch { FinishPhase.Asking => "已邀请", FinishPhase.Asked => "收到邀请", FinishPhase.Counting => "倒计时中", FinishPhase.Waiting => "等待就绪", _ => "空闲" })}");
         Theme.MutedText($"落点标签：{scene.DebugOwnLanding?.Format() ?? "无"}；选择器 {(scene.Engine?.Picker is { } pick ? $"已打开，{pick.Spots.Count} 个落点" : "已关闭")}");
         var nonLooping = acts.Candidates.Count(c => c.Pose is null);
         Theme.MutedWrapped($"名牌：{plateRenderer.Diagnostics}");
