@@ -369,7 +369,7 @@ public sealed class SceneService : IDisposable, IEngineHost
             if (plugin is null || partners?.Contains(pc.Address) != true || distance > balance.SceneRangeYalms) continue;
             ownPlayback ??= Playback(plugin, me);
             var candidate = new SlappyScene(nearby[^1].Player, ownPlayback.Value, Playback(plugin, pc));
-            // Prefer a playing pair, keeping the nearest inactive pair for diagnostics.
+            // Prefer a playing pair, otherwise use the nearest pair for half-rate XP.
             if (slappyPartner is not { } best || (candidate.Playing != best.Playing
                     ? candidate.Playing : distance < best.Partner.Distance))
                 slappyPartner = candidate;

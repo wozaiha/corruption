@@ -140,7 +140,6 @@ public sealed partial class MainWindow
             : $"匹配搭档：无（需在 {balance.SceneRangeYalms:0.#} 星码内且能读取 Corruption 标签）");
         var result = !acts.File.CountSlappyDps ? "计数选项已关闭"
             : partner is null ? "未匹配到有效搭档"
-            : dps is not { Playing: true } ? "需双方动画同时播放"
             : engine.Exclusion == Exclusion.Unreadable ? "无法读取当前角色"
             : engine.IsVerified && !engine.IsSolo && engine.Status.Partner?.Key == partner.Value.Player.Key ? "正在按双人场景计时"
             : engine.IsVerified ? "等待下一次检测"

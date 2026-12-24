@@ -75,7 +75,7 @@ public class SlappyDpsTests
     [InlineData(true, false)]
     [InlineData(false, true)]
     [InlineData(true, true)]
-    public void PausedTimelineOnEitherSideStopsDps(bool freezeSelf, bool freezeOther)
+    public void PausedTimelineHalvesTickXpAndResumingRestoresFullXp(bool freezeSelf, bool freezeOther)
     {
         var r = new EngineRig();
         var sample = Dps(r);
@@ -83,14 +83,39 @@ public class SlappyDpsTests
         var frozen = new SlappyPlayback(Frame(1), Frame(1));
         var paused = sample with { Slappy = pair with {
             Self = freezeSelf ? frozen : pair.Self, Other = freezeOther ? frozen : pair.Other } };
-        for (var i = 0; i < 20; i++) r.Engine.Sample(r.Now.AddSeconds(i), i == 9 ? paused : sample);
-        Assert.Equal(0, r.Save.Xp);
-        r.Engine.Sample(r.Now.AddSeconds(20), sample);
-        Assert.True(r.Save.Xp > 0);
+        r.Engine.Sample(r.Now, paused);
+        r.Save.SeenActs.Add(r.Engine.Status.Act!.Key);
+        r.Save.SeenPartners.Add(r.Bob.Key);
+        r.Save.Goals.Achievements.Add("first_taste");
+        for (var i = 1; i <= 10; i++) r.Engine.Sample(r.Now.AddSeconds(i), paused);
+        Assert.Equal(3, r.Save.Xp, 6);
+        Assert.Equal(0.5, r.Engine.Status.Factors.SlappyDps);
+        Assert.False(r.Engine.IsSolo);
+        for (var i = 11; i <= 20; i++) r.Engine.Sample(r.Now.AddSeconds(i), sample);
+        Assert.Equal(9, r.Save.Xp, 6);
+        Assert.Equal(1, r.Engine.Status.Factors.SlappyDps);
     }
 
     [Fact]
-    public void InactiveDpsDoesNotOverrideAnOrdinaryDuo()
+    public void MissingTimelinesHalveOnlyPeriodicXp()
+    {
+        var r = new EngineRig();
+        var full = new EngineRig();
+        var sample = Dps(r);
+        sample = sample with { Slappy = new SlappyScene(sample.Visible[0], default, default) };
+        var playing = Dps(full);
+        for (var i = 0; i <= 10; i++)
+        {
+            r.Engine.Sample(r.Now.AddSeconds(i), sample);
+            full.Engine.Sample(full.Now.AddSeconds(i), playing);
+        }
+        Assert.Equal(3, full.Engine.Status.LastTickXp - r.Engine.Status.LastTickXp, 6);
+        Assert.Equal(full.Save.Arousal, r.Save.Arousal);
+        Assert.Equal(full.Save.Wallet.Sins, r.Save.Wallet.Sins);
+    }
+
+    [Fact]
+    public void HalfRateDpsDoesNotOverrideAnOrdinaryDuo()
     {
         var r = new EngineRig();
         var sample = Dps(r);
@@ -100,6 +125,7 @@ public class SlappyDpsTests
         for (var i = 0; i <= 10; i++) r.Engine.Sample(r.Now.AddSeconds(i), sample);
         Assert.True(r.Save.Xp > 0);
         Assert.Equal(other.Key, r.Engine.Status.Partner!.Key);
+        Assert.Equal(1, r.Engine.Status.Factors.SlappyDps);
     }
 
     [Fact]

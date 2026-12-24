@@ -349,14 +349,8 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         var inRange = sample.Visible.Where(v => v.Distance <= balance.SceneRangeYalms && v.Tag.Pose is not null).ToList();
         VisiblePlayer? nearest = inRange.Count > 0 ? inRange.MinBy(v => v.Distance)
             : sample.Visible.Count > 0 ? sample.Visible.MinBy(v => v.Distance) : null;
-        // DPS confirms this particular partner without requiring either player to declare an emote.
-        var dps = sample.Slappy is { Playing: true, Partner: var peer }
-            && peer.Distance <= balance.SceneRangeYalms && sample.Visible.Contains(peer);
-        if (dps) nearest = sample.Slappy?.Partner;
-        var act = sample.OwnAct ?? (dps ? slappyAct : null);
-        nearestInRange = nearest is { } n && n.Distance <= balance.SceneRangeYalms ? n.Player : null;
-
-        var (failure, isSolo) = SceneCheck.Check(new SceneInput(
+        var act = sample.OwnAct;
+        var input = new SceneInput(
             save.Paused,
             act is not null,
             nearest is not null,
@@ -367,7 +361,23 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             save.Hidden,
             act is null && sample.Excluded is not null,
             act?.Solo == true,
-            SoloBook.SecondsLeft(save, now, ModifierBook.For(save)) > 0, SlappyDps: dps), balance.SceneRangeYalms);
+            SoloBook.SecondsLeft(save, now, ModifierBook.For(save)) > 0);
+        var (failure, isSolo) = SceneCheck.Check(input, balance.SceneRangeYalms);
+
+        // A playing DPS pair takes priority. Half-rate DPS only replaces a failed or solo check.
+        var halfDps = false;
+        if (sample.Slappy is { } dps && (dps.Playing || failure != SceneFailure.None || isSolo)
+            && dps.Partner.Distance <= balance.SceneRangeYalms && sample.Visible.Contains(dps.Partner))
+        {
+            nearest = dps.Partner;
+            act ??= slappyAct;
+            halfDps = !dps.Playing;
+            (failure, isSolo) = SceneCheck.Check(input with
+            {
+                HasKnownAct = true, PartnerLoaded = true, Distance = dps.Partner.Distance, SlappyDps = true,
+            }, balance.SceneRangeYalms);
+        }
+        nearestInRange = nearest is { } n && n.Distance <= balance.SceneRangeYalms ? n.Player : null;
 
         verified = failure == SceneFailure.None;
         solo = verified && isSolo;
@@ -433,7 +443,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         if (verified && !solo) contactTally.Add(sample.Contact);
         else contactTally.Reset();
         if (ticker.Sample(now, verified, solo ? SoloRules.TickerKey : partner?.Key, act?.Key, balance.TickSeconds))
-            AwardTick(now, act!, partner, fatigue);
+            AwardTick(now, act!, partner, fatigue, halfDps);
 
         if (dirty && (now - lastSave).TotalSeconds >= balance.SaveIntervalSeconds)
         {
@@ -688,7 +698,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     }
 
     /// <paramref name="partner"/> is null for a solo tick.
-    private void AwardTick(DateTime now, ActEntry act, PeerRecord? partner, double fatigue)
+    private void AwardTick(DateTime now, ActEntry act, PeerRecord? partner, double fatigue, bool halfDps)
     {
         lastTickPartner = partner?.Key;
         if (partner is not null) lastTickWith[partner.Key] = now;
@@ -714,6 +724,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
                     : Progression.MarkedFactor(layersWorn, balance, title.MarkedCap, title.MarkedPerLayer),
                 Solo = partner is null ? SoloRules.TickXp * title.SoloTickXp : 1,
                 Indulgence = Indulgences.Factor(save.IndulgenceRank),
+                SlappyDps = halfDps ? 0.5 : 1,
             };
         var xp = balance.TickXp * lastFactors.Total;
         if (partner is not null && save.SeenPartners.Add(partner.Key)) xp += balance.FirstPartnerXp * title.FirstPartnerXp;

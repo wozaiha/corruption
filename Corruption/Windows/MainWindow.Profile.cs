@@ -138,6 +138,7 @@ public sealed partial class MainWindow
 
         var perTick = balance.TickXp * factors.Total * (save.Setup?.XpMultiplier ?? 1);
         Theme.Pill($"每次结算 {perTick:0.#} 经验", Theme.Pink);
+        if (factors.SlappyDps < 1) Theme.NextPill("Slappy DPS ×0.5", Theme.Warning);
         Bonus("你的阶段", factors.Level, Theme.Violet);
         Bonus("伴侣的阶段", factors.Partner, Theme.PinkSoft);
         Bonus(status.Watchers == 1 ? "1 人旁观" : $"{status.Watchers} 人旁观", factors.Watchers, Theme.Pink);
