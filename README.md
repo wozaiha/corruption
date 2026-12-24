@@ -1,4 +1,55 @@
-# Corruption
+# Corruption 中文版
+
+**仅限 18 岁以上玩家使用。** 本仓库基于 [RaylaPetal/Corruption](https://github.com/RaylaPetal/corruption)，在 `zh-cn` 分支维护中文界面、提示、状态描述和以下新增功能。
+
+## 安装中文版
+
+1. 在游戏中输入 `/xlsettings`，打开「实验性功能」，将下面的地址添加到「自定义插件仓库」并保存。
+
+   ```text
+   https://raw.githubusercontent.com/wozaiha/corruption/zh-cn/repo.json
+   ```
+
+2. 输入 `/xlplugins`，搜索并安装 **Corruption**。中文界面默认生效，无需切换语言。
+3. 输入 `/corr` 完成角色设置。普通动作在「动作」页勾选对应的 Penumbra 模组。双人互动需要双方安装 Corruption、Penumbra 和 SimpleHeels，并通过 Lightless 等服务互相同步。
+
+也可以从 [中文版发布页](https://github.com/wozaiha/corruption/releases/latest) 下载 `Corruption.zip`。遇到中文版特有的问题，请在[本仓库提交反馈](https://github.com/wozaiha/corruption/issues)。
+
+## 中文版新增功能
+
+以下路径均从 `/corr` 主窗口开始。**Slappy 动作计数、Slappy Cum 联动和本场持续同步可以独立使用**。只想与搭档持续同步时，无需安装 Slappy。
+
+### 将 Slappy DPS 互动计入双人收益
+
+在 [SlappyGrabby](https://github.com/CandyAppleUwU/SlappyGrabby) 中启用 DPS，再到 **动作 → Slappy DPS互动视为计数** 勾选此项。默认关闭，设置只影响本机。双方都想通过 DPS 获得收益时，请各自开启。
+
+- 与搭档保持在 3 码内，确认「附近」页能识别对方。双方都要使用 Corruption，并且本机要检测到两人都在播放有效动画。
+- 符合条件的 DPS 互动无需再逐个勾选动作模组，沿用普通双人场景的经验和加成规则。两种识别方式同时命中时只结算一次。
+- 仅打开 DPS 开关、普通待机、原版静止姿势或任一方暂停播放，都不会触发 DPS 计数。普通动作仍按「动作」页的选择独立判定。
+
+### 本场持续同步高潮
+
+1. 双方更新至中文版 **0.4.2.4 或更高版本**，在 **设置 → 同时高潮** 确认已勾选「允许伴侣提出同时高潮请求」（默认开启）。
+2. 进入双人场景后，从 **个人资料 → 场景卡片 → 本场持续同步** 发出邀请，也可点击 HUD 上的「持续」。搭档点击「同意本场同步」或输入 `/corr together` 接受。
+3. 首次按发起方的「请求倒计时」执行，可选 10、20 或 30 秒，默认 20 秒。之后只要任一方兴奋度达到 100，且双方均满足高潮条件，就会自动开始 **3 秒倒计时**，无需再次邀请。
+
+先达到 100 的一方会保持满值，等待搭档就绪。**等待不限时**，场景满足计数条件时经验照常结算。任何一方都可点击「结束本场同步」或输入 `/corr together` 取消。暂停、隐藏、更换搭档、场景结束或持续断联也会解除同步。
+
+只想同步一次时，点击旁边的「同时高潮」即可。没有待处理邀请或进行中的同步时，`/corr together` 发起的也是单次邀请。
+
+### 自身高潮时触发 Slappy Cum
+
+在 **设置 → 同时高潮 → 自身高潮时同步触发 Slappy Cum** 勾选此项，默认关闭。启用 Slappy 后，自己的角色高潮时会在本机执行 `/slappy cum`，单人场景也生效。合影模式下不会执行。
+
+如果希望两边都触发，请双方各自开启此项，再使用「同时高潮」或「本场持续同步」。仅一方开启时，只有该方执行命令。
+
+### Moodles 中文状态与图标
+
+安装并启用 Moodles，在 **设置 → Moodles → 在角色身上显示状态** 勾选此项，默认关闭。中文版按图标 ID 匹配状态图标，避免因客户端语言不同而找不到图标，无需手动填写 ID。
+
+---
+
+## 上游功能概览（English）
 
 **A lewd levelling plugin for FINAL FANTASY XIV. 18+ only.**
 
@@ -8,23 +59,12 @@ No server, no accounts, no pairing codes. Everything stays on your own PC.
 
 ---
 
-## Installing
-
-1. In game, type `/xlsettings` and open **Experimental**.
-2. Under **Custom Plugin Repositories**, add this URL and save:
-   ```
-   https://raw.githubusercontent.com/RaylaPetal/corruption/main/repo.json
-   ```
-3. Open `/xlplugins` and install **Corruption**.
-
-**You'll also need:** Penumbra, SimpleHeels, and a sync service such as Lightless. Your partner needs Corruption too, and you need to be synced with each other.
-
 **Nice to have:** [Cummy](https://github.com/RaylaPetal/cummy) (add `https://raw.githubusercontent.com/RaylaPetal/cummy/main/repo.json`), Glamourer, Moodles and Intiface Central.
 
 ## Getting started
 
 1. Log in. A welcome window walks you through setup: difficulty, personality, anatomy and what you'd like to show.
-2. Open `/corr`, go to **Acts**, and tick the Penumbra mods whose animations should count.
+2. Open `/corr`, go to **动作 (Acts)**, and tick the Penumbra mods whose animations should count.
 3. Find a partner with Corruption, stand within 3 yalms of each other, and play your animations.
 4. Watch the HUD fill up. It tells you if something's missing.
 
@@ -82,7 +122,7 @@ Your animations don't need to match. Each of you just plays something from your 
 | `/corr` | Open the main window |
 | `/corr climax` | Climax by hand (70+ arousal) |
 | `/corr close` | Tell your partner you're close |
-| `/corr together` | Ask your partner to finish together |
+| `/corr together` | Send a one-time invitation, accept an incoming invitation, or cancel the current request or sync |
 | `/corr hud` | Show or hide the HUD |
 | `/corr plate` | Show or hide your nameplate text |
 | `/corr hide` | Hide from other players (scenes stop) |
@@ -102,7 +142,7 @@ Your animations don't need to match. Each of you just plays something from your 
 
 ## Help and support
 
-Found a bug or need a hand? [Open an issue](https://github.com/RaylaPetal/corruption/issues) or message `raylapetal` on Discord. The **?** button in the main window has both.
+For upstream support, [open an issue](https://github.com/RaylaPetal/corruption/issues) or message `raylapetal` on Discord. The **?** button in the main window has both.
 
 Enjoying Corruption? You can support it on [Ko-fi](https://ko-fi.com/raylapetal) or [Patreon](https://www.patreon.com/cw/RaylaPetal). 💜
 
@@ -117,13 +157,14 @@ Enjoying Corruption? You can support it on [Ko-fi](https://ko-fi.com/raylapetal)
 
 **Building:**
 ```
-git clone --recursive <this repo>
+git clone --recursive --branch zh-cn https://github.com/wozaiha/corruption.git
+cd corruption
 dotnet build Corruption.slnx
 dotnet test --project Corruption.Tests/Corruption.Tests.csproj
 ```
-Needs the .NET 10 SDK and Dalamud installed once. A Debug build loaded as a dev plugin has a **Debug** tab with a simulated partner.
+Needs the .NET 10 SDK and Dalamud installed once.
 
-**Releasing:** bump `<Version>` in `Corruption/Corruption.csproj`, commit to `main`, and push a matching tag (`v0.1.1.0`). The workflow builds, tests, publishes and updates `repo.json`. A tag ending in `-testing` publishes a testing build only.
+**中文版发布流程** 由 [GitHub Actions](.github/workflows/build.yml) 在 `zh-cn` 分支上执行。推送代码或手动运行工作流后，构建和测试通过即可发布，自动更新 `repo.json`，保留最近 5 个中文版正式发布。仅修改 `repo.json` 的推送不会触发构建。版本号前三段取自 `Corruption/Corruption.csproj`，第四段由工作流运行编号生成。
 
 </details>
 
