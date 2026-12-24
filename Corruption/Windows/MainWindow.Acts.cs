@@ -20,7 +20,7 @@ public sealed partial class MainWindow
             acts.Save();
         }
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("双方都需使用 Corruption。能读取对方的 Corruption 标签时，范围内的 Slappy DPS 互动可替代动画识别，不重复计数。");
+            ImGui.SetTooltip("双方都需使用 Corruption。范围内的 Slappy DPS 互动仅在双方动画都在播放时计数。普通待机、原版静止姿势或任一方暂停均不计入 DPS 收益。与普通动画不重复计数。");
 
         if (!penumbra.IsAvailable)
         {

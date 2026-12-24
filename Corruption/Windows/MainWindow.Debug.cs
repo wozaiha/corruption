@@ -26,6 +26,11 @@ public sealed partial class MainWindow
 
     private void DrawDebug(SceneEngine engine)
     {
+        DrawSlappyDps(engine);
+        ImGuiHelpers.ScaledDummy(4f);
+        DrawLockedProfile(engine);
+        DrawDebugProgress(engine);
+        ImGuiHelpers.ScaledDummy(4f);
         DrawDetectionSpike();
         ImGuiHelpers.ScaledDummy(4f);
         DrawSimulator(engine);
@@ -35,6 +40,112 @@ public sealed partial class MainWindow
         DrawStatusIconBrowser();
         ImGuiHelpers.ScaledDummy(4f);
         DrawApiSelfTest();
+    }
+
+    private ProfileSetup? debugProfileSource;
+    private int debugDifficulty, debugDecay;
+    private string? debugPersonality;
+    private readonly string?[] debugTraits = new string?[PersonaCatalog.MaxTraits];
+
+    private void DrawLockedProfile(SceneEngine engine)
+    {
+        if (!ImGui.CollapsingHeader("修改已锁定的角色资料")) return;
+        var save = engine.Save;
+        if (save.Setup is not { } setup)
+        {
+            Theme.MutedText("请先完成角色资料设置。");
+            return;
+        }
+
+        // Keep edits separate from the save, and never carry them across characters or resets.
+        if (debugProfileSource != setup)
+        {
+            debugProfileSource = setup;
+            debugDifficulty = (int)setup.Difficulty;
+            debugDecay = (int)setup.Decay;
+            debugPersonality = setup.Personality;
+            for (var i = 0; i < debugTraits.Length; i++) debugTraits[i] = setup.Traits.ElementAtOrDefault(i);
+        }
+
+        ImGui.TextUnformatted("难度");
+        Theme.Choice("debugDifficulty", WelcomeWindow.DifficultyNames, ref debugDifficulty);
+        Theme.MutedText(ProfileSetup.Describe((Difficulty)debugDifficulty));
+        ImGui.TextUnformatted("衰减");
+        Theme.Choice("debugDecay", WelcomeWindow.DecayNames, ref debugDecay);
+        Theme.MutedWrapped(ProfileSetup.Describe((DecayMode)debugDecay));
+
+        if (ImGui.BeginCombo("性格##debug", PersonaCatalog.FindPersonality(debugPersonality)?.Name ?? "请选择"))
+        {
+            foreach (var p in PersonaCatalog.Personalities)
+                if (ImGui.Selectable(p.Name, p.Id == debugPersonality)) debugPersonality = p.Id;
+            ImGui.EndCombo();
+        }
+        if (PersonaCatalog.FindPersonality(debugPersonality) is { } personality)
+            Theme.MutedWrapped(personality.Upside.Length == 0 ? "无加成，无惩罚" : $"{personality.Upside}。{personality.Downside}。");
+
+        for (var i = 0; i < PersonaCatalog.MaxTraits; i++)
+        {
+            var selected = PersonaCatalog.FindTrait(debugTraits[i]);
+            if (ImGui.BeginCombo($"特质 {i + 1}##debug", selected?.Name ?? "无"))
+            {
+                if (ImGui.Selectable("无", selected is null)) debugTraits[i] = null;
+                foreach (var t in PersonaCatalog.Traits)
+                {
+                    if (t.Id != selected?.Id && debugTraits.Contains(t.Id)) continue;
+                    if (ImGui.Selectable(t.Name, t.Id == selected?.Id)) debugTraits[i] = t.Id;
+                }
+                ImGui.EndCombo();
+            }
+            if (selected is null) continue;
+            Theme.MutedWrapped($"{selected.Upside}。{selected.Downside}。");
+            if (!PersonaBook.IsActive(save, selected))
+                ImGui.TextColored(Theme.Warning, selected.Role == ItemRole.Carry ? "需开启可怀孕角色" : "需开启可使人受孕角色");
+        }
+
+        var traits = debugTraits.OfType<string>().ToList();
+        var changed = debugDifficulty != (int)setup.Difficulty || debugDecay != (int)setup.Decay
+            || debugPersonality != setup.Personality || !traits.SequenceEqual(setup.Traits);
+        var refusal = PersonaBook.Refusal(debugPersonality, traits);
+        if (refusal != null) ImGui.TextColored(Theme.Warning, refusal);
+        ImGui.BeginDisabled(!changed || refusal != null);
+        if (ImGui.Button("应用并保存##debugProfile"))
+        {
+            // A shorter grace period must not retroactively charge days under the old rule.
+            if (setup.Decay != (DecayMode)debugDecay) save.FadedThroughUtc = DateTime.UtcNow;
+            setup.Difficulty = (Difficulty)debugDifficulty;
+            setup.Decay = (DecayMode)debugDecay;
+            setup.Personality = debugPersonality;
+            setup.Traits = traits;
+            engine.Flush();
+        }
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        if (ImGui.Button("撤销修改##debugProfile")) debugProfileSource = null;
+    }
+
+    private void DrawSlappyDps(SceneEngine engine)
+    {
+        scene.DebugSlappyRequested = true;
+        Theme.Heading(FontAwesomeIcon.Plug, "Slappy DPS");
+        Theme.MutedWrapped($"互动状态：{scene.DebugSlappyStatus}");
+        var dps = scene.DebugSlappyPartner;
+        var partner = dps?.Partner;
+        if (dps is { } pair)
+        {
+            Theme.MutedWrapped($"自己：{pair.Self.Describe()}");
+            Theme.MutedWrapped($"搭档：{pair.Other.Describe()}");
+        }
+        Theme.MutedWrapped(partner is { } peer
+            ? $"匹配搭档：{peer.Player.Key}（距离 {peer.Distance:0.00} 星码，等级 {peer.Tag.Level}）"
+            : $"匹配搭档：无（需在 {balance.SceneRangeYalms:0.#} 星码内且能读取 Corruption 标签）");
+        var result = !acts.File.CountSlappyDps ? "计数选项已关闭"
+            : partner is null ? "未匹配到有效搭档"
+            : dps is not { Playing: true } ? "需双方动画同时播放"
+            : engine.Exclusion == Exclusion.Unreadable ? "无法读取当前角色"
+            : engine.IsVerified && !engine.IsSolo && engine.Status.Partner?.Key == partner.Value.Player.Key ? "正在按双人场景计时"
+            : engine.IsVerified ? "等待下一次检测"
+            : SceneCheck.Describe(engine.Status.Failure);
+        Theme.MutedWrapped($"DPS 计数：{result}");
     }
 
     // ── 插件 API 自检 ────────────────────────────────────────────────
@@ -245,7 +356,7 @@ public sealed partial class MainWindow
         ImGui.SetNextItemWidth(160 * Scale);
         var level = tag.Level;
         if (ImGui.SliderInt("等级", ref level, 1, 100)) tag = tag with { Level = level };
-        if (ImGui.Button("高潮")) tag = tag with { ClimaxCount = tag.ClimaxCount + 1, Arousal = 20 };
+        if (ImGui.Button("高潮##simulator")) tag = tag with { ClimaxCount = tag.ClimaxCount + 1, Arousal = 20 };
         ImGui.SameLine();
         if (ImGui.Button("通过 Cummy 给自己添加一层")) scene.DebugLayerMe();
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("通过 Cummy API 3 在随机部位实际添加一层，不获得经验。要测试经验收益，请点击模拟搭档的“高潮”按钮。");
@@ -256,9 +367,9 @@ public sealed partial class MainWindow
         DrawSimulatedSignal(engine);
         DrawSimulatedLanding(engine);
 
-        if (ImGui.Button("兴奋度 +10")) engine.Save.Arousal = Math.Min(99, engine.Save.Arousal + 10);
+        if (ImGui.Button("兴奋度 +10##simulator")) engine.DebugSetArousal(Math.Min(99, engine.Save.Arousal + 10), DateTime.UtcNow);
         ImGui.SameLine();
-        if (ImGui.Button("升至 100 级")) engine.Save.Level = 100;
+        if (ImGui.Button($"升至 {balance.LevelCap} 级")) engine.DebugSetLevel(balance.LevelCap);
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("用于测试转生，会修改真实存档。");
         DrawSimulatedExtra(engine);
 

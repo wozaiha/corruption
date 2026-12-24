@@ -26,16 +26,94 @@ public class SlappyDpsTests
     public void OptInAndLivePeersOnly()
     {
         Assert.False(JsonSerializer.Deserialize<ActsFile>("{}")!.CountSlappyDps);
-        Assert.Null(SlappyDps.Partners(new object(), 1));
+        Assert.Null(SlappyDps.Partners(new object(), 1, out var readable));
+        Assert.False(readable);
         var slappy = new Slappy();
-        Assert.Equal(new nint[] { 2, 4 }, SlappyDps.Partners(slappy, 1)!.Order());
-        Assert.Null(SlappyDps.Partners(slappy, 7));
+        Assert.Equal(new nint[] { 2, 4 }, SlappyDps.Partners(slappy, 1, out readable)!.Order());
+        Assert.True(readable);
+        Assert.Null(SlappyDps.Partners(slappy, 7, out readable));
+        Assert.True(readable);
+        Assert.Empty(SlappyDps.Partners(slappy, 6, out readable)!);
+        Assert.True(readable);
     }
+
+    private static SlappyFrame Frame(float time) => new("emote/j_pose01_loop", "mod.pap", time, 2, true);
 
     private static SceneSample Dps(EngineRig r, double distance = 1)
     {
         var bob = new VisiblePlayer(r.Bob, distance, null, r.BobTag with { Pose = null });
-        return new(null, null, default, [bob], SlappyPartner: bob);
+        var playing = new SlappyPlayback(Frame(0.2f), Frame(0.5f));
+        return new(null, null, default, [bob], Slappy: new SlappyScene(bob, playing, playing));
+    }
+
+    [Theory]
+    [InlineData("resident/idle", false, false, false)]
+    [InlineData("resident/idle", true, false, false)]
+    [InlineData("resident/idle", true, true, true)]
+    [InlineData("move/run", true, false, false)]
+    [InlineData("emote/jmn_loop", false, false, false)]
+    [InlineData("emote/s_pose01_loop", false, false, false)]
+    [InlineData("emote/bed_liedown", false, false, false)]
+    [InlineData("emote/j_pose01_loop", true, false, true)]
+    [InlineData("emote/dance12_loop", false, false, true)]
+    public void FiltersIdleAndOriginalPoses(string key, bool redirected, bool held, bool expected)
+        => Assert.Equal(expected, SlappyFrame.IsAnimation(key, redirected, held));
+
+    [Fact]
+    public void PlaybackRequiresTwoReadableSamplesOfTheSameAnimation()
+    {
+        Assert.Null(SlappyFrame.Read(new object(), 1));
+        Assert.True(new SlappyPlayback(Frame(1.9f), Frame(0.2f)).Playing);
+        Assert.False(new SlappyPlayback(Frame(2), Frame(0)).Playing);
+        Assert.False(new SlappyPlayback(null, Frame(1)).Playing);
+        Assert.False(new SlappyPlayback(Frame(0), null).Playing);
+        Assert.False(new SlappyPlayback(Frame(0), Frame(1) with { File = "other.pap" }).Playing);
+        Assert.False(new SlappyPlayback(Frame(0), Frame(1) with { Eligible = false }).Playing);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void PausedTimelineOnEitherSideStopsDps(bool freezeSelf, bool freezeOther)
+    {
+        var r = new EngineRig();
+        var sample = Dps(r);
+        var pair = sample.Slappy!.Value;
+        var frozen = new SlappyPlayback(Frame(1), Frame(1));
+        var paused = sample with { Slappy = pair with {
+            Self = freezeSelf ? frozen : pair.Self, Other = freezeOther ? frozen : pair.Other } };
+        for (var i = 0; i < 20; i++) r.Engine.Sample(r.Now.AddSeconds(i), i == 9 ? paused : sample);
+        Assert.Equal(0, r.Save.Xp);
+        r.Engine.Sample(r.Now.AddSeconds(20), sample);
+        Assert.True(r.Save.Xp > 0);
+    }
+
+    [Fact]
+    public void InactiveDpsDoesNotOverrideAnOrdinaryDuo()
+    {
+        var r = new EngineRig();
+        var sample = Dps(r);
+        var other = new PeerRecord { Name = "Other", World = "W" };
+        sample = sample with { OwnAct = r.Act, Slappy = sample.Slappy!.Value with { Self = default },
+            Visible = [.. sample.Visible, new VisiblePlayer(other, 2, r.BobSeenPose, r.BobTag)] };
+        for (var i = 0; i <= 10; i++) r.Engine.Sample(r.Now.AddSeconds(i), sample);
+        Assert.True(r.Save.Xp > 0);
+        Assert.Equal(other.Key, r.Engine.Status.Partner!.Key);
+    }
+
+    [Fact]
+    public void SwitchingDpsPartnerRestartsTheTick()
+    {
+        var r = new EngineRig();
+        var sample = Dps(r);
+        var pair = sample.Slappy!.Value;
+        var next = pair.Partner with { Player = new PeerRecord { Name = "Other", World = "W" } };
+        var changed = sample with { Visible = [next], Slappy = pair with { Partner = next } };
+        for (var i = 0; i < 19; i++) r.Engine.Sample(r.Now.AddSeconds(i), i < 9 ? sample : changed);
+        Assert.Equal(0, r.Save.Xp);
+        r.Engine.Sample(r.Now.AddSeconds(19), changed);
+        Assert.True(r.Save.Xp > 0);
     }
 
     [Fact]
@@ -50,7 +128,7 @@ public class SlappyDpsTests
     }
 
     [Fact]
-    public void StationaryTaggedPartnerEarnsDuoOnlyAfterContinuousDps()
+    public void PlayingTaggedPartnerEarnsDuoOnlyAfterContinuousDps()
     {
         var r = new EngineRig();
         var sample = Dps(r);
@@ -59,12 +137,12 @@ public class SlappyDpsTests
         r.Save.SeenPartners.Add(r.Bob.Key);
         r.Save.Goals.Achievements.Add("first_taste");
         for (var i = 1; i <= 20; i++)
-            r.Engine.Sample(r.Now.AddSeconds(i), i == 9 ? sample with { SlappyPartner = null } : sample);
+            r.Engine.Sample(r.Now.AddSeconds(i), i == 9 ? sample with { Slappy = null } : sample);
         Assert.Equal(6, r.Save.Xp, 6);
         Assert.False(r.Engine.IsSolo);
         Assert.Equal(r.Bob.Key, r.Engine.Status.Partner!.Key);
         Assert.Null(r.Host.LastTag!.Value.Pose);
-        r.Engine.Sample(r.Now.AddSeconds(21), sample with { SlappyPartner = null });
+        r.Engine.Sample(r.Now.AddSeconds(21), sample with { Slappy = null });
         Assert.False(r.Engine.IsVerified);
     }
 

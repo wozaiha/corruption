@@ -8,13 +8,15 @@ namespace Corruption.Core;
 public static class SlappyDps
 {
     // GrabbySlappy 0.1.1885: dpsNow contains (From, On, Which, Hole), including local actors and spectators' links.
-    public static HashSet<nint>? Partners(object plugin, nint self)
+    public static HashSet<nint>? Partners(object plugin, nint self, out bool readable)
     {
+        readable = false;
         const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
         var type = plugin.GetType();
         if (self == 0 || type.GetField("dpsNow", fields)?.GetValue(plugin) is not Array links ||
             type.GetField("remotes", fields)?.GetValue(plugin) is not IDictionary remotes) return null;
 
+        readable = true;
         HashSet<nint>? others = null;
         foreach (var link in links)
         {

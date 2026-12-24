@@ -102,13 +102,13 @@ public readonly record struct VisiblePlayer(PeerRecord Player, double Distance, 
 /// <param name="PartSizes">From Cummy version 5: each part's stage count. Null below it.</param>
 /// <param name="Creampies">From Cummy version 6: seconds left per dripping hole ("pussy", "ass"). Null below it.</param>
 /// <param name="Contact">What this character and their scene partner are doing with each other.</param>
-/// <param name="SlappyPartner">Nearest active DPS partner among visible Corruption players.</param>
+/// <param name="Slappy">DPS partner and both local playback samples.</param>
 /// <param name="Exclusion">Whether the local character is left out. Excluded players never get into Visible.</param>
 public readonly record struct SceneSample(ActEntry? OwnAct, PoseKey? OwnPose, Vector3 OwnPosition, IReadOnlyList<VisiblePlayer> Visible, int Watchers = 0,
     int LayersWorn = 0, string? SelfKey = null, ActEntry? Excluded = null, IReadOnlyDictionary<string, int>? Stages = null,
     IReadOnlyCollection<string>? Blocked = null, IReadOnlyDictionary<string, int>? PartSizes = null,
     IReadOnlyDictionary<string, int>? Creampies = null, Exclusion Exclusion = Exclusion.None,
-    ContactState Contact = default, VisiblePlayer? SlappyPartner = null);
+    ContactState Contact = default, SlappyScene? Slappy = null);
 
 public enum SceneState { Idle, Waiting, Earning, Paused }
 
@@ -346,8 +346,9 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         VisiblePlayer? nearest = inRange.Count > 0 ? inRange.MinBy(v => v.Distance)
             : sample.Visible.Count > 0 ? sample.Visible.MinBy(v => v.Distance) : null;
         // DPS confirms this particular partner without requiring either player to declare an emote.
-        var dps = sample.SlappyPartner is { } peer && peer.Distance <= balance.SceneRangeYalms && sample.Visible.Contains(peer);
-        if (dps) nearest = sample.SlappyPartner;
+        var dps = sample.Slappy is { Playing: true, Partner: var peer }
+            && peer.Distance <= balance.SceneRangeYalms && sample.Visible.Contains(peer);
+        if (dps) nearest = sample.Slappy?.Partner;
         var act = sample.OwnAct ?? (dps ? slappyAct : null);
         nearestInRange = nearest is { } n && n.Distance <= balance.SceneRangeYalms ? n.Player : null;
 

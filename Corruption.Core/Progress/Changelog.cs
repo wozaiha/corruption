@@ -9,6 +9,10 @@ public static class Changelog
 {
     public static readonly IReadOnlyList<ChangelogEntry> Entries =
     [
+        new("0.4.2.3",
+        [
+            "开启“Slappy DPS互动视为计数”后，只有在本机检测到双方都在播放有效动画时，DPS 互动才会计入双人收益。普通待机、原版静止姿势和暂停的动画不计入 DPS 收益。普通动画仍按原有规则独立判断，两种方式不会重复结算。",
+        ]),
         new("0.4.1.0",
         [
             "羁绊：现在可同时与最多 3 名玩家缔结羁绊。每段羁绊按共同互动时长独立升级，效果仅对对应伴侣生效。原有羁绊等级保留。旧版本只能识别第一段羁绊，其他伴侣请同步更新，以免羁绊被解除。",

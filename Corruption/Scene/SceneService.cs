@@ -142,7 +142,13 @@ public sealed class SceneService : IDisposable, IEngineHost
             contact.Update(now, current);
             bridges.UpdateToys(now, current, contact.State);
         }
-        if (now < nextSample) return;
+        if (now < nextSample)
+        {
+            if (slappyPending.Count > 0 && (nextSample - now).TotalMilliseconds <= 317)
+                ProbeSlappy();
+            return;
+        }
+        slappyPending.Clear();
         nextSample = now + SampleInterval;
 
         penumbra.Refresh();
@@ -232,6 +238,7 @@ public sealed class SceneService : IDisposable, IEngineHost
 
         Engine?.Flush();
         bridges.EndSession();
+        slappyFrames.Clear();
         contentId = id;
         Engine = null;
         ScreenCleared = false;
@@ -260,19 +267,55 @@ public sealed class SceneService : IDisposable, IEngineHost
 
     private ICallGateSubscriber<bool>? slappyEnabled, dpsEnabled;
 
-    private HashSet<nint>? SlappyPartners(nint self)
+    // Sample between scene checks so a one-second loop cannot look frozen at every tick.
+    private readonly List<(ushort Index, nint Address, uint Entity)> slappyPending = [];
+    private readonly Dictionary<(nint Address, uint Entity), SlappyFrame?> slappyFrames = new();
+
+    private static object? SlappyPlugin() =>
+        Plugin.CommandManager.Commands.TryGetValue("/slappy", out var command)
+        && command.Handler.Target is { } plugin && plugin.GetType().FullName == "GrabbySlappy.Plugin" ? plugin : null;
+
+    private void ProbeSlappy()
     {
-        if (!acts.File.CountSlappyDps || Plugin.ClientState.IsGPosing) return null;
+        if (!Plugin.ClientState.IsGPosing && SlappyPlugin() is { } plugin)
+            foreach (var (index, address, entity) in slappyPending)
+                if (Plugin.ObjectTable[index] is IPlayerCharacter pc && pc.Address == address && pc.EntityId == entity)
+                    slappyFrames[(address, entity)] = SlappyFrame.Read(plugin, pc.Address);
+        slappyPending.Clear();
+    }
+
+    private SlappyPlayback Playback(object plugin, IPlayerCharacter actor)
+    {
+        slappyPending.Add((actor.ObjectIndex, actor.Address, actor.EntityId));
+        return new(slappyFrames.GetValueOrDefault((actor.Address, actor.EntityId)), SlappyFrame.Read(plugin, actor.Address));
+    }
+
+    private HashSet<nint>? SlappyPartners(nint self, out string status, out object? plugin)
+    {
+        plugin = null;
+        status = "合影模式下暂停检测";
+        if (Plugin.ClientState.IsGPosing) return null;
+        status = "未找到 Slappy 插件";
         try
         {
-            if (!Plugin.CommandManager.Commands.TryGetValue("/slappy", out var command)
-                || command.Handler.Target is not { } plugin || plugin.GetType().FullName != "GrabbySlappy.Plugin") return null;
+            plugin = SlappyPlugin();
+            if (plugin is null) return null;
             slappyEnabled ??= Plugin.PluginInterface.GetIpcSubscriber<bool>("GrabbySlappy.IsEnabled");
             dpsEnabled ??= Plugin.PluginInterface.GetIpcSubscriber<bool>("GrabbySlappy.Dps.IsOn");
-            return slappyEnabled.InvokeFunc() && dpsEnabled.InvokeFunc() ? SlappyDps.Partners(plugin, self) : null;
+            status = "Slappy 已关闭";
+            if (!slappyEnabled.InvokeFunc()) return null;
+            status = "Slappy 已开启，DPS 已关闭";
+            if (!dpsEnabled.InvokeFunc()) return null;
+            var partners = SlappyDps.Partners(plugin, self, out var readable);
+            status = !readable ? "无法读取 Slappy 互动数据，请检查版本兼容性"
+                : partners is null ? "DPS 已开启，当前没有参与互动"
+                : partners.Count == 0 ? "检测到互动，未匹配到同步玩家"
+                : "正在进行 DPS 互动";
+            return partners;
         }
         catch (Exception)
         {
+            status = "读取 Slappy 接口或互动数据失败";
             // Slappy is optional and its private fields can change. Keep ordinary detection working.
             return null;
         }
@@ -281,10 +324,19 @@ public sealed class SceneService : IDisposable, IEngineHost
     /// Every nearby player with a Corruption tag, except those Corruption leaves out: everything that looks at who's
     /// nearby starts here, so nothing further on has to check again. Reading a tag only touches this client's SimpleHeels, so it costs no
     /// traffic. Tags are limited to what's close enough to matter.
-    private List<(uint EntityId, VisiblePlayer Player)> ReadNearby(IPlayerCharacter me, out VisiblePlayer? slappyPartner)
+    private List<(uint EntityId, VisiblePlayer Player)> ReadNearby(IPlayerCharacter me, out SlappyScene? slappyPartner)
     {
         slappyPartner = null;
-        var partners = SlappyPartners(me.Address);
+        var countDps = acts.File.CountSlappyDps;
+        var detectDps = countDps;
+#if DEBUG
+        detectDps |= DebugSlappyRequested;
+        DebugSlappyRequested = false;
+#endif
+        var status = "未检测";
+        object? plugin = null;
+        var partners = detectDps ? SlappyPartners(me.Address, out status, out plugin) : null;
+        SlappyPlayback? ownPlayback = null;
         var nearby = new List<(uint EntityId, VisiblePlayer Player)>();
         foreach (var obj in Plugin.ObjectTable)
         {
@@ -295,14 +347,24 @@ public sealed class SceneService : IDisposable, IEngineHost
             var player = new PeerRecord { Name = pc.Name.TextValue, World = pc.HomeWorld.Value.Name.ExtractText() };
             nearby.Add((pc.EntityId, new VisiblePlayer(player, distance, PoseReader.Read(pc), tag, heels.ReadExtra(pc.ObjectIndex),
                 heels.ReadBody(pc.ObjectIndex), heels.ReadTitle(pc.ObjectIndex), heels.ReadPersona(pc.ObjectIndex), heels.ReadSignal(pc.ObjectIndex), heels.ReadLanding(pc.ObjectIndex), heels.ReadBonds(pc.ObjectIndex))));
-            if (partners?.Contains(pc.Address) == true && distance <= balance.SceneRangeYalms
-                && (slappyPartner is null || distance < slappyPartner.Value.Distance))
-                slappyPartner = nearby[^1].Player;
+            if (plugin is null || partners?.Contains(pc.Address) != true || distance > balance.SceneRangeYalms) continue;
+            ownPlayback ??= Playback(plugin, me);
+            var candidate = new SlappyScene(nearby[^1].Player, ownPlayback.Value, Playback(plugin, pc));
+            // Prefer a playing pair, keeping the nearest inactive pair for diagnostics.
+            if (slappyPartner is not { } best || (candidate.Playing != best.Playing
+                    ? candidate.Playing : distance < best.Partner.Distance))
+                slappyPartner = candidate;
         }
+        slappyFrames.Clear();
 #if DEBUG
+        DebugSlappyStatus = partners is { Count: > 0 }
+            ? $"{status}（同步玩家 {partners.Count} 人）" : status;
+        DebugSlappyPartner = slappyPartner;
         if (DebugPartnerActive)
             nearby.Add((0, new VisiblePlayer(new PeerRecord { Name = DebugName, World = DebugWorld }, DebugDistance, DebugTag.Pose, DebugTag, DebugExtra, DebugBody, DebugTitle, DebugPersona, DebugSignal, DebugLanding)));
 #endif
+        // A diagnostic sample can see the partner even when DPS counting is disabled.
+        if (!countDps) slappyPartner = null;
         return nearby;
     }
 
@@ -572,6 +634,10 @@ public sealed class SceneService : IDisposable, IEngineHost
     }
 
 #if DEBUG
+    public bool DebugSlappyRequested { private get; set; }
+    public string DebugSlappyStatus { get; private set; } = "等待检测";
+    public SlappyScene? DebugSlappyPartner { get; private set; }
+
     // ── Debug partner simulator ────────────────────────────────────────────────
 
     public const string DebugName = "Debug Partner";

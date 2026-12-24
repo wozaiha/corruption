@@ -20,7 +20,7 @@
     "IsTestingExclusive": false,
     "DownloadLinkInstall": "https://github.com/wozaiha/corruption/releases/download/zh-cn-0.4.1.2/Corruption.zip",
     "DownloadLinkUpdate": "https://github.com/wozaiha/corruption/releases/download/zh-cn-0.4.1.2/Corruption.zip",
-    "Changelog": "简体中文界面、Moodles 图标适配，支持将与其他 Corruption 玩家的 Slappy DPS 互动计入双人场景。",
+    "Changelog": "开启“Slappy DPS互动视为计数”后，只有在本机检测到双方都在播放有效动画时，DPS 互动才会计入双人收益。普通待机、原版静止姿势和暂停的动画不计入 DPS 收益。普通动画仍按原有规则独立判断，两种方式不会重复结算。",
     "LastUpdate": "1798115130"
   }
 ]
