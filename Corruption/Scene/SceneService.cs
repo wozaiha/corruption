@@ -11,6 +11,7 @@ using Corruption.Mods;
 using Corruption.Plate;
 using Dalamud.Game.ClientState.Keys;
 using Dalamud.Game.ClientState.Objects.SubKinds;
+using Dalamud.Plugin.Ipc;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using Dalamud.Bindings.ImGui;
@@ -152,7 +153,7 @@ public sealed class SceneService : IDisposable, IEngineHost
         {
             var pose = PoseReader.Read(me);
             var act = detector.Update(now, pose, PoseReader.RaceCode(me));
-            var labelled = ReadNearby(me);
+            var labelled = ReadNearby(me, out var slappyPartner);
             Nearby = labelled.Select(l => l.Player).ToList();
             var self = $"{me.Name.TextValue}@{me.HomeWorld.Value.Name.ExtractText()}";
             engine.LayerOnPartnerClimax = settings.LayerOnPartnerClimax;
@@ -162,7 +163,7 @@ public sealed class SceneService : IDisposable, IEngineHost
             engine.Sample(now, new SceneSample(act, pose, me.Position, Nearby, CountWatchers(me, engine.Status.Partner),
                 cummy.LayerCount, self, detector.Excluded,
                 cummy.HasV5 ? cummy.Stages : null, cummy.HasV5 ? cummy.Blocked : null, cummy.HasV5 ? cummy.PartSizes : null,
-                cummy.HasV6 ? cummy.Creampies : null, PoseReader.ExclusionOf(me), contact.State));
+                cummy.HasV6 ? cummy.Creampies : null, PoseReader.ExclusionOf(me), contact.State, slappyPartner));
             contact.PartnerId = engine.IsVerified && engine.Status.Partner is { } partner
                 ? labelled.FirstOrDefault(l => l.Player.Player.Key == partner.Key).EntityId : 0;
             UpdatePlates(engine, me, labelled);
@@ -260,18 +261,50 @@ public sealed class SceneService : IDisposable, IEngineHost
     /// Every nearby player with a Corruption tag, except those Corruption leaves out: everything that looks at who's
     /// nearby starts here, so nothing further on has to check again. Reading a tag only touches this client's SimpleHeels, so it costs no
     /// traffic. Tags are limited to what's close enough to matter.
-    private List<(uint EntityId, VisiblePlayer Player)> ReadNearby(IPlayerCharacter me)
+    private ICallGateSubscriber<bool>? slappyEnabled, dpsEnabled;
+
+    private HashSet<nint>? SlappyPartners(nint self)
     {
-        var nearby = new List<(uint, VisiblePlayer)>();
+        if (!acts.File.CountSlappyDps || Plugin.ClientState.IsGPosing) return null;
+        try
+        {
+            if (!Plugin.CommandManager.Commands.TryGetValue("/slappy", out var command)
+                || command.Handler.Target is not { } plugin || plugin.GetType().FullName != "GrabbySlappy.Plugin") return null;
+            slappyEnabled ??= Plugin.PluginInterface.GetIpcSubscriber<bool>("GrabbySlappy.IsEnabled");
+            dpsEnabled ??= Plugin.PluginInterface.GetIpcSubscriber<bool>("GrabbySlappy.Dps.IsOn");
+            return slappyEnabled.InvokeFunc() && dpsEnabled.InvokeFunc() ? SlappyDps.Partners(plugin, self) : null;
+        }
+        catch (Exception)
+        {
+            // Slappy is optional and its private fields can change. Keep ordinary detection working.
+            return null;
+        }
+    }
+
+    private List<(uint EntityId, VisiblePlayer Player)> ReadNearby(IPlayerCharacter me, out VisiblePlayer? slappyPartner)
+    {
+        slappyPartner = null;
+        var partners = SlappyPartners(me.Address);
+        var nearby = new List<(uint EntityId, VisiblePlayer Player)>();
         foreach (var obj in Plugin.ObjectTable)
         {
             if (obj is not IPlayerCharacter pc || pc.Address == me.Address) continue;
             var distance = Vector3.Distance(me.Position, pc.Position);
-            if (distance > TagReadRangeYalms || heels.Read(pc.ObjectIndex) is not { } tag) continue;
-            if (PoseReader.ExclusionOf(pc) != Exclusion.None) continue;
+            if (distance > TagReadRangeYalms) continue;
+            var dps = partners?.Contains(pc.Address) == true && distance <= balance.SceneRangeYalms
+                && (slappyPartner is null || distance < slappyPartner.Value.Distance);
+            var tag = heels.Read(pc.ObjectIndex);
+            if ((!dps && tag is null) || PoseReader.ExclusionOf(pc) != Exclusion.None) continue;
             var player = new PeerRecord { Name = pc.Name.TextValue, World = pc.HomeWorld.Value.Name.ExtractText() };
-            nearby.Add((pc.EntityId, new VisiblePlayer(player, distance, PoseReader.Read(pc), tag, heels.ReadExtra(pc.ObjectIndex),
+            // An untagged DPS partner qualifies locally but must not appear as a Corruption user.
+            if (tag is null)
+            {
+                slappyPartner = new VisiblePlayer(player, distance, null, default);
+                continue;
+            }
+            nearby.Add((pc.EntityId, new VisiblePlayer(player, distance, PoseReader.Read(pc), tag.Value, heels.ReadExtra(pc.ObjectIndex),
                 heels.ReadBody(pc.ObjectIndex), heels.ReadTitle(pc.ObjectIndex), heels.ReadPersona(pc.ObjectIndex), heels.ReadSignal(pc.ObjectIndex), heels.ReadLanding(pc.ObjectIndex), heels.ReadBonds(pc.ObjectIndex))));
+            if (dps) slappyPartner = nearby[^1].Player;
         }
 #if DEBUG
         if (DebugPartnerActive)

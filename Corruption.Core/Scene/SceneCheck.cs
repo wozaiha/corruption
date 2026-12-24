@@ -19,7 +19,8 @@ public readonly record struct SceneInput(
     bool Hidden = false,
     bool Excluded = false,
     bool SoloAct = false,
-    bool SoloBudgetLeft = true);
+    bool SoloBudgetLeft = true,
+    bool SlappyDps = false);
 
 /// The whole per-client rule. It never compares the partners' acts: each only needs one known on their own plugin.
 public static class SceneCheck
@@ -48,6 +49,7 @@ public static class SceneCheck
         if (!input.HasKnownAct) return input.Excluded ? SceneFailure.ExcludedAct : SceneFailure.NoKnownAct;
         if (!input.PartnerLoaded) return SceneFailure.NoPartner;
         if (input.Distance > rangeYalms) return SceneFailure.PartnerTooFar;
+        if (input.SlappyDps) return SceneFailure.None;
         if (input.Declared is not { } declared) return SceneFailure.NoPartnerDeclaration;
         if (input.Observed is not { } observed || !SamePose(declared, observed)) return SceneFailure.PartnerEmoteMismatch;
         return SceneFailure.None;

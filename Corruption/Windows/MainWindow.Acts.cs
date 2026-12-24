@@ -13,6 +13,15 @@ public sealed partial class MainWindow
 {
     private void DrawActs()
     {
+        var countDps = acts.File.CountSlappyDps;
+        if (ImGui.Checkbox("Count Slappy DPS interactions", ref countDps))
+        {
+            acts.File.CountSlappyDps = countDps;
+            acts.Save();
+        }
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip("An active Slappy DPS link with a nearby player counts as a duo scene, even while still. Playing a picked animation at the same time only counts once.");
+
         if (!penumbra.IsAvailable)
         {
             ImGui.TextColored(Theme.Warning, "Penumbra is unavailable.");

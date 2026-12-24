@@ -102,12 +102,13 @@ public readonly record struct VisiblePlayer(PeerRecord Player, double Distance, 
 /// <param name="PartSizes">From Cummy version 5: each part's stage count. Null below it.</param>
 /// <param name="Creampies">From Cummy version 6: seconds left per dripping hole ("pussy", "ass"). Null below it.</param>
 /// <param name="Contact">What this character and their scene partner are doing with each other.</param>
+/// <param name="SlappyPartner">Nearest active synced DPS partner, even if they have no Corruption tag.</param>
 /// <param name="Exclusion">Whether the local character is left out. Excluded players never get into Visible.</param>
 public readonly record struct SceneSample(ActEntry? OwnAct, PoseKey? OwnPose, Vector3 OwnPosition, IReadOnlyList<VisiblePlayer> Visible, int Watchers = 0,
     int LayersWorn = 0, string? SelfKey = null, ActEntry? Excluded = null, IReadOnlyDictionary<string, int>? Stages = null,
     IReadOnlyCollection<string>? Blocked = null, IReadOnlyDictionary<string, int>? PartSizes = null,
     IReadOnlyDictionary<string, int>? Creampies = null, Exclusion Exclusion = Exclusion.None,
-    ContactState Contact = default);
+    ContactState Contact = default, VisiblePlayer? SlappyPartner = null);
 
 public enum SceneState { Idle, Waiting, Earning, Paused }
 
@@ -214,6 +215,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
 
     /// The verified scene this second is solo: no partner, a solo-marked act.
     private bool solo;
+    private readonly ActEntry slappyAct = new() { ModName = "Slappy DPS", Group = "slappy-dps" };
     private ActEntry? verifiedAct;
     private PeerRecord? nearestInRange;
 
@@ -343,31 +345,35 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         var inRange = sample.Visible.Where(v => v.Distance <= balance.SceneRangeYalms && v.Tag.Pose is not null).ToList();
         VisiblePlayer? nearest = inRange.Count > 0 ? inRange.MinBy(v => v.Distance)
             : sample.Visible.Count > 0 ? sample.Visible.MinBy(v => v.Distance) : null;
+        // DPS confirms this particular partner without requiring either player to declare an emote.
+        var dps = sample.SlappyPartner is { } peer && peer.Distance <= balance.SceneRangeYalms;
+        if (dps) nearest = sample.SlappyPartner;
+        var act = sample.OwnAct ?? (dps ? slappyAct : null);
         nearestInRange = nearest is { } n && n.Distance <= balance.SceneRangeYalms ? n.Player : null;
 
         var (failure, isSolo) = SceneCheck.Check(new SceneInput(
             save.Paused,
-            sample.OwnAct is not null,
+            act is not null,
             nearest is not null,
             nearest?.Distance ?? 0,
             nearest?.Tag.Pose,
             nearest?.Pose,
             save.Setup is null,
             save.Hidden,
-            sample.OwnAct is null && sample.Excluded is not null,
-            sample.OwnAct?.Solo == true,
-            SoloBook.SecondsLeft(save, now, ModifierBook.For(save)) > 0), balance.SceneRangeYalms);
+            act is null && sample.Excluded is not null,
+            act?.Solo == true,
+            SoloBook.SecondsLeft(save, now, ModifierBook.For(save)) > 0, SlappyDps: dps), balance.SceneRangeYalms);
 
         verified = failure == SceneFailure.None;
         solo = verified && isSolo;
-        verifiedAct = verified ? sample.OwnAct : null;
+        verifiedAct = verified ? act : null;
 
         if (verified)
         {
             // A long break also starts fatigue afresh, so yesterday's scene doesn't count against today's.
-            if (sample.OwnAct!.Key != fatigueAct || (now - lastPassUtc).TotalMinutes >= balance.FatigueForgetMinutes)
+            if (act!.Key != fatigueAct || (now - lastPassUtc).TotalMinutes >= balance.FatigueForgetMinutes)
             {
-                fatigueAct = sample.OwnAct.Key;
+                fatigueAct = act.Key;
                 fatigueStart = now;
             }
             lastPassUtc = now;
@@ -421,8 +427,8 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         // A failed second voids the tick, and its contact with it. Alone there's nobody to be in contact with.
         if (verified && !solo) contactTally.Add(sample.Contact);
         else contactTally.Reset();
-        if (ticker.Sample(now, verified, solo ? SoloRules.TickerKey : partner?.Key, sample.OwnAct?.Key, balance.TickSeconds))
-            AwardTick(now, sample.OwnAct!, partner, fatigue);
+        if (ticker.Sample(now, verified, solo ? SoloRules.TickerKey : partner?.Key, act?.Key, balance.TickSeconds))
+            AwardTick(now, act!, partner, fatigue);
 
         if (dirty && (now - lastSave).TotalSeconds >= balance.SaveIntervalSeconds)
         {
@@ -431,8 +437,8 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             lastSave = now;
         }
 
-        Status = new SceneStatus(StateOf(failure), failure, partner, sample.OwnAct, sceneStarted, fatigue, lastTickXp, watchers, lastFactors,
-            sample.OwnAct is null ? sample.Excluded : null, solo);
+        Status = new SceneStatus(StateOf(failure), failure, partner, act, sceneStarted, fatigue, lastTickXp, watchers, lastFactors,
+            act is null ? sample.Excluded : null, solo);
         // The pose the game shows is what partners' clients read for this character. An act played through another
         // emote (BypassEmote) is that other emote's pose, not the act's own, so the tag carries the one they'll see.
         UpdateFinish(now, partner, nearest);
