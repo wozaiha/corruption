@@ -56,7 +56,9 @@ public sealed class SceneService : IDisposable, IEngineHost
         private set
         {
             if (currentEngine == value) return;
+            if (currentEngine != null) currentEngine.Climaxed -= OnOwnClimax;
             currentEngine = value;
+            if (currentEngine != null) currentEngine.Climaxed += OnOwnClimax;
             EngineChanged?.Invoke(value);
         }
     }
@@ -129,6 +131,7 @@ public sealed class SceneService : IDisposable, IEngineHost
         cummy.PartChanged -= OnPartChanged;
         cummy.CreampieChanged -= OnCreampieChanged;
         Engine?.Flush();
+        Engine = null;
         bridges.EndSession();
     }
 
@@ -267,6 +270,23 @@ public sealed class SceneService : IDisposable, IEngineHost
 
     private ICallGateSubscriber<bool>? slappyEnabled, dpsEnabled;
 
+    private bool SlappyEnabled()
+        => (slappyEnabled ??= Plugin.PluginInterface.GetIpcSubscriber<bool>("GrabbySlappy.IsEnabled")).InvokeFunc();
+
+    private void OnOwnClimax()
+    {
+        if (!settings.SlappyCumOnClimax || Plugin.ClientState.IsGPosing) return;
+        try
+        {
+            if (Plugin.CommandManager.Commands.ContainsKey("/slappy") && SlappyEnabled())
+                Plugin.CommandManager.ProcessCommand("/slappy cum");
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Warning(ex, "Could not trigger Slappy Cum.");
+        }
+    }
+
     // Sample between scene checks so a one-second loop cannot look frozen at every tick.
     private readonly List<(ushort Index, nint Address, uint Entity)> slappyPending = [];
     private readonly Dictionary<(nint Address, uint Entity), SlappyFrame?> slappyFrames = new();
@@ -300,10 +320,9 @@ public sealed class SceneService : IDisposable, IEngineHost
         {
             plugin = SlappyPlugin();
             if (plugin is null) return null;
-            slappyEnabled ??= Plugin.PluginInterface.GetIpcSubscriber<bool>("GrabbySlappy.IsEnabled");
             dpsEnabled ??= Plugin.PluginInterface.GetIpcSubscriber<bool>("GrabbySlappy.Dps.IsOn");
             status = "Slappy 已关闭";
-            if (!slappyEnabled.InvokeFunc()) return null;
+            if (!SlappyEnabled()) return null;
             status = "Slappy 已开启，DPS 已关闭";
             if (!dpsEnabled.InvokeFunc()) return null;
             var partners = SlappyDps.Partners(plugin, self, out var readable);

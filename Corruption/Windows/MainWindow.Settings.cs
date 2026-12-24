@@ -225,6 +225,14 @@ public sealed partial class MainWindow
             ImGui.SameLine();
             FinishControls.Seconds(settings);
             Theme.MutedWrapped("双方同意后才开始，任何一方都可取消。");
+
+            var slappy = settings.SlappyCumOnClimax;
+            if (ImGui.Checkbox("自身高潮时同步触发 Slappy Cum", ref slappy))
+            {
+                settings.SlappyCumOnClimax = slappy;
+                settings.Save();
+            }
+            Theme.MutedWrapped("自己高潮时执行 /slappy cum，单人场景也生效。双方各自开启后，可用 /corr together 邀请对方同时高潮。");
         });
     }
 

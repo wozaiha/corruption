@@ -75,6 +75,7 @@ public sealed class Settings : IPluginConfiguration
 
     // Bridges: all off until the player turns them on.
 
+    public bool SlappyCumOnClimax { get; set; }
     public bool TierVisualsEnabled { get; set; }
     public bool RemoveVisualWhilePaused { get; set; }
 

@@ -305,7 +305,11 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             SampleExcluded(now, sample);
             return;
         }
-        Arousal.ApplyDecay(save, now, balance, ModifierBook.For(save).ArousalDecay);
+        // Keep a full bar while waiting, without accumulating decay to apply after cancellation.
+        if (finish.Continuous && finish.Phase is FinishPhase.Waiting or FinishPhase.Counting && save.Arousal >= 100)
+            save.ArousalAnchorUtc = now;
+        else
+            Arousal.ApplyDecay(save, now, balance, ModifierBook.For(save).ArousalDecay);
         ApplyFading(now);
         PregnancyBook.Migrate(save.Pregnancy);
         if (save.Setup is not null)
@@ -732,8 +736,8 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         dirty = true;
 
         if (save.Arousal < 100 || refractory || save.Setup?.AutoClimax == false) return;
-        // A countdown decides when instead, or whoever got there first would end it.
-        if (finish.Phase == FinishPhase.Counting) heldClimax = true;
+        // A countdown or an agreed continuous session holds the first automatic climax.
+        if (finish.Phase is FinishPhase.Counting or FinishPhase.Waiting) heldClimax = true;
         else FireClimax(now, partner);
     }
 
@@ -1213,7 +1217,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
 
     private readonly FinishPlan finish = new(random);
 
-    /// Automatic climax reached 100 during a countdown and is waiting for its end.
+    /// Automatic climax reached 100 while waiting for a partner or counting down.
     private bool heldClimax;
 
     /// "Let partners ask to finish together", from Settings.
@@ -1233,20 +1237,33 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         // Only a tag that names this character is for them.
         var theirs = nearest?.Signal is { } signal && selfKey is { } key && signal.TargetHash == BondHashes.Of(key) ? nearest.Value.Signal : null;
         var name = partner?.Name ?? "你的伴侣";
-        foreach (var news in finish.Update(now, verified && !solo ? partner?.Key : null, theirs, nearest?.Tag.Paused == true, AllowFinishAsks))
+        var ready = finish.Phase == FinishPhase.Waiting && ClimaxRefusal(now) is null;
+        foreach (var news in finish.Update(now, verified && !solo ? partner?.Key : null, theirs,
+                     nearest?.Tag.Paused == true, AllowFinishAsks, ready, ready && save.Arousal >= 100))
         {
             switch (news)
             {
                 case FinishEvent.PartnerClose: host.Notify($"{name} 即将高潮。"); break;
-                case FinishEvent.PartnerAsked: host.Notify($"{name} 邀请你在 {finish.Seconds} 秒后同时高潮。输入 /corr together 接受。{(ClimaxRefusal(now) is { } notYet ? $"尚不能高潮。{notYet}" : "现在可以高潮。")}"); break;
-                case FinishEvent.Started: host.Notify($"{name} 已同意，倒计时 {finish.Seconds} 秒。"); break;
+                case FinishEvent.PartnerAsked:
+                    if (finish.Continuous) host.Notify($"{name} 邀请你本场持续同步高潮。首次倒计时 {finish.Seconds} 秒，后续自动倒计时 3 秒。输入 /corr together 同意。");
+                    else host.Notify($"{name} 邀请你在 {finish.Seconds} 秒后同时高潮。输入 /corr together 接受。{(ClimaxRefusal(now) is { } notYet ? $"尚不能高潮。{notYet}" : "现在可以高潮。")}");
+                    break;
+                case FinishEvent.Started: host.Notify($"与 {name} 同步高潮，倒计时 {Math.Ceiling(finish.SecondsLeft(now))} 秒。"); break;
                 case FinishEvent.Refused: host.Notify($"{name} 尚未准备好。"); break;
                 case FinishEvent.NoAnswer: host.Notify($"{name} 没有回应。对方可能使用较旧版本或关闭了请求。"); break;
-                case FinishEvent.CalledOff: host.Notify($"{name} 取消了倒计时。"); ReleaseHeld(now); break;
-                case FinishEvent.Lost: host.Notify("场景结束，倒计时已取消。"); ReleaseHeld(now); break;
+                case FinishEvent.CalledOff: host.Notify($"{name} 已取消同步高潮。"); ReleaseHeld(now); break;
+                case FinishEvent.Lost:
+                    host.Notify("场景或同步已中断，已停止同步高潮。");
+                    // A held climax belongs to the previous pair, never to a replacement partner.
+                    heldClimax = false;
+                    break;
                 case FinishEvent.Zero:
                     heldClimax = false;
-                    if (TryManualClimax(now) is { } why) host.Notify($"倒计时结束，但你未能高潮。{why}");
+                    if (TryManualClimax(now) is { } why)
+                    {
+                        if (finish.Continuous) finish.CallOff(now);
+                        host.Notify($"倒计时结束，但你未能高潮。{why}");
+                    }
                     break;
             }
         }
@@ -1265,8 +1282,10 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     public string? ClimaxRefusal(DateTime now) => CheckManualClimax(now).Refusal;
 
     /// Null when done, otherwise why not. The tag goes out on the next sample, within a second.
-    public string? AskToFinish(DateTime now, int seconds)
-        => !verified || solo ? "需要与伴侣一起参与场景。" : finish.Ask(now, seconds);
+    public string? AskToFinish(DateTime now, int seconds, bool continuous = false)
+        => !verified || solo ? "需要与伴侣一起参与场景。"
+            : continuous && !AllowFinishAsks ? "请先在设置中允许伴侣提出同时高潮请求。"
+            : finish.Ask(now, seconds, continuous);
 
     public string? AcceptFinish(DateTime now) => finish.Accept(now) ? null : "目前没有请求。";
 
@@ -1896,6 +1915,8 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     public void ResetProgress(DateTime now)
     {
         save.ResetProgress(now);
+        finish.Reset();
+        heldClimax = false;
         ticker.Reset();
         lastTickXp = 0;
         host.SaveProgress();

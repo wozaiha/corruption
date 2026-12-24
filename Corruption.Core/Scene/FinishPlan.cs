@@ -1,16 +1,16 @@
 namespace Corruption.Core;
 
 /// Asking is waiting for the partner's answer; Asked is the partner waiting for this player's.
-public enum FinishPhase { Idle, Asking, Asked, Counting }
+public enum FinishPhase { Idle, Asking, Asked, Counting, Waiting }
 
 /// Something the player should hear about, or the engine has to act on.
 public enum FinishEvent { PartnerClose, PartnerAsked, Started, Refused, NoAnswer, CalledOff, Lost, Zero }
 
-/// Agreeing with the scene partner to finish together, through both players' signal tags. Each side counts down from when it
-/// knows both agreed, so the two are apart by the tag's delay: a few seconds, well inside what counts as together. Nothing
-/// here climaxes; the engine does that, for its own character only.
+/// One-shot countdowns start locally when the partner agrees. Continuous countdowns share a deadline
+/// and a round number. Each engine validates and handles its own character at zero.
 public sealed class FinishPlan(Random? random = null)
 {
+    public const int RepeatSeconds = 3;
     public static readonly IReadOnlyList<int> Lengths = [10, 20, 30];
 
     public static readonly TimeSpan AskFor = TimeSpan.FromSeconds(30);
@@ -37,7 +37,16 @@ public sealed class FinishPlan(Random? random = null)
     private DateTime endsAt;
     private DateTime? missingSince;
     private DateTime closeUntil = DateTime.MinValue;
-    private (SignalState State, int Ask, int Seconds, DateTime Until)? lingering;
+    private (SignalState State, int Ask, int Seconds, int Round, DateTime Until)? lingering;
+
+    // Round zero is the explicitly accepted invitation. Only its sender schedules later rounds.
+    private int round = -1;
+    private bool initiator;
+    private SignalState readiness;
+    private DateTime? signalLostSince;
+    public bool Continuous => round >= 0;
+    public bool WaitingForPartner => readiness == SignalState.Full;
+    public bool PartnerAtFull { get; private set; }
 
     /// An own ask that ended without a countdown. An answer to it that arrives anyway is called off.
     private int? expired;
@@ -55,14 +64,14 @@ public sealed class FinishPlan(Random? random = null)
 
     /// Once a second. <paramref name="with"/> is the partner of the verified scene, or null without one;
     /// <paramref name="theirs"/> is their signal tag when it names this character.
-    public IReadOnlyList<FinishEvent> Update(DateTime now, string? with, SignalTag? theirs, bool partnerPaused = false, bool allowAsks = true)
+    public IReadOnlyList<FinishEvent> Update(DateTime now, string? with, SignalTag? theirs, bool partnerPaused = false, bool allowAsks = true, bool ready = false, bool full = false)
     {
         var events = new List<FinishEvent>();
         if (partner is not null && !Same(partner, with))
         {
             missingSince ??= now;
             if (with is null && !partnerPaused && now - missingSince < Grace) return events;
-            if (Phase == FinishPhase.Counting) events.Add(FinishEvent.Lost);
+            if (Phase == FinishPhase.Counting || Continuous) events.Add(FinishEvent.Lost);
             Reset();
         }
         missingSince = null;
@@ -75,16 +84,27 @@ public sealed class FinishPlan(Random? random = null)
         PartnerIsClose = close;
 
         var (state, ask) = theirs is { } t ? (t.State, t.Ask) : (SignalState.None, 0);
+        if (Continuous && (partnerPaused || !allowAsks))
+        {
+            if (!CallOff(now)) Refuse(now);
+            events.Add(FinishEvent.Lost);
+            return events;
+        }
+        if (Continuous && Phase is FinishPhase.Waiting or FinishPhase.Counting)
+        {
+            UpdateContinuous(now, theirs, ready, full, events);
+            return events;
+        }
         switch (Phase)
         {
             case FinishPhase.Idle:
                 if (state == SignalState.Ask && handled.Add((with, ask)))
                 {
-                    if (!allowAsks) break;
-                    Enter(FinishPhase.Asked, ask, theirs!.Value.Seconds, now);
+                    if (!allowAsks || partnerPaused && theirs?.Continuous == true) break;
+                    Enter(FinishPhase.Asked, ask, theirs!.Value.Seconds, now, theirs.Value.Round);
                     events.Add(FinishEvent.PartnerAsked);
                 }
-                else if (state == SignalState.Run && ask == expired)
+                else if (state == SignalState.Run && ask == expired && theirs?.Continuous == false)
                 {
                     expired = null;
                     Say(SignalState.Off, ask, theirs!.Value.Seconds, now);
@@ -92,33 +112,37 @@ public sealed class FinishPlan(Random? random = null)
                 break;
 
             case FinishPhase.Asking:
-                if (state == SignalState.Run && ask == number) Start(now, events);
-                else if (state == SignalState.No && ask == number)
+                if (state == SignalState.Run && ask == number && theirs?.Round == round)
+                {
+                    if (!Continuous) Start(now, events);
+                    else JoinCountdown(now, theirs.Value, events);
+                }
+                else if (state is SignalState.No or SignalState.Off && ask == number && theirs?.Round == round)
                 {
                     refused[with] = now;
-                    Phase = FinishPhase.Idle;
+                    End();
                     events.Add(FinishEvent.Refused);
                 }
                 // Both asked at once, so both want it. The lower number is the one that counts, which each side can tell.
-                else if (state == SignalState.Ask && handled.Add((with, ask)) && ask < number)
+                else if (state == SignalState.Ask && theirs?.Round == round && handled.Add((with, ask)) && ask < number)
                 {
-                    Enter(FinishPhase.Asked, ask, theirs!.Value.Seconds, now);
+                    Enter(FinishPhase.Asked, ask, theirs!.Value.Seconds, now, theirs.Value.Round);
                     Start(now, events);
                 }
                 else if (now - since >= AskFor)
                 {
-                    expired = number;
-                    Phase = FinishPhase.Idle;
+                    if (!Continuous) expired = number;
+                    End();
                     events.Add(FinishEvent.NoAnswer);
                 }
                 break;
 
             case FinishPhase.Asked:
-                if (state != SignalState.Ask || ask != number || now - since >= AnswerWithin) Phase = FinishPhase.Idle;
+                if (state != SignalState.Ask || ask != number || theirs?.Round != round || now - since >= AnswerWithin) End();
                 break;
 
             case FinishPhase.Counting:
-                if (state == SignalState.Off && ask == number)
+                if (state == SignalState.Off && ask == number && theirs?.Round == round)
                 {
                     Phase = FinishPhase.Idle;
                     events.Add(FinishEvent.CalledOff);
@@ -135,8 +159,87 @@ public sealed class FinishPlan(Random? random = null)
 
     private static bool Same(string a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
-    private void Enter(FinishPhase phase, int ask, int seconds, DateTime now)
+    // Echo one UTC deadline so the three-second countdown doesn't restart on delivery.
+    private void JoinCountdown(DateTime now, SignalTag signal, List<FinishEvent> events)
     {
+        var deadline = DateTimeOffset.FromUnixTimeMilliseconds(signal.Deadline).UtcDateTime;
+        if (signal.Seconds != Seconds || deadline <= now || deadline > now.AddSeconds(Seconds + 1))
+        {
+            CallOff(now);
+            events.Add(FinishEvent.Lost);
+            return;
+        }
+        Start(now, events);
+        endsAt = deadline;
+    }
+
+    private void UpdateContinuous(DateTime now, SignalTag? theirs, bool ready, bool full, List<FinishEvent> events)
+    {
+        if (theirs is not { Continuous: true } peer || peer.Ask != number)
+        {
+            signalLostSince ??= now;
+            if (now - signalLostSince >= Grace || Phase == FinishPhase.Counting && now >= endsAt)
+            {
+                CallOff(now);
+                events.Add(FinishEvent.Lost);
+            }
+            return;
+        }
+        signalLostSince = null;
+        if (peer.State is SignalState.Off or SignalState.No)
+        {
+            End();
+            events.Add(FinishEvent.CalledOff);
+            return;
+        }
+
+        if (Phase == FinishPhase.Counting)
+        {
+            if (now < endsAt) return;
+            // The other side must have acknowledged this deadline or just finished this round.
+            var acknowledged = peer.Round == round && peer.State == SignalState.Run
+                && peer.Deadline == new DateTimeOffset(endsAt).ToUnixTimeMilliseconds();
+            var alreadyFinished = peer.Round == round + 1 && peer.State is SignalState.Waiting or SignalState.Ready or SignalState.Full;
+            if (!acknowledged && !alreadyFinished)
+            {
+                // Allow for the return trip of the shorter automatic countdown. Never fire on a stale Ready alone.
+                if (round > 0 && initiator && peer.Round == round && now - endsAt < Grace
+                    && peer.State is SignalState.Ready or SignalState.Full) return;
+                CallOff(now);
+                events.Add(FinishEvent.Lost);
+                return;
+            }
+            round++;
+            Seconds = RepeatSeconds;
+            Phase = FinishPhase.Waiting;
+            readiness = SignalState.Waiting;
+            PartnerAtFull = false;
+            events.Add(FinishEvent.Zero);
+            return;
+        }
+
+        readiness = !ready ? SignalState.Waiting : full ? SignalState.Full : SignalState.Ready;
+        PartnerAtFull = peer.Round == round && peer.State == SignalState.Full;
+        if (peer.Round != round || !ready) return;
+        if (initiator && (PartnerAtFull || full && peer.State == SignalState.Ready))
+            Start(now, events);
+        else if (!initiator && peer.State == SignalState.Run)
+            JoinCountdown(now, peer, events);
+    }
+
+    private void End()
+    {
+        Phase = FinishPhase.Idle;
+        round = -1;
+        PartnerAtFull = false;
+        signalLostSince = null;
+        readiness = SignalState.Waiting;
+    }
+
+    private void Enter(FinishPhase phase, int ask, int seconds, DateTime now, int sessionRound)
+    {
+        round = sessionRound;
+        initiator = phase == FinishPhase.Asking;
         Phase = phase;
         number = ask;
         Seconds = seconds;
@@ -151,12 +254,12 @@ public sealed class FinishPlan(Random? random = null)
         events?.Add(FinishEvent.Started);
     }
 
-    private void Say(SignalState state, int ask, int seconds, DateTime now) => lingering = (state, ask, seconds, now + Linger);
+    private void Say(SignalState state, int ask, int seconds, DateTime now) => lingering = (state, ask, seconds, round, now + Linger);
 
     // ── The player's own presses ───────────────────────────────────────────────
 
     /// Asks the current partner. Null when the ask is out, otherwise why not.
-    public string? Ask(DateTime now, int seconds)
+    public string? Ask(DateTime now, int seconds, bool continuous = false)
     {
         if (partner is null) return "目前没有与你互动的伴侣。";
         if (!Lengths.Contains(seconds)) return "请选择 10、20 或 30 秒。";
@@ -165,7 +268,7 @@ public sealed class FinishPlan(Random? random = null)
             return $"对方刚刚拒绝，请在 {Math.Ceiling((AfterRefusal - (now - at)).TotalSeconds):0} 秒后再试。";
         lastAsk = lastAsk % SignalTag.MaxAsk + 1;
         expired = null;
-        Enter(FinishPhase.Asking, lastAsk, seconds, now);
+        Enter(FinishPhase.Asking, lastAsk, seconds, now, continuous ? 0 : -1);
         return null;
     }
 
@@ -179,18 +282,18 @@ public sealed class FinishPlan(Random? random = null)
     public bool Refuse(DateTime now)
     {
         if (Phase != FinishPhase.Asked) return false;
-        Phase = FinishPhase.Idle;
         Say(SignalState.No, number, Seconds, now);
+        End();
         return true;
     }
 
     /// Ends a countdown for both, or takes an ask back.
     public bool CallOff(DateTime now)
     {
-        if (Phase is not (FinishPhase.Counting or FinishPhase.Asking)) return false;
-        if (Phase == FinishPhase.Asking) expired = number;
+        if (Phase is not (FinishPhase.Counting or FinishPhase.Asking or FinishPhase.Waiting)) return false;
+        if (Phase == FinishPhase.Asking && !Continuous) expired = number;
         else Say(SignalState.Off, number, Seconds, now);
-        Phase = FinishPhase.Idle;
+        End();
         return true;
     }
 
@@ -212,7 +315,7 @@ public sealed class FinishPlan(Random? random = null)
     /// Drops everything, saying nothing: the safeword, hiding, and the scene ending all show in other ways.
     public void Reset()
     {
-        Phase = FinishPhase.Idle;
+        End();
         partner = null;
         missingSince = null;
         lingering = null;
@@ -229,9 +332,14 @@ public sealed class FinishPlan(Random? random = null)
         {
             FinishPhase.Asking => (SignalState.Ask, number, Seconds),
             FinishPhase.Counting => (SignalState.Run, number, Seconds),
+            FinishPhase.Waiting => (readiness, number, Seconds),
             _ when lingering is { } said && now < said.Until => (said.State, said.Ask, said.Seconds),
             _ => (SignalState.None, 0, 0),
         };
-        return state == SignalState.None && !IsClose(now) ? null : new SignalTag(BondHashes.Of(partner), IsClose(now), state, ask, seconds);
+        if (state == SignalState.None && !IsClose(now)) return null;
+        var signalRound = Phase == FinishPhase.Idle ? lingering?.Round ?? -1 : round;
+        return new SignalTag(BondHashes.Of(partner), IsClose(now), state, ask, seconds,
+            state == SignalState.None ? -1 : signalRound,
+            Continuous && Phase == FinishPhase.Counting ? new DateTimeOffset(endsAt).ToUnixTimeMilliseconds() : 0);
     }
 }
