@@ -9,6 +9,10 @@ public static class Changelog
 {
     public static readonly IReadOnlyList<ChangelogEntry> Entries =
     [
+        new("0.4.2.7",
+        [
+            "「动作」页顶部新增 Slappy DPS 联动卡片，可直接查看开关状态和 50% / 100% 周期经验的适用条件。原有设置和计数规则不变。",
+        ]),
         new("0.4.2.6",
         [
             "整场同步需要双方更新至 0.4.2.6 或更高版本。双方同意后，从首轮开始，任一方兴奋度达到 100 且双方就绪时自动倒计时 3 秒。单次同步仍可选择 10、20 或 30 秒。",

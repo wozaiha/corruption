@@ -20,7 +20,7 @@
     "IsTestingExclusive": false,
     "DownloadLinkInstall": "https://github.com/wozaiha/corruption/releases/download/zh-cn-0.4.2.6/Corruption.zip",
     "DownloadLinkUpdate": "https://github.com/wozaiha/corruption/releases/download/zh-cn-0.4.2.6/Corruption.zip",
-    "Changelog": "整场同步需要双方更新至 0.4.2.6 或更高版本。双方同意后，从首轮开始，任一方兴奋度达到 100 且双方就绪时自动倒计时 3 秒。单次同步仍可选择 10、20 或 30 秒。\n整场同步改用单向倒计时通知，场景或信号中断可容忍 15 秒。错过一轮仍可继续下一轮。更新了场景卡片和 HUD 的按钮提示。\n原“Slappy Cum”开关更名为“自身高潮时同步触发 Slappy 高潮”，沿用原设置。参与 DPS 互动时执行 /slappy dps climax，可能触发整个 Slappy 互动组。其他情况下执行 /slappy cum，仅触发自身。",
+    "Changelog": "「动作」页顶部新增 Slappy DPS 联动卡片，可直接查看开关状态和 50% / 100% 周期经验的适用条件。原有设置和计数规则不变。",
     "LastUpdate": "1798124419"
   }
 ]

@@ -13,14 +13,26 @@ public sealed partial class MainWindow
 {
     private void DrawActs()
     {
-        var countDps = acts.File.CountSlappyDps;
-        if (ImGui.Checkbox("Slappy DPS互动视为计数", ref countDps))
+        Theme.CardBox("slappyDps", () =>
         {
-            acts.File.CountSlappyDps = countDps;
-            acts.Save();
-        }
-        if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("双方都需使用 Corruption。范围内的 Slappy DPS 互动获得半额周期经验，双方动画都在播放时获得全额。普通双人动作符合条件时照常获得全额经验，不重复计数。");
+            Theme.Icon(FontAwesomeIcon.Link, Theme.Pink);
+            ImGui.SameLine();
+            ImGui.TextColored(Theme.PinkSoft, "Slappy DPS 联动");
+            Theme.NextPill("新功能", Theme.VioletSoft);
+
+            var countDps = acts.File.CountSlappyDps;
+            if (ImGui.Checkbox("将 Slappy DPS 互动计入进度", ref countDps))
+            {
+                acts.File.CountSlappyDps = countDps;
+                acts.Save();
+            }
+            Theme.NextPill(countDps ? "已启用" : "未启用", countDps ? Theme.Good : Theme.Muted);
+
+            Theme.MutedWrapped("双方均使用 Corruption 且在互动范围内时，按以下比例获得周期经验：");
+            Theme.Pill("仅 DPS 互动  50%", Theme.Warning);
+            Theme.NextPill("双方动画同时播放  100%", Theme.Good);
+            Theme.MutedWrapped("符合条件的普通双人动作仍获全额经验，不重复计数。");
+        }, stripe: Theme.Pink, border: true);
 
         if (!penumbra.IsAvailable)
         {

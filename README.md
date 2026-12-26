@@ -21,7 +21,7 @@
 
 ### 将 Slappy DPS 互动计入双人收益
 
-在 [SlappyGrabby](https://github.com/CandyAppleUwU/SlappyGrabby) 中启用 DPS，再到 **动作 → Slappy DPS互动视为计数** 勾选此项。默认关闭，设置只影响本机。双方都想通过 DPS 获得收益时，请各自开启。
+在 [SlappyGrabby](https://github.com/CandyAppleUwU/SlappyGrabby) 中启用 DPS，再到 **动作 → Slappy DPS 联动 → 将 DPS 互动计入进度** 勾选此项。默认关闭，设置只影响本机。双方都想通过 DPS 获得收益时，请各自开启。
 
 - 双方都要使用 Corruption，距离在 3 码内，并已建立实际 DPS 互动。仅打开 DPS 开关不会计数。
 - 无需逐个勾选动作模组。结算时，若本机检测到双方都在播放有效动画，获得 **100% 周期经验**。否则获得 **50% 周期经验**，包括待机、仅一方播放或动画暂停的情况。
