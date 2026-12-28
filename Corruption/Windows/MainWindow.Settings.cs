@@ -232,7 +232,7 @@ public sealed partial class MainWindow
                 settings.SlappyCumOnClimax = slappy;
                 settings.Save();
             }
-            Theme.MutedWrapped("参与 DPS 互动时执行 /slappy dps climax，可能带动整个 Slappy 互动组。其他情况执行 /slappy cum，仅触发自身。");
+            Theme.MutedWrapped("参与双人 DPS 时触发 Slappy 的高潮按钮，可能带动整个互动组。其他情况仅触发自身。按钮不可用时跳过。");
         });
     }
 

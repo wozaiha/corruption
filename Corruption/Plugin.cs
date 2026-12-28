@@ -90,7 +90,7 @@ public sealed class Plugin : IDalamudPlugin
 
         mainWindow = new MainWindow(settings, balance, scene, acts, penumbra, heels, cummy, bridges, plateRenderer, detector, popup);
         windows.AddWindow(mainWindow);
-        var welcome = new WelcomeWindow(settings, scene, balance, cummy, bridges, () => mainWindow.IsOpen = true);
+        var welcome = new WelcomeWindow(settings, scene, balance, cummy, bridges, acts, () => mainWindow.IsOpen = true);
         windows.AddWindow(welcome);
         mainWindow.OpenWelcome = welcome.Show;
         changelog = new ChangelogWindow(settings);

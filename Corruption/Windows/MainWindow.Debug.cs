@@ -129,22 +129,19 @@ public sealed partial class MainWindow
         Theme.Heading(FontAwesomeIcon.Plug, "Slappy DPS");
         Theme.MutedWrapped($"互动状态：{scene.DebugSlappyStatus}");
         var dps = scene.DebugSlappyPartner;
-        var partner = dps?.Partner;
-        if (dps is { } pair)
-        {
-            Theme.MutedWrapped($"自己：{pair.Self.Describe()}");
-            Theme.MutedWrapped($"搭档：{pair.Other.Describe()}");
-        }
-        Theme.MutedWrapped(partner is { } peer
-            ? $"匹配搭档：{peer.Player.Key}（距离 {peer.Distance:0.00} 星码，等级 {peer.Tag.Level}）"
-            : $"匹配搭档：无（需在 {balance.SceneRangeYalms:0.#} 星码内且能读取 Corruption 标签）");
+        if (dps?.Partner is { } peer)
+            Theme.MutedWrapped($"匹配搭档：{peer.Player.Key}（距离 {peer.Distance:0.00} 星码，等级 {peer.Tag.Level}）");
         var result = !acts.File.CountSlappyDps ? "计数选项已关闭"
-            : partner is null ? "未匹配到有效搭档"
-            : engine.Exclusion == Exclusion.Unreadable ? "无法读取当前角色"
-            : engine.IsVerified && !engine.IsSolo && engine.Status.Partner?.Key == partner.Value.Player.Key ? "正在按双人场景计时"
-            : engine.IsVerified ? "等待下一次检测"
-            : SceneCheck.Describe(engine.Status.Failure);
+            : dps is null ? $"未匹配到自身连接或 {balance.SceneRangeYalms:0.#} 星码内的有效搭档"
+            : dps is { Partner: null, PositiveSpeed: false } ? "单人 DPS 速度为 0 或无效，DPS 不计时"
+            : !engine.IsVerified ? SceneCheck.Describe(engine.Status.Failure)
+            : !engine.CountingSlappyDps ? "普通动作计时中，DPS 不重复结算"
+            : engine.IsSolo ? "单人 DPS · 50%"
+            : dps.Value.PositiveSpeed ? "双人 DPS · 100%" : "双人 DPS · 50%";
         Theme.MutedWrapped($"DPS 计数：{result}");
+        if (dps is null && !engine.IsVerified) Theme.MutedWrapped(PlappySoloHint);
+        var left = (int)engine.SoloSecondsLeft(DateTime.UtcNow);
+        Theme.MutedWrapped($"今日单人额度剩余 {left / 60}:{left % 60:00}（{(engine.IsSolo ? "使用中" : "未使用")}）　上次周期经验 {engine.Status.LastTickXp:0.##}");
     }
 
     // ── 插件 API 自检 ────────────────────────────────────────────────

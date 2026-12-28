@@ -11,6 +11,8 @@ namespace Corruption.Windows;
 /// The Acts page: folders and the mods that count.
 public sealed partial class MainWindow
 {
+    internal const string PlappySoloHint = "单人播放 Plappy 动画时，请在“动作”页勾选对应的文件夹和动画模组，再勾选模组旁的“单人时计入”。仅播放动画不会自动建立单人 DPS 连接。";
+
     private void DrawActs()
     {
         Theme.CardBox("slappyDps", () =>
@@ -28,10 +30,14 @@ public sealed partial class MainWindow
             }
             Theme.NextPill(countDps ? "已启用" : "未启用", countDps ? Theme.Good : Theme.Muted);
 
-            Theme.MutedWrapped("双方均使用 Corruption 且在互动范围内时，按以下比例获得周期经验：");
-            Theme.Pill("仅 DPS 互动  50%", Theme.Warning);
-            Theme.NextPill("双方动画同时播放  100%", Theme.Good);
-            Theme.MutedWrapped("符合条件的普通双人动作仍获全额经验，不重复计数。");
+            Theme.MutedWrapped(PlappySoloHint);
+            Theme.MutedWrapped("在 Slappy 的 DPS 菜单中选择对自己操作，即可按单人 DPS 计数，无需另加动作。");
+            Theme.MutedWrapped("双人互动需要搭档在范围内且使用 Corruption。周期经验按本机 DPS 速度计算。");
+            Theme.Pill("速度大于 0", Theme.Good);
+            Theme.NextPill("单人 50%　双人 100%", Theme.Good);
+            Theme.Pill("速度为 0", Theme.Warning);
+            Theme.NextPill("单人不计时　双人 50%", Theme.Warning);
+            Theme.MutedWrapped("单人 DPS 与普通单人动作共用每日额度。其他插件暂停动画不会改变 DPS 收益。符合条件的普通双人动作仍获全额经验，不重复计数。");
         }, stripe: Theme.Pink, border: true);
 
         if (!penumbra.IsAvailable)

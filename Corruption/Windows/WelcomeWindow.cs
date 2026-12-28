@@ -5,6 +5,7 @@ using System.Numerics;
 using Corruption.Bridges;
 using Corruption.Core;
 using Corruption.Ipc;
+using Corruption.Mods;
 using Corruption.Scene;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
@@ -30,6 +31,7 @@ public sealed class WelcomeWindow : Window
     private readonly Balance balance;
     private readonly CummyBridge cummy;
     private readonly BridgeHub bridges;
+    private readonly ActsService acts;
     private readonly Action openMainWindow;
 
     private SceneEngine? loadedFor;
@@ -54,12 +56,15 @@ public sealed class WelcomeWindow : Window
     private bool plateOwn = true;
     private bool platePartners = true;
     private bool moodles;
+    private bool countSlappyDps;
+    private bool slappyCumOnClimax;
     private string? personality;
     private readonly List<string> traits = [];
 
     private static float Scale => ImGuiHelpers.GlobalScale;
 
-    public WelcomeWindow(Settings settings, SceneService scene, Balance balance, CummyBridge cummy, BridgeHub bridges, Action openMainWindow)
+    public WelcomeWindow(Settings settings, SceneService scene, Balance balance, CummyBridge cummy, BridgeHub bridges,
+        ActsService acts, Action openMainWindow)
         : base("欢迎使用 Corruption###CorruptionWelcome", ImGuiWindowFlags.NoCollapse)
     {
         this.settings = settings;
@@ -67,6 +72,7 @@ public sealed class WelcomeWindow : Window
         this.balance = balance;
         this.cummy = cummy;
         this.bridges = bridges;
+        this.acts = acts;
         this.openMainWindow = openMainWindow;
         Size = new Vector2(560, 560);
         SizeCondition = ImGuiCond.FirstUseEver;
@@ -120,6 +126,8 @@ public sealed class WelcomeWindow : Window
         plateOwn = settings.PlateShowOwn;
         platePartners = settings.PlateShowPartners;
         moodles = settings.MoodlesEnabled;
+        countSlappyDps = acts.File.CountSlappyDps;
+        slappyCumOnClimax = settings.SlappyCumOnClimax;
     }
 
     public override void Draw()
@@ -230,7 +238,13 @@ public sealed class WelcomeWindow : Window
         settings.HudDuringScenes = hudInScenes;
         settings.PlateShowOwn = plateOwn;
         settings.PlateShowPartners = platePartners;
+        settings.SlappyCumOnClimax = slappyCumOnClimax;
         settings.Save();
+        if (acts.File.CountSlappyDps != countSlappyDps)
+        {
+            acts.File.CountSlappyDps = countSlappyDps;
+            acts.Save();
+        }
         bridges.SetMoodlesEnabled(moodles);
         IsOpen = false;
         openMainWindow();
@@ -436,6 +450,17 @@ public sealed class WelcomeWindow : Window
             ImGui.Checkbox("通过 Moodles 显示我的状态", ref moodles);
             Theme.MutedWrapped("向同步且使用 Moodles 的玩家显示兴奋、标记、怀孕等状态。需在 Moodles 开启“允许其他插件”。");
         });
+        Theme.CardBox("slappy", () =>
+        {
+            Theme.Heading(FontAwesomeIcon.Plug, "Slappy 联动（可选）");
+            ImGui.Checkbox("将 Slappy DPS 互动计入进度", ref countSlappyDps);
+            Theme.MutedWrapped($"与 {balance.SceneRangeYalms:0.#} 星码内使用 Corruption 的搭档建立 DPS 连接后，本机 DPS 速度大于 0 时获得全额周期经验，速度为 0 时获得一半。普通双人动作不重复计数。");
+            Theme.MutedWrapped(MainWindow.PlappySoloHint);
+            Theme.MutedWrapped("在 Slappy 的 DPS 菜单中选择对自己操作时，速度大于 0 可获得一半周期经验，与普通单人动作共用每日额度。速度为 0 时不计时，也没有 DPS 收益。");
+            ImGui.Checkbox("自身高潮时同步触发 Slappy 高潮", ref slappyCumOnClimax);
+            Theme.MutedWrapped("双人 DPS 互动中可能带动整个互动组，请先和搭档确认。");
+            Theme.MutedWrapped("点击“完成”后生效。之后可分别在“动作”和“设置 → 同时高潮”中修改。");
+        }, stripe: Theme.Pink);
         Theme.MutedWrapped("阶段外观、Intiface 玩具等选项位于设置的插件联动区。");
     }
 
@@ -461,6 +486,7 @@ public sealed class WelcomeWindow : Window
             Line("伴侣添加覆盖效果", layered ? "开启" : "关闭");
             Line("HUD 与名牌", $"{(hud ? "HUD" : "不显示 HUD")}, {(plateOwn ? "个人文字开启" : "个人文字关闭")}");
             Line("Moodles", moodles ? "开启" : "关闭");
+            Line("Slappy 联动", $"DPS 计数{(countSlappyDps ? "开启" : "关闭")}，高潮同步{(slappyCumOnClimax ? "开启" : "关闭")}");
         }, stripe: Theme.Good);
         Theme.MutedWrapped("下一步：在“动作”页勾选要计入的文件夹与模组，然后在使用 Corruption 的玩家附近播放动画。");
     }

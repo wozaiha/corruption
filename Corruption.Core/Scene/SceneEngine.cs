@@ -102,7 +102,7 @@ public readonly record struct VisiblePlayer(PeerRecord Player, double Distance, 
 /// <param name="PartSizes">From Cummy version 5: each part's stage count. Null below it.</param>
 /// <param name="Creampies">From Cummy version 6: seconds left per dripping hole ("pussy", "ass"). Null below it.</param>
 /// <param name="Contact">What this character and their scene partner are doing with each other.</param>
-/// <param name="Slappy">DPS partner and both local playback samples.</param>
+/// <param name="Slappy">Live DPS link (null partner for self) and local speed setting.</param>
 /// <param name="Exclusion">Whether the local character is left out. Excluded players never get into Visible.</param>
 public readonly record struct SceneSample(ActEntry? OwnAct, PoseKey? OwnPose, Vector3 OwnPosition, IReadOnlyList<VisiblePlayer> Visible, int Watchers = 0,
     int LayersWorn = 0, string? SelfKey = null, ActEntry? Excluded = null, IReadOnlyDictionary<string, int>? Stages = null,
@@ -215,6 +215,8 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
 
     /// The verified scene this second is solo: no partner, a solo-marked act.
     private bool solo;
+    public bool CountingSlappyDps { get; private set; }
+    private readonly ActEntry slappySoloAct = new() { ModName = "Slappy DPS（单人）", Group = "slappy-dps-solo", Solo = true };
     private readonly ActEntry slappyAct = new() { ModName = "Slappy DPS", Group = "slappy-dps" };
     private ActEntry? verifiedAct;
     private PeerRecord? nearestInRange;
@@ -299,6 +301,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     /// Run about once per second.
     public void Sample(DateTime now, in SceneSample sample)
     {
+        CountingSlappyDps = false;
         Exclusion = sample.Exclusion;
         if (Exclusion != Exclusion.None)
         {
@@ -365,18 +368,29 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             SoloBook.SecondsLeft(save, now, ModifierBook.For(save)) > 0);
         var (failure, isSolo) = SceneCheck.Check(input, balance.SceneRangeYalms);
 
-        // A playing DPS pair takes priority. Half-rate DPS only replaces a failed or solo check.
+        // A full-rate DPS pair takes priority. Half-rate DPS only replaces a failed or solo check.
         var halfDps = false;
-        if (sample.Slappy is { } dps && (dps.Playing || failure != SceneFailure.None || isSolo)
-            && dps.Partner.Distance <= balance.SceneRangeYalms && sample.Visible.Contains(dps.Partner))
+        if (sample.Slappy is { Partner: { } peer } dps && (dps.PositiveSpeed || failure != SceneFailure.None || isSolo)
+            && peer.Distance <= balance.SceneRangeYalms && sample.Visible.Contains(peer))
         {
-            nearest = dps.Partner;
+            nearest = peer;
             act ??= slappyAct;
-            halfDps = !dps.Playing;
+            halfDps = !dps.PositiveSpeed;
             (failure, isSolo) = SceneCheck.Check(input with
             {
-                HasKnownAct = true, PartnerLoaded = true, Distance = dps.Partner.Distance, SlappyDps = true,
+                HasKnownAct = true, PartnerLoaded = true, Distance = peer.Distance, SlappyDps = true,
             }, balance.SceneRangeYalms);
+            CountingSlappyDps = failure == SceneFailure.None;
+        }
+        else if (failure != SceneFailure.None && sample.Slappy is { Partner: null, PositiveSpeed: true })
+        {
+            // Use the ordinary solo budget and multiplier. Nearby actors cannot turn a self link into a duo.
+            act = slappySoloAct;
+            (failure, isSolo) = SceneCheck.Check(input with
+            {
+                HasKnownAct = true, SoloAct = true, PartnerLoaded = false,
+            }, balance.SceneRangeYalms);
+            CountingSlappyDps = failure == SceneFailure.None;
         }
         nearestInRange = nearest is { } n && n.Distance <= balance.SceneRangeYalms ? n.Player : null;
 
