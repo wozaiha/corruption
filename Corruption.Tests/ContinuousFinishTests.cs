@@ -49,7 +49,7 @@ public class ContinuousFinishTests
             Bob.Save.Arousal = 85;
             Invite();
             Assert.Null(Bob.Engine.AcceptFinish(Bob.Now));
-            Run(13);
+            Run(24);
             Assert.Equal((1, 1), (AliceCount, BobCount));
             Assert.Equal(FinishPhase.Waiting, Alice.Engine.Finish.Phase);
             Assert.Equal(FinishPhase.Waiting, Bob.Engine.Finish.Phase);
@@ -63,9 +63,9 @@ public class ContinuousFinishTests
             Run(3);
             Assert.Equal(FinishPhase.Counting, Alice.Engine.Finish.Phase);
             Assert.Equal(FinishPhase.Counting, Bob.Engine.Finish.Phase);
-            Assert.Equal(3, Alice.Engine.Finish.Seconds);
+            Assert.Equal(14, Alice.Engine.Finish.Seconds);
             Assert.Equal(Alice.Engine.Finish.SecondsLeft(Alice.Now), Bob.Engine.Finish.SecondsLeft(Bob.Now));
-            Run(4);
+            Run(15);
         }
 
         public void Stopped()
@@ -73,6 +73,47 @@ public class ContinuousFinishTests
             Assert.False(Alice.Engine.Finish.Continuous);
             Assert.False(Bob.Engine.Finish.Continuous);
         }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ForecastFromEitherClientStartsOnlyWithBothReady(bool senderFirst)
+    {
+        var pair = new Pair();
+        var first = senderFirst ? pair.Alice : pair.Bob;
+        var second = senderFirst ? pair.Bob : pair.Alice;
+        // Classic earns 3 per tick, so 94 needs two ticks at t=10 and t=20.
+        first.Save.Arousal = 94;
+        second.Save.Arousal = 72;
+        pair.Invite();
+        Assert.Null(pair.Bob.Engine.AcceptFinish(pair.Bob.Now));
+        pair.Run(2);
+        Assert.Equal(FinishPhase.Waiting, pair.Alice.Engine.Finish.Phase);
+        Assert.Null(first.Engine.SlappySecondsLeft(first.Now));
+        pair.Run(3);
+        Assert.Equal(94, first.Save.Arousal);
+        Assert.Equal(FinishPhase.Counting, first.Engine.Finish.Phase);
+        Assert.Equal(FinishPhase.Counting, second.Engine.Finish.Phase);
+        Assert.Equal(first.Engine.SlappySecondsLeft(first.Now), second.Engine.SlappySecondsLeft(second.Now));
+        Assert.InRange(first.Engine.SlappySecondsLeft(first.Now)!.Value, 11, 12);
+        pair.Run(13);
+        Assert.Equal((1, 1), (pair.AliceCount, pair.BobCount));
+    }
+
+    [Fact]
+    public void ForecastDoesNotPreheatWhenPartnerIsBelowMinimum()
+    {
+        var pair = new Pair();
+        pair.Alice.Save.Arousal = 94;
+        pair.Bob.Save.Arousal = 20;
+        pair.Invite();
+        Assert.Null(pair.Bob.Engine.AcceptFinish(pair.Bob.Now));
+        pair.Run(26);
+        Assert.Equal(100, pair.Alice.Save.Arousal);
+        Assert.Null(pair.Alice.Engine.SlappySecondsLeft(pair.Alice.Now));
+        Assert.Null(pair.Bob.Engine.SlappySecondsLeft(pair.Bob.Now));
+        Assert.Equal((0, 0), (pair.AliceCount, pair.BobCount));
     }
 
     [Fact]
@@ -98,7 +139,7 @@ public class ContinuousFinishTests
         pair.Alice.Save.RefractoryUntilUtc = pair.Bob.Save.RefractoryUntilUtc = default;
         pair.Alice.Save.Arousal = 100;
         pair.Bob.Save.Arousal = 80;
-        pair.Run(16);
+        pair.Run(27);
         Assert.Equal((2, 2), (pair.AliceCount, pair.BobCount));
         Assert.Equal(FinishPhase.Waiting, pair.Alice.Engine.Finish.Phase);
         Assert.Equal(FinishPhase.Waiting, pair.Bob.Engine.Finish.Phase);
@@ -157,8 +198,8 @@ public class ContinuousFinishTests
         Assert.Equal(FinishPhase.Waiting, early.Engine.Finish.Phase);
         pair.Run(3);
         Assert.Equal(FinishPhase.Counting, early.Engine.Finish.Phase);
-        Assert.Equal(3, late.Engine.Finish.Seconds);
-        pair.Run(4);
+        Assert.Equal(14, late.Engine.Finish.Seconds);
+        pair.Run(15);
         Assert.Equal((1, 1), (pair.AliceCount, pair.BobCount));
         Assert.True(early.Engine.Finish.Continuous);
         Assert.True(late.Engine.Finish.Continuous);
@@ -167,7 +208,7 @@ public class ContinuousFinishTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void FirstRoundWaitsForEitherPlayerToReachFullEvenWhenBothReady(bool senderFirst)
+    public void FirstRoundWaitsUntilEitherPlayerIsNearFullEvenWhenBothReady(bool senderFirst)
     {
         var pair = new Pair();
         pair.Alice.Save.Arousal = pair.Bob.Save.Arousal = 80;
@@ -181,8 +222,8 @@ public class ContinuousFinishTests
         pair.Run(3);
         Assert.Equal(FinishPhase.Counting, pair.Alice.Engine.Finish.Phase);
         Assert.Equal(FinishPhase.Counting, pair.Bob.Engine.Finish.Phase);
-        Assert.Equal(3, pair.Alice.Engine.Finish.Seconds);
-        pair.Run(3);
+        Assert.Equal(14, pair.Alice.Engine.Finish.Seconds);
+        pair.Run(25);
         Assert.Equal((1, 1), (pair.AliceCount, pair.BobCount));
     }
 
@@ -231,7 +272,7 @@ public class ContinuousFinishTests
         pair.Alice.Balance.ArousalDecaySeconds = pair.Bob.Balance.ArousalDecaySeconds = 8;
         pair.Invite();
         Assert.Null(pair.Bob.Engine.AcceptFinish(pair.Bob.Now));
-        pair.Run(14);
+        pair.Run(25);
         Assert.Equal((1, 1), (pair.AliceCount, pair.BobCount));
     }
 
@@ -243,7 +284,7 @@ public class ContinuousFinishTests
         pair.Alice.Save.RefractoryUntilUtc = pair.Bob.Save.RefractoryUntilUtc = default;
         pair.Alice.Save.Arousal = 100;
         pair.Bob.Save.Arousal = 85;
-        pair.Run(4);
+        pair.Run(15);
         Assert.Equal(0, pair.Alice.Engine.Finish.SecondsLeft(pair.Alice.Now));
         pair.Alice.BobSignal = null;
         pair.Alice.Run(1);
@@ -282,9 +323,10 @@ public class ContinuousFinishTests
         pair.Run(2);
         var stale = pair.Alice.Engine.Finish.Tag(pair.Alice.Now);
         Assert.Equal(SignalState.Run, stale?.State);
-        pair.Bob.BobSignal = null;
-        pair.Alice.Run(5);
-        pair.Bob.Run(5);
+        // Bob keeps the last waiting signal. A complete outage of 15 seconds ends the session.
+        Assert.NotEqual(SignalState.Run, pair.Bob.BobSignal?.State);
+        pair.Alice.Run(16);
+        pair.Bob.Run(16);
         pair.Run(3);
         Assert.Equal((2, 1), (pair.AliceCount, pair.BobCount));
         pair.Bob.BobSignal = stale;
@@ -309,7 +351,7 @@ public class ContinuousFinishTests
         Assert.Equal(SignalState.Waiting, pair.Bob.Engine.Finish.Tag(pair.Bob.Now)?.State);
         if (earlyClimax) Assert.Null(pair.Bob.Engine.TryManualClimax(pair.Bob.Now));
         else pair.Bob.Save.Arousal = 0;
-        pair.Run(5);
+        pair.Run(16);
         Assert.Equal((2, earlyClimax ? 2 : 1), (pair.AliceCount, pair.BobCount));
         pair.NextRound(true);
         Assert.Equal((3, earlyClimax ? 3 : 2), (pair.AliceCount, pair.BobCount));
@@ -329,10 +371,10 @@ public class ContinuousFinishTests
         pair.Run(299);
         Assert.Equal((1, 1), (pair.AliceCount, pair.BobCount));
         Assert.True(pair.Alice.Engine.Finish.WaitingForPartner);
-        Assert.True(pair.Bob.Engine.Finish.PartnerAtFull);
+        Assert.True(pair.Bob.Engine.Finish.PartnerDue);
         Assert.Equal(100, save.Arousal);
         Assert.True((save.Level, save.Xp).CompareTo(before) > 0);
-        pair.Run(10);
+        pair.Run(21);
         Assert.Equal((2, 2), (pair.AliceCount, pair.BobCount));
         Assert.Equal(FinishPhase.Waiting, pair.Alice.Engine.Finish.Phase);
     }

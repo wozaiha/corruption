@@ -128,6 +128,22 @@ public sealed partial class MainWindow
         scene.DebugSlappyRequested = true;
         Theme.Heading(FontAwesomeIcon.Plug, "Slappy DPS");
         Theme.MutedWrapped($"互动状态：{scene.DebugSlappyStatus}");
+        var now = DateTime.UtcNow;
+        if (scene.DebugHeartState is { } mask)
+            Theme.MutedWrapped($"Heart.State = {mask}　大爱心：{((mask & 1) != 0 ? "可用" : "不可用")}　自身释放：{((mask & 2) != 0 ? "可用" : "不可用")}");
+        if (engine.VerificationSecondsLeft(now) is { } wait)
+            Theme.MutedWrapped($"连续动作验证中，距首次结算 {wait:0.0} 秒");
+        else if (engine.IsVerified)
+            Theme.MutedWrapped($"最近一次基础及倍率经验 {engine.LastRewardXp:0.###} XP　当前兴奋度 {engine.Save.Arousal:0.###}");
+        var eta = engine.SecondsToFull(now);
+        var until = engine.SlappySecondsLeft(now);
+        var current = !settings.SlappyCumOnClimax ? "联动关闭"
+            : scene.DebugWarmupSent ? "已提交预热"
+            : engine.Finish.Phase == FinishPhase.Waiting ? "等待双方就绪及满值预测"
+            : scene.DebugSlappyPartner is null ? "无匹配的 DPS 连接"
+            : until is > 0 ? $"距预计结算 {until:0.0} 秒" : "无预热计划";
+        Theme.MutedWrapped($"本机预计满值：{(eta is null ? "未知" : $"{eta:0.0} 秒")}　Slappy：{current}");
+        Theme.MutedWrapped($"上次请求：{scene.DebugSlappyPress}");
         var dps = scene.DebugSlappyPartner;
         if (dps?.Partner is { } peer)
             Theme.MutedWrapped($"匹配搭档：{peer.Player.Key}（距离 {peer.Distance:0.00} 星码，等级 {peer.Tag.Level}）");
@@ -141,7 +157,7 @@ public sealed partial class MainWindow
         Theme.MutedWrapped($"DPS 计数：{result}");
         if (dps is null && !engine.IsVerified) Theme.MutedWrapped(PlappySoloHint);
         var left = (int)engine.SoloSecondsLeft(DateTime.UtcNow);
-        Theme.MutedWrapped($"今日单人额度剩余 {left / 60}:{left % 60:00}（{(engine.IsSolo ? "使用中" : "未使用")}）　上次周期经验 {engine.Status.LastTickXp:0.##}");
+        Theme.MutedWrapped($"今日单人额度剩余 {left / 60}:{left % 60:00}（{(engine.IsSolo ? "使用中" : "未使用")}）　上个完整周期经验 {engine.Status.LastTickXp:0.##}");
     }
 
     // ── 插件 API 自检 ────────────────────────────────────────────────
@@ -369,7 +385,7 @@ public sealed partial class MainWindow
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("用于测试转生，会修改真实存档。");
         DrawSimulatedExtra(engine);
 
-        Theme.MutedText($"状态：{SceneCheck.Describe(engine.Status.Failure)}；上次结算 {engine.Status.LastTickXp:0.##} XP");
+        Theme.MutedText($"状态：{SceneCheck.Describe(engine.Status.Failure)}；上个完整周期 {engine.Status.LastTickXp:0.##} XP");
         foreach (var line in scene.DebugMessages) Theme.MutedText(line);
     }
 

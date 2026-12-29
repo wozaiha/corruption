@@ -37,7 +37,7 @@ public static class FinishControls
                 if (plan.Continuous)
                 {
                     Theme.MutedWrapped($"{partner.Name} 邀请你整场同步高潮。");
-                    Theme.MutedWrapped("现在就可以接受。每轮任一方达到 100 且双方就绪后，自动倒计时 3 秒。");
+                    Theme.MutedWrapped("现在就可以接受。双方就绪且任一方预计在 14 秒内达到 100 时，开始 14 秒倒计时。");
                 }
                 else
                 {
@@ -51,9 +51,9 @@ public static class FinishControls
 
             case FinishPhase.Waiting:
                 Theme.MutedWrapped(plan.WaitingForPartner
-                    ? "兴奋度保持在 100，正在等待搭档就绪。"
-                    : plan.PartnerAtFull ? "搭档已达到 100，正在等你就绪。"
-                    : "整场同步中，等待任一方兴奋度达到 100。");
+                    ? "你已接近或达到 100，正在等待搭档就绪。"
+                    : plan.PartnerDue ? "搭档已接近或达到 100，正在等你就绪。"
+                    : "整场同步中，等待双方就绪且任一方预计在 14 秒内达到 100。");
                 if (Theme.DangerButton(FontAwesomeIcon.Times, "结束整场同步")) engine.CallOffFinish(now);
                 Close(engine, now, newLine: compact);
                 break;
@@ -75,7 +75,7 @@ public static class FinishControls
                 if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Sync, "整场同步"))
                     Tell(engine.AskToFinish(now, FinishPlan.RepeatSeconds, continuous: true));
                 if (ImGui.IsItemHovered())
-                    ImGui.SetTooltip("邀请当前搭档整场同步高潮。双方都可在兴奋度为 0 时接受。\n每轮任一方达到 100 且双方就绪时自动倒计时 3 秒。\n等待不限时。场景或信号中断可保留 15 秒。可随时取消，暂停、更换搭档或结束场景时自动解除。");
+                    ImGui.SetTooltip("邀请当前搭档整场同步高潮。双方都可在兴奋度为 0 时接受。\n双方需更新至 0.4.2.9。双方就绪且任一方预计在 14 秒内达到 100 时，开始 14 秒倒计时。\n等待不限时。场景或信号中断可保留 15 秒。可随时取消，暂停、更换搭档或结束场景时自动解除。");
                 if (!compact)
                 {
                     ImGui.SameLine();

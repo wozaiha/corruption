@@ -10,7 +10,7 @@ public enum FinishEvent { PartnerClose, PartnerAsked, Started, Refused, NoAnswer
 /// and a round number. Each engine validates and handles its own character at zero.
 public sealed class FinishPlan(Random? random = null)
 {
-    public const int RepeatSeconds = 3;
+    public const int RepeatSeconds = 14;
     public static readonly IReadOnlyList<int> Lengths = [10, 20, 30];
 
     public static readonly TimeSpan AskFor = TimeSpan.FromSeconds(30);
@@ -48,8 +48,8 @@ public sealed class FinishPlan(Random? random = null)
     private DateTime? signalLostSince;
     public bool Continuous => round >= 0;
     public bool FirstRound => round == 0;
-    public bool WaitingForPartner => readiness == SignalState.Full;
-    public bool PartnerAtFull { get; private set; }
+    public bool WaitingForPartner => readiness == SignalState.Due;
+    public bool PartnerDue { get; private set; }
 
     /// An own ask that ended without a countdown. An answer to it that arrives anyway is called off.
     private int? expired;
@@ -67,7 +67,7 @@ public sealed class FinishPlan(Random? random = null)
 
     /// Once a second. <paramref name="with"/> is the partner of the verified scene, or null without one;
     /// <paramref name="theirs"/> is their signal tag when it names this character.
-    public IReadOnlyList<FinishEvent> Update(DateTime now, string? with, SignalTag? theirs, bool partnerPaused = false, bool allowAsks = true, bool ready = false, bool full = false)
+    public IReadOnlyList<FinishEvent> Update(DateTime now, string? with, SignalTag? theirs, bool partnerPaused = false, bool allowAsks = true, bool ready = false, bool due = false)
     {
         var events = new List<FinishEvent>();
         if (partner is not null && !Same(partner, with))
@@ -96,7 +96,7 @@ public sealed class FinishPlan(Random? random = null)
         }
         if (Continuous && Phase is FinishPhase.Waiting or FinishPhase.Counting)
         {
-            UpdateContinuous(now, theirs, ready, full, events);
+            UpdateContinuous(now, theirs, ready, due, events);
             return events;
         }
         switch (Phase)
@@ -117,10 +117,10 @@ public sealed class FinishPlan(Random? random = null)
 
             case FinishPhase.Asking:
                 if (FirstRound && ask == number && theirs?.Round == 0 && theirs.Value.Seconds == Seconds
-                    && state is SignalState.Waiting or SignalState.Ready or SignalState.Full)
+                    && state is SignalState.Waiting or SignalState.Ready or SignalState.Due)
                 {
                     Phase = FinishPhase.Waiting;
-                    UpdateContinuous(now, theirs, ready, full, events);
+                    UpdateContinuous(now, theirs, ready, due, events);
                 }
                 else if (!Continuous && state == SignalState.Run && ask == number && theirs?.Round == round)
                     Start(now, events);
@@ -184,12 +184,12 @@ public sealed class FinishPlan(Random? random = null)
         Seconds = RepeatSeconds;
         Phase = FinishPhase.Waiting;
         readiness = SignalState.Waiting;
-        PartnerAtFull = false;
+        PartnerDue = false;
     }
 
-    private void UpdateContinuous(DateTime now, SignalTag? theirs, bool ready, bool full, List<FinishEvent> events)
+    private void UpdateContinuous(DateTime now, SignalTag? theirs, bool ready, bool due, List<FinishEvent> events)
     {
-        if (theirs is not { Continuous: true } peer || peer.Ask != number)
+        if (theirs is not { Continuous: true } peer || peer.Ask != number || peer.Seconds != Seconds)
         {
             signalLostSince ??= now;
             if (now - signalLostSince >= SessionGrace)
@@ -220,10 +220,10 @@ public sealed class FinishPlan(Random? random = null)
             round = peer.Round;
             Seconds = RepeatSeconds;
         }
-        readiness = !ready ? SignalState.Waiting : full ? SignalState.Full : SignalState.Ready;
-        PartnerAtFull = peer.Round == round && peer.State == SignalState.Full;
+        readiness = !ready ? SignalState.Waiting : due ? SignalState.Due : SignalState.Ready;
+        PartnerDue = peer.Round == round && peer.State == SignalState.Due;
         if (peer.Round != round || !ready) return;
-        if (initiator && (PartnerAtFull || full && peer.State == SignalState.Ready))
+        if (initiator && (PartnerDue || due && peer.State == SignalState.Ready))
             Start(now, events);
         else if (!initiator && peer.State == SignalState.Run)
             JoinCountdown(now, peer, events);
@@ -240,7 +240,7 @@ public sealed class FinishPlan(Random? random = null)
     {
         Phase = FinishPhase.Idle;
         round = -1;
-        PartnerAtFull = false;
+        PartnerDue = false;
         signalLostSince = null;
         readiness = SignalState.Waiting;
     }

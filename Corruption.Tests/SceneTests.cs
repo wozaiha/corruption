@@ -672,7 +672,7 @@ public class SceneEngineTests
         r.Engine.LayerOnPartnerClimax = false;
         var before = r.Save.Xp;
         r.BobClimaxes();
-        Assert.Equal(75, r.Save.Xp - before, 6);
+        Assert.Equal(75 + 0.6 * 1.15, r.Save.Xp - before, 6);
     }
 
     [Fact]
@@ -713,7 +713,7 @@ public class SceneEngineTests
         var before = r.Save.Xp;
         r.BobClimaxes();
         r.BobClimaxes();
-        Assert.Equal(75, r.Save.Xp - before, 6);
+        Assert.Equal(75 + 2 * 0.6 * 1.15, r.Save.Xp - before, 6);
     }
 
     [Fact]

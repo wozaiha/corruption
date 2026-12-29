@@ -4,7 +4,7 @@ namespace Corruption.Core;
 
 /// What a player is saying to their scene partner about finishing together. Run means a countdown is on, which is also how
 /// an ask is accepted.
-public enum SignalState { None, Ask, Run, No, Off, Waiting, Ready, Full }
+public enum SignalState { None, Ask, Run, No, Off, Waiting, Ready, Due }
 
 /// The sixth tag: signals for one scene partner, named only by a hash. Ask numbers each countdown, so an old tag seen again
 /// isn't taken for a new one.
@@ -38,7 +38,7 @@ public readonly record struct SignalTag(string TargetHash, bool Close, SignalSta
             if (seconds != FinishPlan.RepeatSeconds || round > 0 && state is SignalState.Ask or SignalState.No) return null;
             return new SignalTag(hash, close == "1", state, ask, seconds, round, deadline);
         }
-        if (state is SignalState.Waiting or SignalState.Ready or SignalState.Full) return null;
+        if (state is SignalState.Waiting or SignalState.Ready or SignalState.Due) return null;
         if (state != SignalState.None && !FinishPlan.Lengths.Contains(seconds)) return null;
         return new SignalTag(hash, close == "1", state, ask, seconds);
     }
@@ -51,7 +51,7 @@ public readonly record struct SignalTag(string TargetHash, bool Close, SignalSta
         SignalState.Off => "o",
         SignalState.Waiting => "w",
         SignalState.Ready => "y",
-        SignalState.Full => "f",
+        SignalState.Due => "d",
         _ => "-",
     };
 
@@ -64,7 +64,7 @@ public readonly record struct SignalTag(string TargetHash, bool Close, SignalSta
         "o" => SignalState.Off,
         "w" => SignalState.Waiting,
         "y" => SignalState.Ready,
-        "f" => SignalState.Full,
+        "d" => SignalState.Due,
         _ => null,
     };
 }

@@ -107,7 +107,7 @@ public class MoonTests
         r.Run(11);
         Assert.Equal(1.5, r.Save.Arousal, 6);
         r.Run(10);
-        Assert.Equal(1.5 + 1.65, r.Save.Arousal, 6);
+        Assert.Equal(1.5 + 4 * 0.15 + 6 * 0.165, r.Save.Arousal, 6);
     }
 
     [Fact]

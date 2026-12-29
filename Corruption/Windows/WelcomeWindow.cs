@@ -458,7 +458,7 @@ public sealed class WelcomeWindow : Window
             Theme.MutedWrapped(MainWindow.PlappySoloHint);
             Theme.MutedWrapped("在 Slappy 的 DPS 菜单中选择对自己操作时，速度大于 0 可获得一半周期经验，与普通单人动作共用每日额度。速度为 0 时不计时，也没有 DPS 收益。");
             ImGui.Checkbox("自身高潮时同步触发 Slappy 高潮", ref slappyCumOnClimax);
-            Theme.MutedWrapped("双人 DPS 互动中可能带动整个互动组，请先和搭档确认。");
+            Theme.MutedWrapped("联动会提前触发 Slappy 预热，双人 DPS 可能带动整个互动组的动画。预热发出后无法撤回，请先和搭档确认。");
             Theme.MutedWrapped("点击“完成”后生效。之后可分别在“动作”和“设置 → 同时高潮”中修改。");
         }, stripe: Theme.Pink);
         Theme.MutedWrapped("阶段外观、Intiface 玩具等选项位于设置的插件联动区。");

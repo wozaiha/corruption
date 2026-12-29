@@ -147,6 +147,10 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     private readonly Dictionary<string, string> titles = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, int> climaxCounts = new(StringComparer.OrdinalIgnoreCase);
     private readonly SceneTicker ticker = new();
+    private double tickXpSoFar;
+    public double LastRewardXp { get; private set; }
+    public double? VerificationSecondsLeft(DateTime now) => verified && !ticker.Qualified
+        && ticker.NextReward(balance.TickSeconds) is { } first ? Math.Max(0, (first - now).TotalSeconds) : null;
     private readonly ContactTally contactTally = new();
 
     /// The openings used for a tick or more in the running scene, by either partner, for Full Service.
@@ -454,11 +458,16 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         var fatigue = verified && !ItemBook.NoFatigue(save, now)
             ? Progression.Fatigue(now - fatigueStart, balance, ModifierBook.For(save).FatigueGraceMinutes)
             : 1.0;
-        // A failed second voids the tick, and its contact with it. Alone there's nobody to be in contact with.
+        var fullTick = ticker.Sample(now, verified, solo ? SoloRules.TickerKey : partner?.Key, act?.Key, balance.TickSeconds);
+        if (!verified || ticker.Started)
+        {
+            contactTally.Reset();
+            tickXpSoFar = LastRewardXp = 0;
+            LastRhythmFactor = 1;
+        }
         if (verified && !solo) contactTally.Add(sample.Contact);
-        else contactTally.Reset();
-        if (ticker.Sample(now, verified, solo ? SoloRules.TickerKey : partner?.Key, act?.Key, balance.TickSeconds))
-            AwardTick(now, act!, partner, fatigue, halfDps);
+        if (ticker.RewardSeconds > 0 || fullTick)
+            AwardProgress(now, act!, partner, fatigue, halfDps, fullTick);
 
         if (dirty && (now - lastSave).TotalSeconds >= balance.SaveIntervalSeconds)
         {
@@ -488,7 +497,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         verifiedAct = null;
         nearestInRange = null;
         watchers = 0;
-        ticker.Reset();
+        ResetTick();
         selfKey = sample.SelfKey;
         if (Exclusion != Exclusion.Lalafell)
         {
@@ -712,19 +721,20 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         host.SaveProgress();
     }
 
-    /// <paramref name="partner"/> is null for a solo tick.
-    private void AwardTick(DateTime now, ActEntry act, PeerRecord? partner, double fatigue, bool halfDps)
+    // Only recurring XP and arousal are prorated. The original ticker still owns every other reward.
+    private void AwardProgress(DateTime now, ActEntry act, PeerRecord? partner, double fatigue, bool halfDps, bool fullTick)
     {
-        lastTickPartner = partner?.Key;
-        if (partner is not null) lastTickWith[partner.Key] = now;
-        lastTickUtc = now;
         var title = ModifierBook.For(save);
-        // Back after a day or more: a Hypersexual character is Pent Up until they've had a while in scenes again.
-        if (title.PentUp && save.LastVerifiedUtc != default && now - save.LastVerifiedUtc >= PersonaCatalog.PentUpAfter)
-            save.PentUpSecondsLeft = PersonaCatalog.PentUpSeconds;
-        save.LastVerifiedUtc = now;
-
-        Progression.UpdateStreak(save, now, () => ItemBook.TrySpendUse(save, ItemIds.StreakCharm), title.StreakEndsOnMiss);
+        if (fullTick)
+        {
+            lastTickPartner = partner?.Key;
+            if (partner is not null) lastTickWith[partner.Key] = now;
+            lastTickUtc = now;
+            if (title.PentUp && save.LastVerifiedUtc != default && now - save.LastVerifiedUtc >= PersonaCatalog.PentUpAfter)
+                save.PentUpSecondsLeft = PersonaCatalog.PentUpSeconds;
+            save.LastVerifiedUtc = now;
+            Progression.UpdateStreak(save, now, () => ItemBook.TrySpendUse(save, ItemIds.StreakCharm), title.StreakEndsOnMiss);
+        }
         var bondLevel = partner is null ? 0 : Bonds.LevelWith(partner.Key);
         var seenWatchers = SeenWatchers(now, title, partner is null);
         lastFactors = Progression.Factors(save.Level, partner is null ? null : PlateOf(partner)?.Level, seenWatchers, save.StreakDays, fatigue, balance,
@@ -741,23 +751,31 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
                 Indulgence = Indulgences.Factor(save.IndulgenceRank),
                 SlappyDps = halfDps ? 0.5 : 1,
             };
-        var xp = balance.TickXp * lastFactors.Total;
-        if (partner is not null && save.SeenPartners.Add(partner.Key)) xp += balance.FirstPartnerXp * title.FirstPartnerXp;
-        if (save.SeenActs.Add(act.Key)) xp += balance.FirstActXp * title.FirstActXp;
-        lastTickXp = xp;
+        LastRewardXp = balance.TickXp * lastFactors.Total * ticker.RewardSeconds / balance.TickSeconds;
+        var xp = LastRewardXp;
+        if (fullTick)
+        {
+            if (partner is not null && save.SeenPartners.Add(partner.Key)) xp += balance.FirstPartnerXp * title.FirstPartnerXp;
+            if (save.SeenActs.Add(act.Key)) xp += balance.FirstActXp * title.FirstActXp;
+        }
+        tickXpSoFar += xp;
         GiveXp(xp);
-        RecordTick(now, act, partner);
-        var contact = contactTally.Take();
-        RecordContact(contact);
-        LastRhythmFactor = Rhythm.ArousalFactor(contact, balance);
-        CountFullMoon(now);
-        if (partner is not null) GrowBond(partner);
-        Sins.ForScene(save.Wallet, balance.TickSeconds * title.SceneSins * SceneSinsMoonFactor(now));
+        if (fullTick)
+        {
+            var contact = contactTally.Take();
+            LastRhythmFactor = Rhythm.ArousalFactor(contact, balance);
+            lastTickXp = tickXpSoFar;
+            tickXpSoFar = 0;
+            RecordTick(now, act, partner);
+            RecordContact(contact);
+            CountFullMoon(now);
+            if (partner is not null) GrowBond(partner);
+            Sins.ForScene(save.Wallet, balance.TickSeconds * title.SceneSins * SceneSinsMoonFactor(now));
+        }
 
         var refractory = Arousal.InRefractory(save, now);
-        var tier = Progression.TierOf(save.Level);
-        save.Arousal = Math.Min(100, save.Arousal + Arousal.Gain(tier, seenWatchers, refractory, balance, title.WatcherCap)
-            * (save.Setup?.ArousalGain ?? 1) * ArousalFactor(now, bondLevel) * LastRhythmFactor * (partner is null ? SoloArousalFactor(now, title) : 1));
+        var gain = SecondGain(now, seenWatchers, refractory, title, bondLevel, partner is null) * ticker.RewardSeconds;
+        save.Arousal = Math.Min(100, Math.Round(save.Arousal + gain, 10));
         save.ArousalAnchorUtc = now;
         dirty = true;
 
@@ -765,6 +783,36 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         // A countdown or an agreed continuous session holds the first automatic climax.
         if (finish.Phase is FinishPhase.Counting or FinishPhase.Waiting) heldClimax = true;
         else FireClimax(now, partner);
+    }
+
+    private double SecondGain(DateTime now, double seenWatchers, bool refractory, Modifiers title, int bondLevel, bool alone)
+        => Arousal.Gain(Progression.TierOf(save.Level), seenWatchers, refractory, balance, title.WatcherCap)
+            * (save.Setup?.ArousalGain ?? 1) * ArousalFactor(now, bondLevel) * LastRhythmFactor
+            * (alone ? SoloArousalFactor(now, title) : 1) / balance.TickSeconds;
+
+    // Only forecast our own ticks. A pending invitation or a partner who is still waiting has no deadline.
+    public double? SlappySecondsLeft(DateTime now)
+    {
+        if (!verified || save.Paused || save.Hidden || Arousal.InRefractory(save, now)) return null;
+        if (finish.Phase == FinishPhase.Counting)
+            return !solo && ClimaxRefusal(now) is null ? finish.SecondsLeft(now) : null;
+        return finish.Phase == FinishPhase.Idle && save.Setup?.AutoClimax == true ? SecondsToFull(now) : null;
+    }
+
+    // A forecast uses the running tick window and current modifiers, never a partner's delayed nameplate.
+    public double? SecondsToFull(DateTime now)
+    {
+        if (!verified || save.Paused || save.Hidden || Arousal.InRefractory(save, now)) return null;
+        if (save.Arousal >= 100) return 0;
+        if (ticker.NextReward(balance.TickSeconds) is not { } next) return null;
+        var mods = ModifierBook.For(save);
+        var bond = Status.Partner is { } peer ? Bonds.LevelWith(peer.Key) : 0;
+        var gain = SecondGain(now, SeenWatchers(now, mods, solo), false, mods, bond, solo);
+        if (!double.IsFinite(gain) || gain <= 0) return null;
+        var ticks = Math.Max(1, Math.Ceiling((100 - save.Arousal) / gain - 1e-9));
+        var firstPayment = ticker.Qualified ? 1 : balance.TickSeconds;
+        var left = (next - now).TotalSeconds + Math.Max(0, ticks - firstPayment);
+        return solo && SoloSecondsLeft(now) < Math.Ceiling(left) ? null : left;
     }
 
     /// Everything beyond tier, watchers and the setup gain that speeds or slows arousal on a tick.
@@ -1266,13 +1314,13 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         var ready = (finish.Phase == FinishPhase.Waiting || finish.FirstRound && finish.Phase == FinishPhase.Asking)
             && ClimaxRefusal(now) is null;
         foreach (var news in finish.Update(now, verified && !solo ? partner?.Key : null, theirs,
-                     nearest?.Tag.Paused == true, AllowFinishAsks, ready, ready && save.Arousal >= 100))
+                     nearest?.Tag.Paused == true, AllowFinishAsks, ready, ready && SecondsToFull(now) is <= FinishPlan.RepeatSeconds))
         {
             switch (news)
             {
                 case FinishEvent.PartnerClose: host.Notify($"{name} 即将高潮。"); break;
                 case FinishEvent.PartnerAsked:
-                    if (finish.Continuous) host.Notify($"{name} 邀请你本场持续同步高潮。每轮任一方达到 100 且双方就绪后自动倒计时 {finish.Seconds} 秒。输入 /corr together 同意。");
+                    if (finish.Continuous) host.Notify($"{name} 邀请你本场持续同步高潮。双方就绪且任一方预计在 {finish.Seconds} 秒内达到 100 时，开始倒计时 {finish.Seconds} 秒。输入 /corr together 同意。");
                     else host.Notify($"{name} 邀请你在 {finish.Seconds} 秒后同时高潮。输入 /corr together 接受。{(ClimaxRefusal(now) is { } notYet ? $"尚不能高潮。{notYet}" : "现在可以高潮。")}");
                     break;
                 case FinishEvent.Started: host.Notify($"与 {name} 同步高潮，倒计时 {Math.Ceiling(finish.SecondsLeft(now))} 秒。"); break;
@@ -1871,12 +1919,19 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
 
     // ── Safeword ───────────────────────────────────────────────────────────────
 
+    private void ResetTick()
+    {
+        ticker.Reset();
+        contactTally.Reset();
+        tickXpSoFar = LastRewardXp = 0;
+    }
+
     /// Stops everything at once. The tag goes out on the next sample, and nothing here waits for the partner.
     public void Pause()
     {
         if (save.Paused) return;
         save.Paused = true;
-        ticker.Reset();
+        ResetTick();
         verified = false;
         verifiedAct = null;
         finish.Reset();
@@ -1893,6 +1948,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     {
         if (save.Hidden == hidden) return;
         save.Hidden = hidden;
+        if (hidden) ResetTick();
         finish.Reset();
         picker.Reset();
         landingWait.Clear();
@@ -1916,7 +1972,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     {
         if (PrestigeRules.Refusal(save, balance) is { } refusal) return refusal;
         PrestigeRules.Apply(save, now, balance);
-        ticker.Reset();
+        ResetTick();
         lastTickXp = 0;
         host.Notify($"转生成功。已回到 1 级，当前星级：{PrestigeRules.Label(save.Prestige, balance.StarsWithBonus)}。");
         host.SaveProgress();
@@ -1943,7 +1999,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         save.ResetProgress(now);
         finish.Reset();
         heldClimax = false;
-        ticker.Reset();
+        ResetTick();
         lastTickXp = 0;
         host.SaveProgress();
     }

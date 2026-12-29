@@ -1,25 +1,34 @@
-using System.Numerics;
-
 namespace Corruption.Core;
 
-/// Turns once-a-second samples into 10-second ticks. A failed sample voids the tick in progress and nothing else, and
-/// a change of partner or act starts a new one.
+/// A continuous act must complete one full tick before it earns per second.
+/// The original cadence still governs goals, bonds and other scene bookkeeping.
 public sealed class SceneTicker
 {
     private DateTime? windowStart;
+    private DateTime? lastReward;
     private string? partner;
     private string? act;
 
+    public double RewardSeconds { get; private set; }
+    public bool Started { get; private set; }
+    public bool Qualified => lastReward.HasValue;
+
+    public DateTime? NextReward(double tickSeconds)
+        => lastReward?.AddSeconds(1) ?? windowStart?.AddSeconds(tickSeconds);
+
     public void Reset()
     {
-        windowStart = null;
-        partner = null;
-        act = null;
+        windowStart = lastReward = null;
+        partner = act = null;
+        RewardSeconds = 0;
+        Started = false;
     }
 
-    /// True when this sample completes a verified tick.
+    /// True only when this sample completes a full tick. RewardSeconds is zero, one or the initial full tick.
     public bool Sample(DateTime now, bool passed, string? partnerKey, string? actKey, double tickSeconds)
     {
+        RewardSeconds = 0;
+        Started = false;
         if (!passed)
         {
             Reset();
@@ -27,13 +36,21 @@ public sealed class SceneTicker
         }
         if (windowStart is null || partnerKey != partner || actKey != act)
         {
+            Started = true;
             windowStart = now;
+            lastReward = null;
             partner = partnerKey;
             act = actKey;
             return false;
         }
-        if ((now - windowStart.Value).TotalSeconds < tickSeconds) return false;
-        windowStart = now;
-        return true;
+        var fullTick = (now - windowStart.Value).TotalSeconds >= tickSeconds;
+        if (fullTick) windowStart = now;
+        if (lastReward is { } last)
+        {
+            if ((now - last).TotalSeconds >= 1) RewardSeconds = 1;
+        }
+        else if (fullTick) RewardSeconds = tickSeconds;
+        if (RewardSeconds > 0) lastReward = now;
+        return fullTick;
     }
 }

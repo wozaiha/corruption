@@ -227,7 +227,7 @@ public class TitleBonusTests
         r.Run(11);
         var before = TotalXp(r);
         r.BobClimaxes();
-        Assert.Equal(45, TotalXp(r) - before, 6);
+        Assert.Equal(45 + 0.6, TotalXp(r) - before, 6);
     }
 
     [Fact]

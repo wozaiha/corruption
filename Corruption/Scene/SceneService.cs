@@ -56,6 +56,7 @@ public sealed class SceneService : IDisposable, IEngineHost
         {
             if (currentEngine == value) return;
             if (currentEngine != null) currentEngine.Climaxed -= OnOwnClimax;
+            warmup = new();
             currentEngine = value;
             if (currentEngine != null) currentEngine.Climaxed += OnOwnClimax;
             EngineChanged?.Invoke(value);
@@ -165,7 +166,13 @@ public sealed class SceneService : IDisposable, IEngineHost
             engine.Sample(now, new SceneSample(act, pose, me.Position, Nearby, CountWatchers(me, engine.Status.Partner),
                 cummy.LayerCount, self, detector.Excluded,
                 cummy.HasV5 ? cummy.Stages : null, cummy.HasV5 ? cummy.Blocked : null, cummy.HasV5 ? cummy.PartSizes : null,
-                cummy.HasV6 ? cummy.Creampies : null, PoseReader.ExclusionOf(me), contact.State, slappyPartner));
+                cummy.HasV6 ? cummy.Creampies : null, PoseReader.ExclusionOf(me), contact.State, acts.File.CountSlappyDps ? slappyPartner : null));
+            if (settings.SlappyCumOnClimax && slappyPartner is { } link && engine.IsVerified
+                && (engine.IsSolo ? link.Partner is null : link.Partner is { } target && target.Player.Key == engine.Status.Partner?.Key && !target.Tag.Paused))
+            {
+                warmup.TryStart(now, engine.SlappySecondsLeft(now), engine.IsSolo,
+                    () => slappy.TryPress(me.ObjectIndex, warmup: true, soloSequence: engine.IsSolo));
+            }
             contact.PartnerId = engine.IsVerified && engine.Status.Partner is { } partner
                 ? labelled.FirstOrDefault(l => l.Player.Player.Key == partner.Key).EntityId : 0;
             UpdatePlates(engine, me, labelled);
@@ -261,11 +268,13 @@ public sealed class SceneService : IDisposable, IEngineHost
     }
 
     private readonly SlappyIpc slappy = new();
+    private SlappyWarmup warmup = new();
 
     private void OnOwnClimax()
     {
+        if (warmup.Consume(DateTime.UtcNow)) return;
         if (settings.SlappyCumOnClimax && !Plugin.ClientState.IsGPosing && Plugin.ObjectTable.LocalPlayer is { } me)
-            slappy.Climax(me.ObjectIndex);
+            slappy.TryPress(me.ObjectIndex, warmup: false, soloSequence: true);
     }
 
     /// Every nearby player with a Corruption tag, except those Corruption leaves out: everything that looks at who's
@@ -274,8 +283,7 @@ public sealed class SceneService : IDisposable, IEngineHost
     private List<(uint EntityId, VisiblePlayer Player)> ReadNearby(IPlayerCharacter me, out SlappyScene? slappyPartner)
     {
         slappyPartner = null;
-        var countDps = acts.File.CountSlappyDps;
-        var detectDps = countDps;
+        var detectDps = acts.File.CountSlappyDps || settings.SlappyCumOnClimax;
 #if DEBUG
         detectDps |= DebugSlappyRequested;
         DebugSlappyRequested = false;
@@ -304,8 +312,6 @@ public sealed class SceneService : IDisposable, IEngineHost
         if (DebugPartnerActive)
             nearby.Add((0, new VisiblePlayer(new PeerRecord { Name = DebugName, World = DebugWorld }, DebugDistance, DebugTag.Pose, DebugTag, DebugExtra, DebugBody, DebugTitle, DebugPersona, DebugSignal, DebugLanding)));
 #endif
-        // A diagnostic sample can see the partner even when DPS counting is disabled.
-        if (!countDps) slappyPartner = null;
         return nearby;
     }
 
@@ -575,6 +581,9 @@ public sealed class SceneService : IDisposable, IEngineHost
     }
 
 #if DEBUG
+    public int? DebugHeartState => slappy.HeartState;
+    public string DebugSlappyPress => slappy.LastPress;
+    public bool DebugWarmupSent => warmup.Submitted(DateTime.UtcNow);
     public bool DebugSlappyRequested { private get; set; }
     public string DebugSlappyStatus { get; private set; } = "等待检测";
     public SlappyScene? DebugSlappyPartner { get; private set; }

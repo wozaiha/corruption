@@ -21,8 +21,12 @@ internal sealed class SlappyIpc
     private readonly ICallGateSubscriber<int, bool> press =
         Plugin.PluginInterface.GetIpcSubscriber<int, bool>("GrabbySlappy.Heart.Press");
 
+    public int? HeartState { get; private set; }
+    public string LastPress { get; private set; } = "尚未请求";
+
     public SlappyDps? Read(int self, bool detect, bool syncClimax, out float rate, out string status)
     {
+        HeartState = null;
         rate = 0;
         status = "未检测";
         if (!detect && !syncClimax) return null;
@@ -35,7 +39,7 @@ internal sealed class SlappyIpc
             status = "Slappy 已关闭";
             if (!enabled.InvokeFunc()) return null;
             // Heart.State asks Slappy to update button availability on subsequent frames for 3 seconds.
-            if (syncClimax && heart.HasFunction) heart.InvokeFunc();
+            if (syncClimax && heart.HasFunction) HeartState = heart.InvokeFunc();
             if (!detect) return null;
             status = "Slappy 已开启，DPS 已关闭";
             if (!dps.InvokeFunc()) return null;
@@ -55,18 +59,38 @@ internal sealed class SlappyIpc
         }
     }
 
-    public void Climax(int self)
+    // Slappy acknowledges a queued button press, then checks availability again on its next frame.
+    public bool TryPress(int self, bool warmup, bool soloSequence)
     {
         try
         {
-            if (!enabled.HasFunction || !enabled.InvokeFunc() || !heart.HasFunction || !press.HasFunction) return;
-            var inDps = dps.InvokeFunc() && SlappyDps.Read(pairs.InvokeFunc(), self).Partners.Count > 0;
-            var button = inDps ? 0 : 1;
-            if ((heart.InvokeFunc() & (1 << button)) != 0) press.InvokeFunc(button);
+            LastPress = "Slappy 高潮接口不可用";
+            if (!enabled.HasFunction || !enabled.InvokeFunc() || !heart.HasFunction || !press.HasFunction) return false;
+            var links = dps.InvokeFunc() ? SlappyDps.Read(pairs.InvokeFunc(), self) : null;
+            var group = links?.Partners.Count > 0;
+            var solo = !group && links?.SelfLinked == true;
+            if (warmup && (soloSequence ? !solo : !group))
+            {
+                LastPress = "DPS 连接已改变";
+                return false;
+            }
+            var button = group || (solo && soloSequence) ? 0 : 1;
+            var action = button == 0 ? "大爱心" : "自身释放";
+            HeartState = heart.InvokeFunc();
+            if ((HeartState.Value & (1 << button)) == 0)
+            {
+                LastPress = $"{action}暂不可用";
+                return false;
+            }
+            var queued = press.InvokeFunc(button);
+            LastPress = queued ? $"{action}已提交" : $"{action}请求未被接受";
+            return queued;
         }
         catch (Exception ex)
         {
+            LastPress = "Slappy IPC 调用失败";
             Plugin.Log.Warning(ex, "Could not trigger Slappy climax.");
+            return false;
         }
     }
 }
