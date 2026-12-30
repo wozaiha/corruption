@@ -528,6 +528,24 @@ public class ProfileTimerTests
     [InlineData(3 * 3600 + 720, "3小时12分")]
     [InlineData(2 * 86400 + 4 * 3600, "2天4小时")]
     public void Describe(int seconds, string expected) => Assert.Equal(expected, ProfileTimers.Describe(TimeSpan.FromSeconds(seconds)));
+
+    [Theory]
+    [InlineData(9, "9秒")]
+    [InlineData(10, "10秒")]
+    [InlineData(11, "11秒")]
+    [InlineData(755, "12分35秒")]
+    [InlineData(3601, "1小时0分1秒")]
+    public void SceneTimeKeepsRunningAcrossTicks(int seconds, string expected)
+        => Assert.Equal($"当前场景：已持续 {expected}",
+            ProfileTimers.SceneTime(T0.AddSeconds(seconds), T0, T0.AddMinutes(-5), TimeSpan.FromSeconds(seconds % 10)));
+
+    [Fact]
+    public void SceneTimeShowsLatestHistoryWhenIdle()
+    {
+        Assert.Null(ProfileTimers.SceneTime(T0, null, null, null));
+        Assert.Equal("上次场景：3分0秒前", ProfileTimers.SceneTime(T0, null, T0.AddMinutes(-3), TimeSpan.FromSeconds(187)));
+        Assert.Equal("上次场景：2分0秒前", ProfileTimers.SceneTime(T0, null, T0.AddMinutes(-3), TimeSpan.FromMinutes(2)));
+    }
 }
 
 public class BridgePlanTests

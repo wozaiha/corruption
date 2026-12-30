@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+#if DEBUG
+using System.Linq;
+#endif
 using Corruption.Core;
 using Dalamud.Plugin.Ipc;
 
@@ -24,39 +27,105 @@ internal sealed class SlappyIpc
     public int? HeartState { get; private set; }
     public string LastPress { get; private set; } = "尚未请求";
 
+#if DEBUG
+    // Diagnostic snapshots only. Never reuse a previous pair for gameplay.
+    internal sealed class Diagnostics
+    {
+        private readonly Queue<string> changes = new();
+        private string? previous;
+        private int samples;
+        private int empty;
+        private string lastRead = "无";
+        private string lastNonempty = "无";
+        public string Report { get; private set; } = "等待首次采样";
+        public string History => string.Join("\n", changes);
+
+        public void Record(int self, string status, bool? enabled, bool? dps, int? mask,
+            List<(int Giver, int Receiver, int Spot, bool Mine)>? raw, SlappyDps? links, float? speed)
+        {
+            var time = DateTime.Now.ToString("HH:mm:ss");
+            if (raw != null) lastRead = time;
+            if (raw is { Count: > 0 }) lastNonempty = time;
+            empty = raw is { Count: 0 } ? empty + 1 : 0;
+            var rows = raw == null ? "未返回" : raw.Count == 0 ? "[]" : string.Join("\n", raw.Select(x =>
+                $"Giver={x.Giver}  Receiver={x.Receiver}  Spot={x.Spot}  Mine={x.Mine}"));
+            var kept = links == null ? "—" : (links.SelfSpots.Count +
+                links.Partners.Sum(i => links.ForPartner(i)!.Links.Count)).ToString();
+            var summary = $"ObjectIndex={self}  Live.Pairs={raw?.Count.ToString() ?? "—"}  过滤去重后={kept}";
+            var state = $"{summary}  {rows}" + (raw == null ? $"  {status}" : "");
+            if (state != previous)
+            {
+                if (changes.Count >= 6) changes.Dequeue();
+                changes.Enqueue($"{time}  {state}");
+                previous = state;
+            }
+            Report = $"采样 #{++samples}　{time}　框架线程={Plugin.Framework.IsInFrameworkUpdateThread}\n"
+                + $"IsEnabled={enabled?.ToString() ?? "—"}  Dps.IsOn={dps?.ToString() ?? "—"}  Heart.State={mask?.ToString() ?? "—"}  Dps.Speed={speed?.ToString("R") ?? "—"}\n"
+                + $"{summary}\nDps.Live.Pairs  {rows}\n"
+                + $"上次成功 {lastRead}　上次非空 {lastNonempty}　连续空返回 {empty} 次";
+        }
+    }
+
+    public Diagnostics Debug { get; private set; } = new();
+    public void ResetDiagnostics() => Debug = new();
+#endif
+
     public SlappyDps? Read(int self, bool detect, bool syncClimax, out float rate, out string status)
     {
         HeartState = null;
         rate = 0;
         status = "未检测";
-        if (!detect && !syncClimax) return null;
-        status = "合影模式下暂停检测";
-        if (Plugin.ClientState.IsGPosing) return null;
+        bool? isEnabled = null, isOn = null;
+        List<(int Giver, int Receiver, int Spot, bool Mine)>? raw = null;
+        SlappyDps? links = null;
+        float? sampledSpeed = null;
+        var gate = "IsEnabled";
         try
         {
+            if (!detect && !syncClimax) return null;
+            status = "合影模式下暂停检测";
+            if (Plugin.ClientState.IsGPosing) return null;
             status = "未找到 Slappy 插件";
             if (!enabled.HasFunction) return null;
             status = "Slappy 已关闭";
-            if (!enabled.InvokeFunc()) return null;
+            isEnabled = enabled.InvokeFunc();
+            if (!isEnabled.Value) return null;
             // Heart.State asks Slappy to update button availability on subsequent frames for 3 seconds.
+            gate = "Heart.State";
             if (syncClimax && heart.HasFunction) HeartState = heart.InvokeFunc();
             if (!detect) return null;
+            gate = "Dps.IsOn";
             status = "Slappy 已开启，DPS 已关闭";
-            if (!dps.InvokeFunc()) return null;
-            status = "请更新 Slappy，当前版本缺少实时 DPS 接口";
-            if (!pairs.HasFunction || !speed.HasFunction) return null;
-            var links = SlappyDps.Read(pairs.InvokeFunc(), self);
-            status = "当前没有 DPS 互动";
+            isOn = dps.InvokeFunc();
+            if (!isOn.Value) return null;
+            gate = "Dps.Live.Pairs";
+            status = "Slappy 缺少 Dps.Live.Pairs 接口";
+            if (!pairs.HasFunction) return null;
+            raw = pairs.InvokeFunc();
+            status = "Dps.Live.Pairs 返回 null";
+            if (raw == null) return null;
+            links = SlappyDps.Read(raw, self);
+            status = raw.Count == 0 ? "Slappy 返回空连接列表" : $"有 {raw.Count} 条记录，但没有匹配本机的有效连接";
             if (!links.SelfLinked && links.Partners.Count == 0) return null;
-            rate = speed.InvokeFunc();
+            gate = "Dps.Speed";
+            status = "Slappy 缺少 Dps.Speed 接口";
+            if (!speed.HasFunction) return null;
+            sampledSpeed = speed.InvokeFunc();
+            rate = sampledSpeed.Value;
             status = $"自身连接：{(links.SelfLinked ? "有" : "无")}，其他角色：{links.Partners.Count}，本机速度 ×{rate:0.##}";
             return links;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            status = "读取 Slappy 接口失败";
+            status = $"读取 Slappy {gate} 失败（{ex.GetType().Name}）";
             return null;
         }
+#if DEBUG
+        finally
+        {
+            Debug.Record(self, status, isEnabled, isOn, HeartState, raw, links, sampledSpeed);
+        }
+#endif
     }
 
     // Slappy acknowledges a queued button press, then checks availability again on its next frame.

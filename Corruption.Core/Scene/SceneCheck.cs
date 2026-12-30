@@ -20,7 +20,8 @@ public readonly record struct SceneInput(
     bool Excluded = false,
     bool SoloAct = false,
     bool SoloBudgetLeft = true,
-    bool SlappyDps = false);
+    bool SlappyDps = false,
+    bool PartnerAnimLocked = false);
 
 /// The whole per-client rule. It never compares the partners' acts: each only needs one known on their own plugin.
 public static class SceneCheck
@@ -51,6 +52,8 @@ public static class SceneCheck
         if (input.Distance > rangeYalms) return SceneFailure.PartnerTooFar;
         if (input.SlappyDps) return SceneFailure.None;
         if (input.Declared is not { } declared) return SceneFailure.NoPartnerDeclaration;
+        // Forced timelines can hide the partner's loop. Still require their own declaration.
+        if (input.PartnerAnimLocked && input.Observed is null) return SceneFailure.None;
         if (input.Observed is not { } observed || !SamePose(declared, observed)) return SceneFailure.PartnerEmoteMismatch;
         return SceneFailure.None;
     }

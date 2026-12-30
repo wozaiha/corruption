@@ -65,7 +65,7 @@ public sealed partial class MainWindow
 
             if (status.Act is { } act)
             {
-                Theme.Pill(act.DisplayName, Theme.Violet);
+                Theme.Pill(scene.DpsLabel ?? act.DisplayName, Theme.Violet);
                 if (status.SceneStartedUtc is { } started)
                 {
                     var elapsed = DateTime.UtcNow - started;
@@ -89,6 +89,7 @@ public sealed partial class MainWindow
                 }
             }
 
+            if (scene.DpsAnimation is { } animation) ImGui.TextWrapped(animation);
             DrawExcludeCurrent(engine);
             if (status.Act is null && status.Excluded is null && detector.NotServed is { } notServed)
             {
@@ -106,7 +107,8 @@ public sealed partial class MainWindow
                     ImGui.SetTooltip("未计入？播放动画时复制检测详情，用于反馈问题。");
             }
             DrawLickClean(engine, null);
-            if (status.State == SceneState.Earning) DrawContact(status);
+            if (settings.ShowContact && !engine.IsPaused && !save.Hidden && engine.Exclusion == Exclusion.None)
+                DrawContact(status);
             FinishControls.Draw(engine, settings, -1, compact: false);
             if (status.State == SceneState.Earning) DrawBonuses(engine);
             if (status.State == SceneState.Waiting && status.Failure == SceneFailure.SoloBudgetSpent)
@@ -119,13 +121,34 @@ public sealed partial class MainWindow
         }, stripe: color);
     }
 
-    /// Who is in whom, how deep and how fast. Nothing while there's no contact, or the bodies have no bones to tell by.
     private void DrawContact(SceneStatus status)
     {
-        if (!settings.ShowContact || scene.Contact is not { Contact: { } contact } state) return;
-        var rhythm = state.Strokes >= 1 ? $"，每分钟 {state.Strokes:0} 次" : "，保持静止";
-        ImGui.TextColored(Theme.PinkSoft, ContactText.Describe(contact, status.Partner?.Name) + rhythm);
-        Theme.GradientBar((float)contact.Depth, Theme.VioletDeep, Theme.Pink, $"深度 {contact.Depth:P0}");
+        var state = scene.Contact;
+        var showBones = status.State == SceneState.Earning && !status.Solo;
+        var linkedPartner = false;
+        foreach (var (id, direction, target) in scene.DisplayLinks)
+        {
+            var samePartner = showBones && id == scene.ContactPartnerId;
+            linkedPartner |= samePartner;
+            Theme.Pill("SLP", Theme.VioletSoft);
+            Theme.SameLineOrWrap(ImGui.CalcTextSize(direction).X);
+            if (samePartner && state.Contact is { } measured && target.Matches(measured))
+                DrawMeasuredContact(direction, measured, state.Strokes);
+            else
+                ImGui.TextWrapped($"{direction}　深度未知");
+        }
+        if (!linkedPartner && showBones && state.Contact is { } contact)
+            DrawMeasuredContact(ContactText.Describe(contact, status.Partner?.Name), contact, state.Strokes);
+    }
+
+    private static void DrawMeasuredContact(string direction, Contact contact, double strokes)
+    {
+        var rhythm = strokes >= 1 ? $"，每分钟 {strokes:0} 次" : "，保持静止";
+        ImGui.PushStyleColor(ImGuiCol.Text, Theme.PinkSoft);
+        ImGui.TextWrapped(direction + rhythm);
+        ImGui.PopStyleColor();
+        var label = contact.BorrowedFrom is null ? "深度" : "估算深度";
+        Theme.GradientBar((float)contact.Depth, Theme.VioletDeep, Theme.Pink, $"{label} {contact.Depth:P0}");
     }
 
     /// Only the bonuses in effect, so a plain scene stays plain.

@@ -45,6 +45,82 @@ public class ContactAimTests
         Assert.Equal(depth, entry!.Value.Depth, 3);
     }
 
+    [Fact]
+    public void SlappyChoosesTheLinkedOpeningButMeasuresItsOwnDepth()
+    {
+        var direction = Vector3.Normalize(HipsAt - PussyAt);
+        var receiver = Lookup(new()
+        {
+            ["iv_omanko"] = PussyAt, ["iv_koumon"] = PussyAt + direction * 0.04f + new Vector3(0.01f, 0, 0),
+            ["j_kosi"] = HipsAt,
+        });
+        var giver = Into(PussyAt, HipsAt, 0.7f);
+        Contact? Measure(SlappyTargets? targets) =>
+            ContactAim.Between(receiver, Anatomy.Vagina, giver, Anatomy.Penis, targets).Contact;
+        Assert.Equal(CreampieAim.Pussy, Measure(null)?.Opening);
+        var links = SlappyDps.Read([(5, 0, 1, true), (0, 6, 0, false), (7, 0, 4, false)], 0);
+        var hit = Measure(links.ForPartner(5));
+        Assert.Equal(CreampieAim.Ass, hit?.Opening);
+        Assert.False(hit!.Value.Entering);
+        Assert.Equal(0.5, hit.Value.Depth, 4);
+        Assert.Null(hit.Value.BorrowedFrom);
+        Assert.Null(Measure(links.ForPartner(6)));
+        Assert.Equal(Measure(null), Measure(links.ForPartner(7)));
+        Assert.Equal(Measure(null), Measure(links.ForPartner(8)));
+    }
+
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(false, 0)]
+    [InlineData(true, 1)]
+    [InlineData(false, 1)]
+    public void SlappyBorrowsOnlyTheOtherHoleInTheSameDirection(bool entering, int spot)
+    {
+        var at = spot == 0 ? AssAt : PussyAt;
+        var receiver = Lookup(new() { [spot == 0 ? "iv_koumon" : "iv_omanko"] = at, ["j_kosi"] = HipsAt });
+        var targets = SlappyDps.Read([(entering ? 0 : 1, entering ? 1 : 0, spot, false)], 0).ForPartner(1);
+        var tracker = new ContactTracker();
+        for (var i = 0; i < 200; i++)
+        {
+            var depth = 0.5f + 0.3f * MathF.Sin(i * MathF.PI / 10);
+            var giver = Into(at, HipsAt, depth);
+            var result = entering
+                ? ContactAim.Between(giver, Anatomy.Penis, receiver, Anatomy.Vagina, targets)
+                : ContactAim.Between(receiver, Anatomy.Vagina, giver, Anatomy.Penis, targets);
+            var hit = Assert.IsType<Contact>(result.Contact);
+            Assert.Equal(entering, hit.Entering);
+            Assert.Equal(spot == 0 ? CreampieAim.Pussy : CreampieAim.Ass, hit.Opening);
+            Assert.Equal(spot == 0 ? CreampieAim.Ass : CreampieAim.Pussy, hit.BorrowedFrom);
+            Assert.Equal(depth, hit.Depth, 4);
+            tracker.Update(DateTime.UnixEpoch.AddMilliseconds(i * 50), hit);
+        }
+        Assert.InRange(tracker.State.Strokes, 59, 61);
+    }
+
+    [Fact]
+    public void SlappyFallbackStillRequiresValidBonesAndCompatibleAnatomy()
+    {
+        var targets = SlappyDps.Read([(0, 1, 0, true)], 0).ForPartner(1);
+        var rearOnly = Lookup(new() { ["iv_koumon"] = AssAt, ["j_kosi"] = HipsAt });
+        var giver = Into(AssAt, HipsAt, 0.6f);
+        Assert.Null(ContactAim.Between(giver, Anatomy.Penis, rearOnly, Anatomy.Penis, targets).Contact);
+        Assert.Null(ContactAim.Between(rearOnly, Anatomy.Vagina, giver, Anatomy.Penis, targets).Contact);
+        Assert.Null(ContactAim.Between(Into(AssAt, HipsAt, 0.01f), Anatomy.Penis, rearOnly, Anatomy.Vagina, targets).Contact);
+        Assert.Null(ContactAim.Between(Into(LipsAt, HeadAt, 0.6f), Anatomy.Penis, Receiver, Anatomy.Vagina, targets).Contact);
+    }
+
+    [Fact]
+    public void SlappyDoesNotManufactureDepth()
+    {
+        var targets = SlappyDps.Read([(0, 5, 2, false)], 0).ForPartner(5);
+        var mouth = Into(LipsAt, HeadAt, 0.6f);
+        var hit = ContactAim.Between(mouth, Anatomy.Penis, Receiver, Anatomy.Vagina, targets).Contact;
+        Assert.True(hit!.Value.Entering);
+        Assert.Equal(ContactAim.Mouth, hit.Value.Opening);
+        Assert.Null(ContactAim.Between(Into(PussyAt, HipsAt, 0.7f), Anatomy.Penis, Receiver, Anatomy.Vagina, targets).Contact);
+        Assert.Null(ContactAim.Between(Vanilla, Anatomy.Penis, Receiver, Anatomy.Vagina, targets).Contact);
+    }
+
     [Fact] public void Ass() => Assert.Equal(CreampieAim.Ass, ContactAim.Find(Into(AssAt, HipsAt, 0.5f), Receiver, All)?.Opening);
 
     [Fact] public void Mouth() => Assert.Equal(ContactAim.Mouth, ContactAim.Find(Into(LipsAt, HeadAt, 0.5f), Receiver, All)?.Opening);
@@ -152,6 +228,23 @@ public class ContactTrackerTests
         Assert.Equal(0, state.Strokes);
         Assert.NotNull(state.Contact);
         Assert.True(state.Speed < 0.01);
+    }
+
+    [Fact]
+    public void ChangingDepthSourceKeepsRhythmWithoutAddingFalseMotion()
+    {
+        var tracker = new ContactTracker();
+        var before = Feed(tracker, 0, 10, Swing(60));
+        var borrowed = new Contact(false, CreampieAim.Pussy, 0.9) { BorrowedFrom = CreampieAim.Ass };
+        var direct = new Contact(false, CreampieAim.Pussy, 0.2);
+        var after = tracker.Update(T0.AddSeconds(10), borrowed);
+        Assert.Equal(before.Strokes, after.Strokes);
+        Assert.Equal(before.Speed, after.Speed);
+        tracker.Reset();
+        for (var i = 0; i < 120; i++)
+            tracker.Update(T0.AddMilliseconds(50 * i), i % 2 == 0 ? borrowed : direct);
+        Assert.Equal(0, tracker.State.Speed);
+        Assert.Equal(0, tracker.State.Strokes);
     }
 
     [Fact] public void IdleSwayIsZero() => Assert.Equal(0, Feed(new(), 0, 10, Swing(30, 0.5, 0.6)).Strokes);

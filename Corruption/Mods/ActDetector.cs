@@ -33,11 +33,37 @@ public sealed class ActDetector(PenumbraIpc penumbra, ActsService acts, EmoteInd
     /// Why a pose a picked mod replaces isn't counting: Penumbra isn't serving that mod's file. Null otherwise.
     public string? NotServed { get; private set; }
 
+    private (PoseKey Pose, string? Race, int Version, int Settings)? displayKey;
+    private DateTime nextDisplayCheck;
+    private string? displayName;
+    private string? servedMod;
+
+    /// Read-only fallback for DPS. Never return an unpicked animation to scene verification or presence.
+    public string? DpsAnimation(DateTime now)
+    {
+        if (current is not null) return current.DisplayName;
+        if (Excluded is not null) return Excluded.DisplayName;
+        if (!penumbra.IsAvailable || lastPose is not { } pose) return null;
+        var key = (pose, lastRace, acts.Version, penumbra.SettingsVersion);
+        if (displayKey == key && now < nextDisplayCheck) return displayName;
+        displayKey = key;
+        nextDisplayCheck = now + RecheckInterval;
+        displayName = servedMod is null ? null : $"模组　{servedMod}";
+        var candidates = acts.Candidates.Where(c => c.Pose == pose).ToArray();
+        var paths = candidates.SelectMany(c => c.Redirects.Keys).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (paths.Length == 0 || penumbra.TryGetModDirectory() is not { Length: > 0 } root
+            || Resolve(paths) is not { } resolved) return displayName;
+        return displayName = ServedCheck.PlaybackLabel(candidates
+            .Where(c => ServedCheck.IsServed(root, c.ModDirectory, c.Redirects, resolved, lastRace))
+            .Select(c => (c.ModName, c.Option))) ?? displayName;
+    }
+
     private string? lastRace;
     private string? lastLogged;
 
     public ActEntry? Update(DateTime now, PoseKey? pose, string? raceCode)
     {
+        if (lastPose != pose || !penumbra.IsAvailable) displayKey = null;
         lastRace = raceCode;
         if (!penumbra.IsAvailable || pose is null)
         {
@@ -86,6 +112,7 @@ public sealed class ActDetector(PenumbraIpc penumbra, ActsService acts, EmoteInd
         Excluded = null;
         NotServed = null;
         CopiedFrom = null;
+        servedMod = null;
         if (!byPose.TryGetValue(pose, out var entry))
         {
             if (Copied(pose, raceCode) is { } copied) return Counted(copied);
@@ -160,6 +187,8 @@ public sealed class ActDetector(PenumbraIpc penumbra, ActsService acts, EmoteInd
     {
         var (act, candidate) = options[0];
         var instead = ServedCheck.ServedInstead(root, candidate.Redirects, resolved, raceCode);
+        if (instead is { Length: > 0 } && !instead.Contains(':') && !instead.StartsWith('/'))
+            servedMod = NameOf(instead);
         var message = instead switch
         {
             null => $"Penumbra 未能为当前种族解析「{act.ModName}」的文件。",
@@ -168,7 +197,7 @@ public sealed class ActDetector(PenumbraIpc penumbra, ActsService acts, EmoteInd
                 => $"Penumbra 播放的文件 {instead} 不在模组目录内，无法匹配「{act.ModName}」。",
             _ when instead.Equals(candidate.ModDirectory, StringComparison.OrdinalIgnoreCase)
                 => $"Penumbra 使用的「{act.ModName}」选项与当前姿势记录不符。请在动作页重新扫描模组。",
-            _ => $"Penumbra 当前播放的是「{NameOf(instead)}」而非「{act.ModName}」。请提高「{act.ModName}」的优先级或关闭其他模组。",
+            _ => $"Penumbra 当前播放的是「{servedMod}」而非「{act.ModName}」。请提高「{act.ModName}」的优先级或关闭其他模组。",
         };
         if (message == lastLogged) return message;
         lastLogged = message;

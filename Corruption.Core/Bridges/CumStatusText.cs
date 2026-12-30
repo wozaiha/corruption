@@ -8,13 +8,13 @@ public static class CumStatusText
     public static (string Title, string Description) Layers(int stages) => Math.Max(1, stages) switch
     {
         // 1 => ("Marked", "A fresh, sticky load clings to their skin."),
-        1 => ("精液印记", "皮肤上留有一层新鲜的痕迹。"),
+        1 => ("留下印记", "一层新鲜黏稠的体液附着在肌肤上。"),
         // var n and <= 4 => ("Glazed", $"Glazed with {n} warm, sticky loads, still glistening."),
-        var n and <= 4 => ("精液覆体", $"身上还有 {n} 层湿润的痕迹。"),
+        var n and <= 4 => ("湿润覆体", $"肌肤上覆着 {n} 层温热黏滑的体液，仍泛着光。"),
         // var n and <= 9 => ("Cum-Painted", $"Painted in {n} thick loads. They've clearly been used."),
-        var n and <= 9 => ("精液涂身", $"身上覆盖了 {n} 层浓稠的体液。"),
+        var n and <= 9 => ("体液涂身", $"身上涂满了 {n} 层浓稠的体液，一看就知道被人玩过了。"),
         // var n => ("Cum-Soaked", $"Soaked in {n} loads head to toe, a dripping, well-used mess."),
-        var n => ("精液浸透", $"全身上下覆盖了 {n} 层，仍在滴落。"),
+        var n => ("浑身湿透", $"从头到脚都被 {n} 层体液浸透了，浑身还在滴，显然被玩得一塌糊涂。"),
     };
 
     /// By the dripping holes, as MoodlesPlan's mask: pussy, ass, or both.

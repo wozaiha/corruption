@@ -48,6 +48,22 @@ public static class ProfileTimers
         return Progression.IsFading(save, now) ? ProfileStatus.Fading : ProfileStatus.Idle;
     }
 
+    public static string? SceneTime(DateTime now, DateTime? started, DateTime? ended, TimeSpan? sinceVerified)
+    {
+        if (started is { } start)
+        {
+            var elapsed = Max(TimeSpan.Zero, now - start);
+            var hours = elapsed.TotalHours >= 1 ? $"{(int)elapsed.TotalHours}小时" : "";
+            var minutes = elapsed.TotalMinutes >= 1 ? $"{elapsed.Minutes}分" : "";
+            return $"当前场景：已持续 {hours}{minutes}{elapsed.Seconds}秒";
+        }
+
+        // After a reload the last saved tick may be newer than the last completed summary.
+        if (ended is { } end && end != default && (sinceVerified is null || now - end < sinceVerified))
+            sinceVerified = now - end;
+        return sinceVerified is { } since ? $"上次场景：{Describe(since)}前" : null;
+    }
+
     /// Like 2d 4h, 3h 12m or 45s.
     public static string Describe(TimeSpan span)
     {

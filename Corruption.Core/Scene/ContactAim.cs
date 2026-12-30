@@ -6,7 +6,11 @@ namespace Corruption.Core;
 public readonly record struct Entry(string Opening, float Depth, float Distance);
 
 /// What two scene partners' bodies are doing now. Entering is true when the local character is the one entering.
-public readonly record struct Contact(bool Entering, string Opening, double Depth);
+public readonly record struct Contact(bool Entering, string Opening, double Depth)
+{
+    /// The other opening used for a depth estimate. Opening stays the one linked by Slappy.
+    public string? BorrowedFrom { get; init; }
+}
 
 /// Where a shaft goes in, from both skeletons' bones. The depth idea, a fraction of the shaft past the opening, is as in
 /// Entwine; nothing here moves a bone.
@@ -74,17 +78,41 @@ public static class ContactAim
 
     /// Contact between the local character and their partner, whichever way round. Readable is false when no contact could
     /// be seen at all, because neither body has what it takes to enter or the other has nothing to enter by its bones.
-    public static (Contact? Contact, bool Readable) Between(ShotAim.BoneLookup own, Anatomy ownAnatomy, ShotAim.BoneLookup theirs, Anatomy theirAnatomy)
+    public static (Contact? Contact, bool Readable) Between(ShotAim.BoneLookup own, Anatomy ownAnatomy, ShotAim.BoneLookup theirs, Anatomy theirAnatomy, SlappyTargets? targets = null)
     {
         var out1 = Openings(theirAnatomy, ownAnatomy, own);
         var out2 = Openings(ownAnatomy, theirAnatomy, theirs);
         var readable = CanRead(own, theirs, out1) || CanRead(theirs, own, out2);
         if (!readable) return (null, false);
 
-        var entering = Find(own, theirs, out1);
-        var entered = Find(theirs, own, out2);
+        var linked = targets is { HasOpening: true };
+        var preferred1 = linked ? targets!.Filter(true, out1) : out1;
+        var preferred2 = linked ? targets!.Filter(false, out2) : out2;
+        var entering = Find(own, theirs, preferred1);
+        var entered = Find(theirs, own, preferred2);
+        // Both directions get a chance at an exact match before either borrows a measurement.
+        if (linked && entering is null && entered is null)
+        {
+            var outgoing = Alternative(own, theirs, out1, preferred1, true);
+            var incoming = Alternative(theirs, own, out2, preferred2, false);
+            return (outgoing is { } a && (incoming is null || a.Distance <= incoming.Value.Distance)
+                ? a.Contact : incoming?.Contact, true);
+        }
         if (entering is { } e && (entered is null || e.Distance <= entered.Value.Distance)) return (new Contact(true, e.Opening, e.Depth), true);
         return (entered is { } r ? new Contact(false, r.Opening, r.Depth) : null, true);
+    }
+
+    private static (Contact Contact, float Distance)? Alternative(ShotAim.BoneLookup giver,
+        ShotAim.BoneLookup receiver, IReadOnlyList<string> allowed, IReadOnlyList<string> preferred, bool entering)
+    {
+        if (!allowed.Contains(CreampieAim.Pussy) || !allowed.Contains(CreampieAim.Ass)) return null;
+        var front = preferred.Contains(CreampieAim.Pussy);
+        var rear = preferred.Contains(CreampieAim.Ass);
+        if (front == rear) return null; // Neither linked, or both already measured.
+        var target = front ? CreampieAim.Pussy : CreampieAim.Ass;
+        var other = front ? CreampieAim.Ass : CreampieAim.Pussy;
+        if (Find(giver, receiver, [other]) is not { } hit) return null;
+        return (new Contact(entering, target, hit.Depth) { BorrowedFrom = other }, hit.Distance);
     }
 
     /// The mouth has vanilla bones, so it alone doesn't show that a body is made for this: a hole bone does.

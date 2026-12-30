@@ -92,7 +92,7 @@ public interface IEngineHost
 /// last climax lands on someone, null for nothing.
 public readonly record struct VisiblePlayer(PeerRecord Player, double Distance, PoseKey? Pose, PresenceTag Tag, ExtraTag? Extra = null,
     BodyTag? Body = null, string? TitleId = null, PersonaTag? Persona = null, SignalTag? Signal = null,
-    LandingTag? Landing = null, BondsTag? Bonds = null);
+    LandingTag? Landing = null, BondsTag? Bonds = null, bool AnimLocked = false);
 
 /// One second's worth of game state.
 /// <param name="LayersWorn">Cummy layer stages worn, 0 when Cummy can't say.</param>
@@ -123,7 +123,8 @@ public sealed record SceneStatus(
     int Watchers,
     TickFactors Factors,
     ActEntry? Excluded = null,
-    bool Solo = false)
+    bool Solo = false,
+    bool SkippedPartnerPose = false)
 {
     public static readonly SceneStatus Empty = new(SceneState.Idle, SceneFailure.NoKnownAct, null, null, null, 1, 0, 0, TickFactors.None);
 }
@@ -369,7 +370,8 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             save.Hidden,
             act is null && sample.Excluded is not null,
             act?.Solo == true,
-            SoloBook.SecondsLeft(save, now, ModifierBook.For(save)) > 0);
+            SoloBook.SecondsLeft(save, now, ModifierBook.For(save)) > 0,
+            PartnerAnimLocked: nearest is { AnimLocked: true, Tag.Paused: false });
         var (failure, isSolo) = SceneCheck.Check(input, balance.SceneRangeYalms);
 
         // A full-rate DPS pair takes priority. Half-rate DPS only replaces a failed or solo check.
@@ -477,7 +479,8 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         }
 
         Status = new SceneStatus(StateOf(failure), failure, partner, act, sceneStarted, fatigue, lastTickXp, watchers, lastFactors,
-            act is null ? sample.Excluded : null, solo);
+            act is null ? sample.Excluded : null, solo,
+            SkippedPartnerPose: verified && !solo && !CountingSlappyDps && input.PartnerAnimLocked && input.Observed is null);
         // The pose the game shows is what partners' clients read for this character. An act played through another
         // emote (BypassEmote) is that other emote's pose, not the act's own, so the tag carries the one they'll see.
         UpdateFinish(now, partner, nearest);

@@ -10,6 +10,20 @@ public class SceneCheckTests
 
     private static SceneFailure Eval(SceneInput input) => SceneCheck.Evaluate(input, 3);
 
+    [Fact]
+    public void AnimLockOnlyRelaxesMissingObservedPose()
+    {
+        var locked = Good with { Observed = null, PartnerAnimLocked = true };
+        Assert.Equal(SceneFailure.None, Eval(locked));
+        Assert.Equal(SceneFailure.NoPartnerDeclaration, Eval(locked with { Declared = null }));
+        Assert.Equal(SceneFailure.PartnerEmoteMismatch, Eval(locked with { Observed = new PoseKey(51, 0) }));
+        Assert.Equal(SceneFailure.NoKnownAct, Eval(locked with { HasKnownAct = false }));
+        Assert.Equal(SceneFailure.PartnerTooFar, Eval(locked with { Distance = 3.01 }));
+        Assert.Equal(SceneFailure.NoPartner, Eval(locked with { PartnerLoaded = false }));
+        Assert.Equal(SceneFailure.Paused, Eval(locked with { Paused = true }));
+        Assert.Equal(SceneFailure.Hidden, Eval(locked with { Hidden = true }));
+    }
+
     [Fact] public void AllConditionsPass() => Assert.Equal(SceneFailure.None, Eval(Good));
     [Fact] public void ExactlyThreeYalmsPasses() => Assert.Equal(SceneFailure.None, Eval(Good with { Distance = 3 }));
     [Fact] public void NeedsSetupComesFirst() => Assert.Equal(SceneFailure.NeedsSetup, Eval(Good with { NeedsSetup = true, Paused = true }));
@@ -301,6 +315,30 @@ public class SceneEngineTests
         r.Save.SeenActs.Add(r.Act.Key);
         r.Save.SeenPartners.Add(r.Bob.Key);
         return r;
+    }
+
+    [Fact]
+    public void AnimLockEarnsOrdinaryDuoXpOnlyWhileDeclaredAndLocked()
+    {
+        var r = Plain();
+        var bob = new VisiblePlayer(r.Bob, 1, null, r.BobTag, AnimLocked: true);
+        void Sample(int second, VisiblePlayer peer) =>
+            r.Engine.Sample(r.Now.AddSeconds(second), new SceneSample(r.Act, r.Act.Pose, Vector3.Zero, [peer]));
+        for (var i = 0; i < 10; i++) Sample(i, bob);
+        Assert.Equal(0, r.Save.Xp);
+        Sample(10, bob);
+        Assert.Equal(6, r.Save.Xp, 6);
+        Assert.True(r.Engine.Status.SkippedPartnerPose);
+        Assert.False(r.Engine.IsSolo);
+        Assert.False(r.Engine.CountingSlappyDps);
+        Sample(11, bob with { AnimLocked = false });
+        Assert.Equal(SceneFailure.PartnerEmoteMismatch, r.Engine.Status.Failure);
+        Assert.False(r.Engine.Status.SkippedPartnerPose);
+        Sample(12, bob with { Tag = r.BobTag with { Pose = null } });
+        Assert.Equal(SceneFailure.NoPartnerDeclaration, r.Engine.Status.Failure);
+        Sample(13, bob with { Tag = r.BobTag with { Paused = true } });
+        Assert.False(r.Engine.IsVerified);
+        Assert.Equal(6, r.Save.Xp, 6);
     }
 
     [Fact]

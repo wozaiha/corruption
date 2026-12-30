@@ -10,12 +10,17 @@ namespace Corruption.Game;
 public static unsafe class PoseReader
 {
     /// Null unless the character is in a looping emote.
-    public static PoseKey? Read(IPlayerCharacter? player)
+    public static PoseKey? Read(IPlayerCharacter? player) => Read(player, out _);
+
+    public static PoseKey? Read(IPlayerCharacter? player, out bool animLocked)
     {
+        animLocked = false;
         if (player is null) return null;
         var character = (Character*)player.Address;
         if (character == null) return null;
-        if (character->Mode is not (CharacterModes.InPositionLoop or CharacterModes.EmoteLoop)) return null;
+        var mode = character->Mode;
+        animLocked = mode == CharacterModes.AnimLock;
+        if (mode is not (CharacterModes.InPositionLoop or CharacterModes.EmoteLoop)) return null;
         return PoseKey.Normalized(character->ModeParam, character->EmoteController.CPoseState);
     }
 

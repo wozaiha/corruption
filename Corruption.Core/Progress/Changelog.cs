@@ -9,6 +9,13 @@ public static class Changelog
 {
     public static readonly IReadOnlyList<ChangelogEntry> Entries =
     [
+        new("0.4.2.10",
+        [
+            "优化 Slappy 联动，优先根据 DPS 连接判断插入部位和方向，减少前后穴误判。",
+            "改善 Plappy 动作识别，兼容部分 AnimLock 场景。",
+            "主页和悬浮窗可显示实际动作名称，主页新增互动部位和深度来源提示。",
+            "优化场景计时、同步按钮布局及体液 Buff 描述。",
+        ]),
         new("0.4.2.9",
         [
             "同一动作和搭档连续保持 10 秒后，一次发放前 10 秒的经验和兴奋度，之后每秒结算。中断或切换动作、搭档后重新验证。单人和 Slappy DPS 同样适用。羁绊、罪币和目标进度仍按原周期结算。",

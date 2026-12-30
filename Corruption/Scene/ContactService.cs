@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Linq;
 using Corruption.Core;
 using Corruption.Game;
 using Dalamud.Game.ClientState.Objects.SubKinds;
@@ -17,6 +18,7 @@ public sealed class ContactService
     private readonly LiveBones theirs = new();
     private DateTime next = DateTime.MinValue;
     private uint partnerId;
+    private SlappyTargets? lastTargets;
 
     /// The scene partner's entity id, from the last sample, or 0 when there's no verified scene with one.
     public uint PartnerId
@@ -26,16 +28,23 @@ public sealed class ContactService
         {
             if (partnerId == value) return;
             partnerId = value;
+#if DEBUG
+            RawContact = null;
+#endif
             tracker.Reset();
         }
     }
 
     public ContactState State => tracker.State;
+#if DEBUG
+    public bool CompareBones { get; set; }
+    public Contact? RawContact { get; private set; }
+#endif
 
     /// What one reading costs, averaged, for the Debug page.
     public double AverageMilliseconds { get; private set; }
 
-    public void Update(DateTime now, SceneEngine engine)
+    public void Update(DateTime now, SceneEngine engine, SlappyTargets? targets)
     {
         if (partnerId == 0 || !engine.IsVerified || engine.IsSolo)
         {
@@ -45,11 +54,27 @@ public sealed class ContactService
         if (now < next) return;
         next = now + Interval;
 
+        // A switch of direction or opening is not a momentary loss of bone tracking.
+        var active = targets is { HasOpening: true } ? targets : null;
+        if (active != lastTargets)
+        {
+            if (lastTargets is null || active is null || !lastTargets.Links.SequenceEqual(active.Links))
+                tracker.Reset();
+            lastTargets = active;
+        }
+#if DEBUG
+        RawContact = null;
+#endif
         var started = Stopwatch.GetTimestamp();
         if (Plugin.ObjectTable.LocalPlayer is { } me && Plugin.ObjectTable.SearchByEntityId(partnerId) is IPlayerCharacter partner
             && engine.Status.Partner is { } record && own.Read(me, now) && theirs.Read(partner, now))
         {
-            var (contact, readable) = ContactAim.Between(own.Lookup, engine.Save.Anatomy, theirs.Lookup, engine.BodyOf(record)?.Anatomy ?? Anatomy.NotSet);
+            var (contact, readable) = ContactAim.Between(own.Lookup, engine.Save.Anatomy, theirs.Lookup, engine.BodyOf(record)?.Anatomy ?? Anatomy.NotSet, targets);
+#if DEBUG
+            if (CompareBones)
+                RawContact = active is null ? contact : ContactAim.Between(own.Lookup, engine.Save.Anatomy, theirs.Lookup,
+                    engine.BodyOf(record)?.Anatomy ?? Anatomy.NotSet).Contact;
+#endif
             tracker.Update(now, contact, readable);
         }
         // Not drawn right now: no contact, but the bodies may well be readable again in a moment.

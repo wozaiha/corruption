@@ -51,7 +51,8 @@ public sealed partial class MainWindow
 
             Theme.Icon(FontAwesomeIcon.Heart, Theme.PinkSoft);
             ImGui.SameLine();
-            if (times.SinceLastScene is { } since) ImGui.TextUnformatted($"上次场景：{ProfileTimers.Describe(since)}前");
+            if (ProfileTimers.SceneTime(now, engine.Status.SceneStartedUtc, save.LastScene?.EndedUtc, times.SinceLastScene) is { } sceneTime)
+                ImGui.TextUnformatted(sceneTime);
             else Theme.MutedText("设置后尚未开始过场景");
 
             Theme.Icon(FontAwesomeIcon.HourglassHalf, times.Fading ? Theme.Warning : Theme.Violet);

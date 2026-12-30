@@ -22,7 +22,46 @@ public class SlappyDpsTests
         Assert.False(SlappyDps.Read([(2, 2, 3, true), (0, 2, 3, true)], 0).SelfLinked);
         var links = SlappyDps.Read([(0, 0, 3, true), (0, 0, 4, true)], 0);
         Assert.True(links.SelfLinked);
+        Assert.Equal(new[] { 3, 4 }, links.SelfSpots.Order());
         Assert.Empty(links.Partners);
+    }
+
+    [Fact]
+    public void LandingUsesDirectionAndIgnoresInitiatorAndDuplicates()
+    {
+        var links = SlappyDps.Read([(3, 0, 0, false), (0, 3, 1, true), (0, 3, 1, false), (3, 0, 4, true)], 3);
+        var targets = links.ForPartner(0)!;
+        Assert.True(targets.TryInside(false, Anatomy.Penis, Anatomy.Vagina, out var incoming));
+        Assert.Equal(CreampieAim.Ass, incoming);
+        Assert.True(targets.TryInside(true, Anatomy.Penis, Anatomy.Vagina, out var outgoing));
+        Assert.Equal(CreampieAim.Pussy, outgoing);
+        Assert.True(targets.TryInside(true, Anatomy.Penis, Anatomy.Penis, out var incompatible));
+        Assert.Null(incompatible);
+    }
+
+    [Fact]
+    public void LandingDoesNotGuessWhenAmbiguousOrReversed()
+    {
+        var links = SlappyDps.Read([(1, 0, 0, true), (1, 0, 1, false), (2, 0, 2, false), (3, 0, 5, false)], 0);
+        Assert.False(links.ForPartner(1)!.TryInside(false, Anatomy.Penis, Anatomy.Vagina, out _));
+        Assert.True(links.ForPartner(1)!.TryInside(true, Anatomy.Penis, Anatomy.Vagina, out var reverse));
+        Assert.Null(reverse);
+        Assert.True(links.ForPartner(2)!.TryInside(false, Anatomy.Penis, Anatomy.Vagina, out var mouth));
+        Assert.Null(mouth);
+        Assert.False(links.ForPartner(3)!.TryInside(false, Anatomy.Penis, Anatomy.Vagina, out _));
+    }
+
+    [Fact]
+    public void DisplayOnlyUsesDepthForTheSameDirectionAndOpening()
+    {
+        var incoming = new SlappyTarget(false, 0);
+        Assert.Equal("搭档 → 自己的阴道", incoming.Direction("搭档"));
+        Assert.Equal("自己 → 搭档的肛门", new SlappyTarget(true, 1).Direction("搭档"));
+        var measured = new Contact(false, CreampieAim.Pussy, 0.5);
+        Assert.True(incoming.Matches(measured));
+        Assert.False(incoming.Matches(measured with { Entering = true }));
+        Assert.False(incoming.Matches(measured with { Opening = CreampieAim.Ass }));
+        Assert.False(new SlappyTarget(false, 4).Matches(measured));
     }
 
     private static SceneSample SelfDps(float speed) => new(null, null, default, [], Slappy: new(null, speed));

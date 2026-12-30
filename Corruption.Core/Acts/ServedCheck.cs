@@ -22,6 +22,17 @@ public static class ServedCheck
         return false;
     }
 
+    /// A label only. Multiple options may share a file, so only show what the matches agree on.
+    public static string? PlaybackLabel(IEnumerable<(string ModName, string Option)> matches)
+    {
+        var names = matches.Distinct().ToArray();
+        if (names.Length == 0) return null;
+        var (mod, option) = names[0];
+        if (names.Length > 1)
+            return names.All(m => m.ModName == mod) ? mod : null;
+        return option is "" or "Default" ? mod : option;
+    }
+
     /// When a mod's animation isn't served, what Penumbra serves instead for its first path: another mod's folder, ""
     /// for the game's own file, the whole path for a file outside the mod folder, or null when nothing resolved.
     public static string? ServedInstead(string modRoot, IReadOnlyDictionary<string, IReadOnlyCollection<string>> redirects,

@@ -71,16 +71,16 @@ public static class FinishControls
                     Tell(engine.AskToFinish(now, settings.FinishSeconds));
                 if (ImGui.IsItemHovered())
                     ImGui.SetTooltip($"邀请 {partner.Name} 在倒计时结束时与你同时高潮。对方同意后才会开始。\n{ReadinessText(refusal)}");
-                ImGui.SameLine();
-                if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Sync, "整场同步"))
-                    Tell(engine.AskToFinish(now, FinishPlan.RepeatSeconds, continuous: true));
-                if (ImGui.IsItemHovered())
-                    ImGui.SetTooltip("邀请当前搭档整场同步高潮。双方都可在兴奋度为 0 时接受。\n双方需更新至 0.4.2.9。双方就绪且任一方预计在 14 秒内达到 100 时，开始 14 秒倒计时。\n等待不限时。场景或信号中断可保留 15 秒。可随时取消，暂停、更换搭档或结束场景时自动解除。");
                 if (!compact)
                 {
                     ImGui.SameLine();
                     Seconds(settings);
                 }
+                ImGui.SameLine();
+                if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Sync, "整场同步"))
+                    Tell(engine.AskToFinish(now, FinishPlan.RepeatSeconds, continuous: true));
+                if (ImGui.IsItemHovered())
+                    ImGui.SetTooltip("邀请当前搭档整场同步高潮。双方都可在兴奋度为 0 时接受。\n双方需更新至 0.4.2.9。双方就绪且任一方预计在 14 秒内达到 100 时，开始 14 秒倒计时。\n等待不限时。场景或信号中断可保留 15 秒。可随时取消，暂停、更换搭档或结束场景时自动解除。");
                 Close(engine, now, newLine: true);
                 if (!compact) { ImGui.SameLine(); Theme.MutedWrapped(ReadinessText(refusal)); }
                 break;

@@ -109,7 +109,11 @@ public sealed class HudWindow : Window
             Line(FontAwesomeIcon.User, soloLeft > 0 ? $"单人，剩余 {Math.Ceiling(soloLeft / 60):0} 分钟" : "单人：今日时长已用完",
                 soloLeft > 0 ? Theme.VioletSoft : Theme.Warning);
         }
-        if (status.Act is { } act) Line(FontAwesomeIcon.Fire, act.DisplayName, Theme.VioletSoft);
+        if (status.Act is { } act)
+        {
+            var actLabel = scene.DpsLabel ?? act.DisplayName;
+            Line(FontAwesomeIcon.Fire, scene.DpsAnimation is { } animation ? $"{actLabel} · {animation}" : actLabel, Theme.VioletSoft);
+        }
         if (engine.IsPentUp)
             Line(FontAwesomeIcon.Fire, $"压抑，剩余 {Math.Ceiling(save.PentUpSecondsLeft / 60):0} 分钟", Theme.Warning);
         if (status.Watchers > 0) Line(FontAwesomeIcon.Eye, status.Watchers == 1 ? "1 人旁观" : $"{status.Watchers} 人旁观", Theme.Pink);

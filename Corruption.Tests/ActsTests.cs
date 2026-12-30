@@ -12,6 +12,16 @@ public class ServedCheckTests
         => paths.ToDictionary(p => p, _ => (IReadOnlyCollection<string>)[@"anims\sweep.pap"]);
 
     [Fact]
+    public void PlaybackLabelUsesOnlyUnambiguousNames()
+    {
+        Assert.Null(ServedCheck.PlaybackLabel([]));
+        Assert.Equal("Pack", ServedCheck.PlaybackLabel([("Pack", "Default")]));
+        Assert.Equal("Dance", ServedCheck.PlaybackLabel([("Pack", "Dance"), ("Pack", "Dance")]));
+        Assert.Equal("Pack", ServedCheck.PlaybackLabel([("Pack", "Dance"), ("Pack", "Sit")]));
+        Assert.Null(ServedCheck.PlaybackLabel([("Pack", "Dance"), ("Pack", "Sit"), ("Other", "Sit")]));
+    }
+
+    [Fact]
     public void ServedWhenPenumbraResolvesToTheModsFile()
     {
         var resolved = new Dictionary<string, string> { [GamePath] = @"C:\Mods\MyMod\anims\sweep.pap" };

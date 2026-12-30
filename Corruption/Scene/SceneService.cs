@@ -90,9 +90,17 @@ public sealed class SceneService : IDisposable, IEngineHost
 
     /// What this character and their scene partner are doing with each other right now.
     public ContactState Contact => contact.State;
+    private readonly List<(uint EntityId, string Direction, SlappyTarget Target)> displayLinks = [];
+    public IReadOnlyList<(uint EntityId, string Direction, SlappyTarget Target)> DisplayLinks => displayLinks;
+    public uint ContactPartnerId => contact.PartnerId;
 
     /// What a contact reading costs, in milliseconds, for the Debug page.
     public double ContactCost => contact.AverageMilliseconds;
+
+    public string? DpsAnimation { get; private set; }
+    public string? DpsLabel => Engine is { CountingSlappyDps: true } engine
+        ? engine.IsSolo ? "Slappy DPS（单人）" : "Slappy DPS"
+        : null;
 
     /// Who's nearby with Corruption, as of the last sample.
     public IReadOnlyList<VisiblePlayer> Nearby { get; private set; } = [];
@@ -142,7 +150,7 @@ public sealed class SceneService : IDisposable, IEngineHost
         var now = DateTime.UtcNow;
         if (Engine is { } current)
         {
-            contact.Update(now, current);
+            contact.Update(now, current, slappyTargets.GetValueOrDefault(contact.PartnerId));
             bridges.UpdateToys(now, current, contact.State);
         }
         if (now < nextSample) return;
@@ -151,11 +159,15 @@ public sealed class SceneService : IDisposable, IEngineHost
         penumbra.Refresh();
         acts.Update();
         UpdateSession(now);
+        DpsAnimation = null;
 
         if (Engine is { } engine && Plugin.ObjectTable.LocalPlayer is { } me)
         {
             var pose = PoseReader.Read(me);
             var act = detector.Update(now, pose, PoseReader.RaceCode(me));
+#if DEBUG
+            DebugDetectedAct = act?.DisplayName;
+#endif
             var labelled = ReadNearby(me, out var slappyPartner);
             Nearby = labelled.Select(l => l.Player).ToList();
             var self = $"{me.Name.TextValue}@{me.HomeWorld.Value.Name.ExtractText()}";
@@ -167,6 +179,7 @@ public sealed class SceneService : IDisposable, IEngineHost
                 cummy.LayerCount, self, detector.Excluded,
                 cummy.HasV5 ? cummy.Stages : null, cummy.HasV5 ? cummy.Blocked : null, cummy.HasV5 ? cummy.PartSizes : null,
                 cummy.HasV6 ? cummy.Creampies : null, PoseReader.ExclusionOf(me), contact.State, acts.File.CountSlappyDps ? slappyPartner : null));
+            if (engine.CountingSlappyDps) DpsAnimation = detector.DpsAnimation(now);
             if (settings.SlappyCumOnClimax && slappyPartner is { } link && engine.IsVerified
                 && (engine.IsSolo ? link.Partner is null : link.Partner is { } target && target.Player.Key == engine.Status.Partner?.Key && !target.Tag.Paused))
             {
@@ -242,9 +255,14 @@ public sealed class SceneService : IDisposable, IEngineHost
         Engine?.Flush();
         bridges.EndSession();
         contentId = id;
+#if DEBUG
+        slappy.ResetDiagnostics();
+#endif
         Engine = null;
         ScreenCleared = false;
         contact.PartnerId = 0;
+        slappyTargets.Clear();
+        displayLinks.Clear();
         heels.Publish(null);
         heels.PublishExtra(null);
         heels.PublishBody(null);
@@ -268,6 +286,8 @@ public sealed class SceneService : IDisposable, IEngineHost
     }
 
     private readonly SlappyIpc slappy = new();
+    // Resolve the IPC object indices during this sample, before they can be reused.
+    private readonly Dictionary<uint, SlappyTargets> slappyTargets = new();
     private SlappyWarmup warmup = new();
 
     private void OnOwnClimax()
@@ -283,23 +303,56 @@ public sealed class SceneService : IDisposable, IEngineHost
     private List<(uint EntityId, VisiblePlayer Player)> ReadNearby(IPlayerCharacter me, out SlappyScene? slappyPartner)
     {
         slappyPartner = null;
-        var detectDps = acts.File.CountSlappyDps || settings.SlappyCumOnClimax;
+        slappyTargets.Clear();
+        displayLinks.Clear();
+        var useSlappy = acts.File.CountSlappyDps || settings.SlappyCumOnClimax;
+        var detectDps = useSlappy;
 #if DEBUG
+        DebugSlappyMatches.Clear();
+        contact.CompareBones = DebugSlappyRequested;
         detectDps |= DebugSlappyRequested;
         DebugSlappyRequested = false;
 #endif
         var links = slappy.Read(me.ObjectIndex, detectDps, settings.SlappyCumOnClimax, out var speed, out var status);
+        // Display links independently of Corr's tag, range and reward checks.
+        if (useSlappy && links is { SelfLinked: true })
+            foreach (var spot in links.SelfSpots)
+                displayLinks.Add((me.EntityId, $"自己 → 自己的{SlappyTarget.PartName(spot)}", new(true, spot)));
         var nearby = new List<(uint EntityId, VisiblePlayer Player)>();
         foreach (var obj in Plugin.ObjectTable)
         {
             if (obj is not IPlayerCharacter pc || pc.Address == me.Address) continue;
             var distance = Vector3.Distance(me.Position, pc.Position);
-            if (distance > TagReadRangeYalms || heels.Read(pc.ObjectIndex) is not { } tag) continue;
+            var targets = links?.ForPartner(pc.ObjectIndex);
+            if (useSlappy && targets != null && PoseReader.ExclusionOf(pc) == Exclusion.None)
+                foreach (var link in targets.Links)
+                    displayLinks.Add((pc.EntityId, link.Direction(pc.Name.TextValue), link));
+            if (distance > TagReadRangeYalms) continue;
+            var presence = heels.Read(pc.ObjectIndex);
+#if DEBUG
+            if (targets is not null)
+            {
+                var reason = distance > balance.SceneRangeYalms ? $"超出 {balance.SceneRangeYalms:0.#} 星码"
+                    : !heels.IsAvailable ? "SimpleHeels 不可用"
+                    : presence is null ? "未读到 Corr 标签，请检查搭档插件和同步"
+                    : PoseReader.ExclusionOf(pc) switch
+                    {
+                        Exclusion.Unreadable => "角色模型尚未加载",
+                        Exclusion.None => presence.Value.Paused ? "搭档已暂停" : "标签有效",
+                        _ => "不符合场景条件",
+                    };
+                DebugSlappyMatches[pc.ObjectIndex] = $"{pc.Name.TextValue}　{distance:0.00} 星码　{reason}";
+            }
+#endif
+            if (presence is not { } tag) continue;
             if (PoseReader.ExclusionOf(pc) != Exclusion.None) continue;
             var player = new PeerRecord { Name = pc.Name.TextValue, World = pc.HomeWorld.Value.Name.ExtractText() };
-            nearby.Add((pc.EntityId, new VisiblePlayer(player, distance, PoseReader.Read(pc), tag, heels.ReadExtra(pc.ObjectIndex),
-                heels.ReadBody(pc.ObjectIndex), heels.ReadTitle(pc.ObjectIndex), heels.ReadPersona(pc.ObjectIndex), heels.ReadSignal(pc.ObjectIndex), heels.ReadLanding(pc.ObjectIndex), heels.ReadBonds(pc.ObjectIndex))));
-            if (links?.Partners.Contains(pc.ObjectIndex) != true || distance > balance.SceneRangeYalms) continue;
+            var observed = PoseReader.Read(pc, out var animLocked);
+            nearby.Add((pc.EntityId, new VisiblePlayer(player, distance, observed, tag, heels.ReadExtra(pc.ObjectIndex),
+                heels.ReadBody(pc.ObjectIndex), heels.ReadTitle(pc.ObjectIndex), heels.ReadPersona(pc.ObjectIndex), heels.ReadSignal(pc.ObjectIndex), heels.ReadLanding(pc.ObjectIndex), heels.ReadBonds(pc.ObjectIndex), AnimLocked: animLocked)));
+            if (distance > balance.SceneRangeYalms || targets is null) continue;
+            if (useSlappy)
+                slappyTargets[pc.EntityId] = targets;
             if (slappyPartner?.Partner is not { } best || distance < best.Distance)
                 slappyPartner = new SlappyScene(nearby[^1].Player, speed);
         }
@@ -308,9 +361,11 @@ public sealed class SceneService : IDisposable, IEngineHost
             slappyPartner = new SlappyScene(null, speed);
 #if DEBUG
         DebugSlappyStatus = status;
+        DebugSlappyLinks = links;
         DebugSlappyPartner = slappyPartner;
         if (DebugPartnerActive)
-            nearby.Add((0, new VisiblePlayer(new PeerRecord { Name = DebugName, World = DebugWorld }, DebugDistance, DebugTag.Pose, DebugTag, DebugExtra, DebugBody, DebugTitle, DebugPersona, DebugSignal, DebugLanding)));
+            nearby.Add((0, new VisiblePlayer(new PeerRecord { Name = DebugName, World = DebugWorld }, DebugDistance,
+                DebugPartnerAnimLocked ? null : DebugTag.Pose, DebugTag, DebugExtra, DebugBody, DebugTitle, DebugPersona, DebugSignal, DebugLanding, AnimLocked: DebugPartnerAnimLocked)));
 #endif
         return nearby;
     }
@@ -423,20 +478,29 @@ public sealed class SceneService : IDisposable, IEngineHost
     public string? SendLick(PeerRecord partner, string partId) => cummy.SendLick(partner.Name, partner.World, partId);
 
     public string? InsideOf(PeerRecord giver, Anatomy giverAnatomy, Anatomy own)
-        => Plugin.ObjectTable.LocalPlayer is { } me && Find(giver, me) is { } them ? InsideFrom(them, me, giverAnatomy, own) : null;
+        => Plugin.ObjectTable.LocalPlayer is { } me && Find(giver, me) is { } them ? InsideFrom(them, me, giverAnatomy, own, entering: false) : null;
 
     public string? InsideOnto(PeerRecord partner, Anatomy own, Anatomy theirs)
-        => Plugin.ObjectTable.LocalPlayer is { } me && Find(partner, me) is { } them ? InsideFrom(me, them, own, theirs) : null;
+        => Plugin.ObjectTable.LocalPlayer is { } me && Find(partner, me) is { } them ? InsideFrom(me, them, own, theirs, entering: true) : null;
 
-    /// The hole on <paramref name="receiver"/> that <paramref name="giver"/>'s penis tip is inside, or null.
-    private string? InsideFrom(IPlayerCharacter giver, IPlayerCharacter receiver, Anatomy giverAnatomy, Anatomy receiverAnatomy)
+    // The automatic landing only. An explicit choice is handled by SceneEngine.Land.
+    private string? InsideFrom(IPlayerCharacter giver, IPlayerCharacter receiver, Anatomy giverAnatomy, Anatomy receiverAnatomy, bool entering)
     {
+        var partner = entering ? receiver : giver;
+        if (slappyTargets.TryGetValue(partner.EntityId, out var targets)
+            && targets.TryInside(entering, giverAnatomy, receiverAnatomy, out var linked))
+        {
+#if DEBUG
+            DebugLog($"自动落点（Slappy IPC，{giver.Name.TextValue} → {receiver.Name.TextValue}）：{linked ?? "外部"}");
+#endif
+            return linked;
+        }
         if (BoneReader.Snapshot(giver) is not { } from || BoneReader.Snapshot(receiver) is not { } to) return null;
         ShotAim.BoneLookup giverBones = names => BoneReader.Average(from.Bones, names);
         ShotAim.BoneLookup receiverBones = names => BoneReader.Average(to.Bones, names);
         var hole = CreampieAim.Inside(giverBones, receiverBones, giverAnatomy, receiverAnatomy);
 #if DEBUG
-        DebugLog($"进入检测（{giver.Name.TextValue} → {receiver.Name.TextValue}）：{hole ?? "外部"}; "
+        DebugLog($"自动落点（骨骼，{giver.Name.TextValue} → {receiver.Name.TextValue}）：{hole ?? "外部"}; "
                  + DescribeDistances(CreampieAim.Distances(giverBones, receiverBones)));
 #endif
         return hole;
@@ -581,6 +645,12 @@ public sealed class SceneService : IDisposable, IEngineHost
     }
 
 #if DEBUG
+    internal SlappyIpc.Diagnostics DebugSlappyIpc => slappy.Debug;
+    public string? DebugDetectedAct { get; private set; }
+    public Dictionary<int, string> DebugSlappyMatches { get; } = [];
+    public Contact? DebugRawContact => contact.RawContact;
+    public SlappyDps? DebugSlappyLinks { get; private set; }
+    public SlappyTargets? DebugContactTargets => slappyTargets.GetValueOrDefault(contact.PartnerId);
     public int? DebugHeartState => slappy.HeartState;
     public string DebugSlappyPress => slappy.LastPress;
     public bool DebugWarmupSent => warmup.Submitted(DateTime.UtcNow);
@@ -593,6 +663,7 @@ public sealed class SceneService : IDisposable, IEngineHost
     public const string DebugName = "Debug Partner";
     public const string DebugWorld = "Debug";
 
+    public bool DebugPartnerAnimLocked { get; set; }
     public bool DebugPartnerActive { get; set; }
     public float DebugDistance { get; set; } = 1;
     public PresenceTag DebugTag { get; set; } = new(new PoseKey(50, 0), 30, 40, 0, false);
@@ -631,6 +702,9 @@ public sealed class SceneService : IDisposable, IEngineHost
         var anatomy = Engine?.BodyOf(new PeerRecord { Name = target.Name.TextValue, World = target.HomeWorld.Value.Name.ExtractText() })?.Anatomy ?? Anatomy.NotSet;
         DebugLog($"对方身体类型：{anatomy}.");
         if (AimFrom(me, target, anatomy) is null) DebugLog("无法同时读取双方的骨骼。");
+        var own = Engine?.Save.Anatomy ?? Anatomy.NotSet;
+        InsideFrom(target, me, anatomy, own, entering: false);
+        InsideFrom(me, target, own, anatomy, entering: true);
         DebugInside(target, me, "对方前端到我的各入口");
         DebugInside(me, target, "我的前端到对方各入口");
     }

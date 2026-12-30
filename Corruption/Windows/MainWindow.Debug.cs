@@ -127,37 +127,117 @@ public sealed partial class MainWindow
     {
         scene.DebugSlappyRequested = true;
         Theme.Heading(FontAwesomeIcon.Plug, "Slappy DPS");
-        Theme.MutedWrapped($"互动状态：{scene.DebugSlappyStatus}");
         var now = DateTime.UtcNow;
-        if (scene.DebugHeartState is { } mask)
-            Theme.MutedWrapped($"Heart.State = {mask}　大爱心：{((mask & 1) != 0 ? "可用" : "不可用")}　自身释放：{((mask & 2) != 0 ? "可用" : "不可用")}");
+        var links = scene.DebugSlappyLinks;
+        var dps = scene.DebugSlappyPartner;
+        var counting = engine.CountingSlappyDps;
+        var result = !acts.File.CountSlappyDps ? "DPS 计数关闭"
+            : links is null ? "无 DPS 连接"
+            : dps is null ? "未匹配搭档"
+            : counting ? engine.IsSolo ? "单人 DPS · 50%" : dps.Value.PositiveSpeed ? "双人 DPS · 100%" : "双人 DPS · 50%"
+            : engine.IsVerified ? "普通动作计时中"
+            : dps is { Partner: null, PositiveSpeed: false } ? "单人速度无效或为零"
+            : SceneCheck.Describe(engine.Status.Failure);
+        Theme.Pill(result, counting ? Theme.Good : Theme.Warning);
+        Theme.NextPill(settings.SlappyCumOnClimax ? "高潮联动开启" : "高潮联动关闭", Theme.VioletSoft);
+        Theme.MutedWrapped(scene.DebugSlappyStatus);
+        var ipc = scene.DebugSlappyIpc;
+        Theme.MutedWrapped(ipc.Report);
+        if (ImGui.SmallButton("复制 SLP 诊断"))
+            ImGui.SetClipboardText($"{scene.DebugSlappyStatus}\n{ipc.Report}\n最近连接变化\n{ipc.History}");
+        ImGui.SameLine();
+        if (ImGui.TreeNode("最近连接变化"))
+        {
+            Theme.MutedWrapped(ipc.History);
+            ImGui.TreePop();
+        }
+        DrawSlappyLinks(showMatch: true);
+        if (dps?.Partner is { } peer)
+            Theme.MutedWrapped($"DPS 匹配　{peer.Player.Key}　等级 {peer.Tag.Level}");
+        if (!acts.File.CountSlappyDps && !settings.SlappyCumOnClimax)
+            Theme.MutedWrapped("仅调试读取，Slappy 连接不参与判定。");
+
+        DrawSlappyContact(engine);
+        var act = scene.DebugDetectedAct ?? (acts.IsScanning ? "正在扫描模组" :
+            detector.Excluded is not null ? "动作已排除" : "未匹配已勾选的动作");
+        if (counting) Theme.MutedWrapped($"DPS 动作显示　{scene.DpsAnimation ?? "未识别"}");
+        Theme.MutedWrapped($"普通动作　{act}");
+        if (scene.DebugDetectedAct is null && detector.NotServed is { } reason && ImGui.TreeNode("动作匹配详情"))
+        {
+            Theme.MutedWrapped(reason);
+            ImGui.TreePop();
+        }
         if (engine.VerificationSecondsLeft(now) is { } wait)
             Theme.MutedWrapped($"连续动作验证中，距首次结算 {wait:0.0} 秒");
         else if (engine.IsVerified)
-            Theme.MutedWrapped($"最近一次基础及倍率经验 {engine.LastRewardXp:0.###} XP　当前兴奋度 {engine.Save.Arousal:0.###}");
+            Theme.MutedWrapped($"最近结算 {engine.LastRewardXp:0.###} XP　上个完整周期 {engine.Status.LastTickXp:0.##} XP　兴奋度 {engine.Save.Arousal:0.###}");
+        if (engine.IsSolo || links?.SelfLinked == true)
+        {
+            var left = (int)engine.SoloSecondsLeft(now);
+            Theme.MutedWrapped($"今日单人额度剩余 {left / 60}:{left % 60:00}（{(engine.IsSolo ? "使用中" : "未使用")}）");
+        }
+        if (!settings.SlappyCumOnClimax) return;
         var eta = engine.SecondsToFull(now);
         var until = engine.SlappySecondsLeft(now);
-        var current = !settings.SlappyCumOnClimax ? "联动关闭"
-            : scene.DebugWarmupSent ? "已提交预热"
+        var current = scene.DebugWarmupSent ? "已提交预热"
             : engine.Finish.Phase == FinishPhase.Waiting ? "等待双方就绪及满值预测"
-            : scene.DebugSlappyPartner is null ? "无匹配的 DPS 连接"
+            : dps is null ? "无匹配的 DPS 连接"
             : until is > 0 ? $"距预计结算 {until:0.0} 秒" : "无预热计划";
-        Theme.MutedWrapped($"本机预计满值：{(eta is null ? "未知" : $"{eta:0.0} 秒")}　Slappy：{current}");
-        Theme.MutedWrapped($"上次请求：{scene.DebugSlappyPress}");
-        var dps = scene.DebugSlappyPartner;
-        if (dps?.Partner is { } peer)
-            Theme.MutedWrapped($"匹配搭档：{peer.Player.Key}（距离 {peer.Distance:0.00} 星码，等级 {peer.Tag.Level}）");
-        var result = !acts.File.CountSlappyDps ? "计数选项已关闭"
-            : dps is null ? $"未匹配到自身连接或 {balance.SceneRangeYalms:0.#} 星码内的有效搭档"
-            : dps is { Partner: null, PositiveSpeed: false } ? "单人 DPS 速度为 0 或无效，DPS 不计时"
-            : !engine.IsVerified ? SceneCheck.Describe(engine.Status.Failure)
-            : !engine.CountingSlappyDps ? "普通动作计时中，DPS 不重复结算"
-            : engine.IsSolo ? "单人 DPS · 50%"
-            : dps.Value.PositiveSpeed ? "双人 DPS · 100%" : "双人 DPS · 50%";
-        Theme.MutedWrapped($"DPS 计数：{result}");
-        if (dps is null && !engine.IsVerified) Theme.MutedWrapped(PlappySoloHint);
-        var left = (int)engine.SoloSecondsLeft(DateTime.UtcNow);
-        Theme.MutedWrapped($"今日单人额度剩余 {left / 60}:{left % 60:00}（{(engine.IsSolo ? "使用中" : "未使用")}）　上个完整周期经验 {engine.Status.LastTickXp:0.##}");
+        Theme.MutedWrapped($"预计满值 {(eta is null ? "未知" : $"{eta:0.0} 秒")}　预热　{current}");
+        if (scene.DebugHeartState is { } mask)
+            Theme.MutedWrapped($"Heart.State = {mask}　大爱心 {((mask & 1) != 0 ? "可用" : "不可用")}　自身释放 {((mask & 2) != 0 ? "可用" : "不可用")}");
+        Theme.MutedWrapped($"上次请求　{scene.DebugSlappyPress}");
+    }
+
+    private void DrawSlappyLinks(bool showMatch)
+    {
+        if (scene.DebugSlappyLinks is { } links)
+        {
+            foreach (var spot in links.SelfSpots)
+                DrawSlappyLink("自己 → 自己", spot);
+            foreach (var index in links.Partners.Order())
+            {
+                if (links.ForPartner(index) is not { } targets) continue;
+                if (showMatch)
+                {
+                    var label = scene.DebugSlappyMatches.GetValueOrDefault(index, "未在附近找到该玩家角色");
+                    Theme.MutedWrapped($"#{index}　{label}");
+                }
+                foreach (var link in targets.Links)
+                    DrawSlappyLink(link.Entering ? $"自己 → #{index}" : $"#{index} → 自己", link.Spot);
+            }
+        }
+    }
+
+    private static void DrawSlappyLink(string direction, int spot)
+    {
+        var part = SlappyTarget.PartName(spot);
+        ImGui.TextColored(Theme.PinkSoft, $"Live.Pairs　{direction}　{part}（Spot {spot}）");
+    }
+
+    private void DrawSlappyContact(SceneEngine engine)
+    {
+        if (!engine.IsVerified || engine.IsSolo)
+        {
+            Theme.MutedWrapped(engine.IsSolo ? "骨骼检测　单人场景不测深度" : "骨骼检测　等待双人场景验证");
+            return;
+        }
+        var targets = scene.DebugContactTargets;
+        var filtered = targets is { HasOpening: true };
+        var state = scene.Contact;
+        var partner = engine.Status.Partner?.Name;
+        if (filtered && scene.DebugRawContact is { } raw)
+        {
+            var matches = targets!.Links.Any(x => x.Matches(raw));
+            Theme.Pill(matches ? "方向和部位一致" : "骨骼与 IPC 不一致", matches ? Theme.Good : Theme.Warning);
+            Theme.MutedWrapped($"骨骼独立检测　{ContactText.Describe(raw, partner)}　深度 {raw.Depth:P0}");
+        }
+        var reading = state.Contact is { } hit
+            ? $"{ContactText.Describe(hit, partner)}　深度 {hit.Depth:P0}　{state.Strokes:0.#} 次/分钟"
+            : (state.Readable ? "未测到接触" : "骨骼不可读") + "，深度和频率未知";
+        var source = state.Contact?.BorrowedFrom is { } other ? $"SLP 纠正部位，借用{Zh.Part(other)}骨骼估算"
+            : filtered ? "SLP 指定部位" : "骨骼";
+        Theme.MutedWrapped($"采用结果（{source}）　{reading}");
     }
 
     // ── 插件 API 自检 ────────────────────────────────────────────────
@@ -317,9 +397,28 @@ public sealed partial class MainWindow
         Theme.MutedText($"自己：{PoseReader.Describe(me)}；姿势 {pose?.ToString() ?? "无"}；种族 {race ?? "?"}; {DescribeRace(me)}");
         var target = Plugin.TargetManager.Target as IPlayerCharacter;
         Theme.MutedText($"目标：{(target is null ? "无" : $"{PoseReader.Describe(target)}；姿势 {PoseReader.Read(target)?.ToString() ?? "无"}; {DescribeRace(target)}")}");
-        var contact = scene.Contact;
-        Theme.MutedText($"接触：{(contact.Contact is { } c ? $"{(c.Entering ? "正在进入" : "已进入")} {Zh.Part(c.Opening)} {c.Depth:P0}" : "无")}; "
-                        + $"{contact.Strokes:0} 次/分钟，速度 {contact.Speed:0.00}，可读取 {(contact.Readable ? "是" : "否")}, {scene.ContactCost:0.000} 毫秒/次");
+        var foundTarget = false;
+        foreach (var view in scene.Nearby)
+        {
+            var selected = target is not null && view.Player.Matches(target.Name.TextValue, target.HomeWorld.Value.Name.ExtractText());
+            var partner = scene.Engine?.Status.Partner?.Key == view.Player.Key;
+            if (!selected && !partner) continue;
+            foundTarget |= selected;
+            var observed = view.AnimLocked ? "AnimLock" : view.Pose?.ToString() ?? "无";
+            var result = !partner ? "未选为双人搭档"
+                : scene.Engine!.CountingSlappyDps ? "DPS 独立判定"
+                : scene.Engine.Status.SkippedPartnerPose ? "AnimLock，已跳过姿势校验"
+                : view.Tag.Paused ? "对方已暂停"
+                : view.Tag.Pose is null ? "未上报有效动作"
+                : SceneCheck.Describe(scene.Engine.Status.Failure);
+            Theme.MutedWrapped($"{(partner ? "搭档" : "目标")} {view.Player.Name}　上报 {view.Tag.Pose?.ToString() ?? "无"}　本机 {observed}　{result}");
+        }
+        if (target is not null && !foundTarget) Theme.MutedText("目标未进入附近搭档列表，无法核对动作上报。");
+        if (scene.DebugSlappyLinks is null) Theme.MutedWrapped($"Slappy　{scene.DebugSlappyStatus}");
+        else DrawSlappyLinks(showMatch: false);
+        if (scene.Engine is { } engine) DrawSlappyContact(engine);
+        if (scene.Contact.Contact is not null)
+            Theme.MutedText($"骨骼速度 {scene.Contact.Speed:0.00}　检测耗时 {scene.ContactCost:0.000} 毫秒/次");
         Theme.MutedText($"同步信号：{scene.DebugOwnSignal?.Format() ?? "无"}；倒计时状态 {(scene.Engine?.Finish.Phase switch { FinishPhase.Asking => "已邀请", FinishPhase.Asked => "收到邀请", FinishPhase.Counting => "倒计时中", FinishPhase.Waiting => "等待就绪", _ => "空闲" })}");
         Theme.MutedText($"落点标签：{scene.DebugOwnLanding?.Format() ?? "无"}；选择器 {(scene.Engine?.Picker is { } pick ? $"已打开，{pick.Spots.Count} 个落点" : "已关闭")}");
         var nonLooping = acts.Candidates.Count(c => c.Pose is null);
@@ -365,6 +464,8 @@ public sealed partial class MainWindow
         ImGui.SameLine();
         var paused = tag.Paused;
         if (ImGui.Checkbox("已暂停", ref paused)) tag = tag with { Paused = paused };
+        var locked = scene.DebugPartnerAnimLocked;
+        if (ImGui.Checkbox("本机看到搭档为 AnimLock", ref locked)) scene.DebugPartnerAnimLocked = locked;
         ImGui.SetNextItemWidth(160 * Scale);
         var level = tag.Level;
         if (ImGui.SliderInt("等级", ref level, 1, 100)) tag = tag with { Level = level };

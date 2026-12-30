@@ -55,12 +55,12 @@ public sealed partial class MainWindow
                 settings.Save();
             }
             var contact = settings.ShowContact;
-            if (ImGui.Checkbox("在场景卡片上显示与伴侣的互动", ref contact))
+            if (ImGui.Checkbox("在场景卡片上显示互动部位和方向", ref contact))
             {
                 settings.ShowContact = contact;
                 settings.Save();
             }
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip("根据屏幕中双方的骨骼判断部位、深度与速度。双方均需 IVCS 身体模型，不对外发送数据。");
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("开启 Slappy 计数或高潮联动后，连接会标注 SLP。优先测量指定部位。前后穴可借用同方向另一部位的骨骼估算深度和频率。两处均未测到时显示深度未知。未连接时沿用骨骼检测。");
             var infoBar = settings.ShowInfoBar;
             if (ImGui.Checkbox("在服务器信息栏显示兴奋度与场景状态", ref infoBar))
             {
