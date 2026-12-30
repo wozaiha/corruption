@@ -46,6 +46,7 @@ public sealed partial class MainWindow
         if (Open("目标孕腹与本地预览###debugPeerBelly")) DrawPeerPreview();
         if (Open("物品管理###debugItems")) DrawInventory(engine);
         if (Open("增益管理###debugEffects")) DrawEffects(engine);
+        if (Open("Moodles 特效预览###debugMoodlesVfx")) DrawMoodlePreview(engine);
         if (Open("每日与每周目标###debugGoals")) DrawGoalEditor(engine);
         if (Open("称号管理###debugTitles")) DrawTitleEditor(engine);
         if (Open("月相模拟###debugMoon")) DrawMoonTest(engine);
@@ -70,7 +71,7 @@ public sealed partial class MainWindow
         if (Open(scene.Belly.Preview.HasValue ? "骨骼孕腹（试用） · 预览中###debugBelly" : "骨骼孕腹（试用）###debugBelly"))
             DrawBellyDebug();
         if (Open("怀孕###debugPregnancy")) DrawPregnancyDebug(engine);
-        if (Open("状态图标###debugIcons")) DrawStatusIconBrowser();
+        if (Open("状态图标###debugIcons")) DrawStatusIconBrowser(engine);
         if (Open("插件 API 自检###debugApi")) DrawApiSelfTest();
     }
 
@@ -495,7 +496,7 @@ public sealed partial class MainWindow
 
     // Finds game status icons by name, for pinning the Moodles icons of the cum statuses. Click one to copy its id.
     /// Search by icon ID prefix. Localized names are only used for tooltips.
-    private void DrawStatusIconBrowser()
+    private void DrawStatusIconBrowser(SceneEngine engine)
     {
         // statusIcons ??= Plugin.DataManager.GetExcelSheet<Status>(ClientLanguage.English)
         // .Where(r => r.Icon != 0 && !r.Name.IsEmpty)
@@ -515,11 +516,14 @@ public sealed partial class MainWindow
         Theme.MutedText(pickedIcon == 0 ? "点击图标选择并复制 ID。" : $"已选择 {pickedIcon}，ID 已复制。");
         if (pickedIcon != 0)
         {
+            ImGui.BeginDisabled(PreviewBlocked(engine) != null);
             if (ImGui.Button("预览体表层数状态"))
-                bridges.Moodles.Preview(MoodleKind.Marked, 3, (int)pickedIcon, "Corruption");
+                PreviewMoodle(MoodleKind.Marked, 3, (int)pickedIcon);
             ImGui.SameLine();
             if (ImGui.Button("预览内射状态"))
-                bridges.Moodles.Preview(MoodleKind.Dripping, MoodlesPlan.DrippingPussy, (int)pickedIcon, "Corruption");
+                PreviewMoodle(MoodleKind.Dripping, MoodlesPlan.DrippingPussy, (int)pickedIcon);
+            ImGui.EndDisabled();
+            Theme.MutedWrapped(PreviewBlocked(engine) ?? previewMessage ?? "临时状态持续 4 秒，同步玩家可能看到。");
         }
         // if (iconSearch.Trim().Length < 2)
         // {

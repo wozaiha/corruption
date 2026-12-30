@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Corruption.Core;
-// using Dalamud.Game;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Plugin.Ipc;
@@ -20,100 +19,17 @@ public sealed class MoodlesService
     /// Moodles' status tuple version this matches, as in Oathbound.
     private const int TupleVersion = 2;
 
-    private const int Positive = 0;
-    private const int Negative = 1;
-    private const int Special = 2;
-
-    private static readonly Dictionary<MoodleKind, Guid> Ids = new()
-    {
-        [MoodleKind.Aroused] = new Guid("c0aa7105-0000-4c0e-9a11-000000000001"),
-        [MoodleKind.Marked] = new Guid("c0aa7105-0000-4c0e-9a11-000000000002"),
-        [MoodleKind.Watched] = new Guid("c0aa7105-0000-4c0e-9a11-000000000003"),
-        [MoodleKind.Bonded] = new Guid("c0aa7105-0000-4c0e-9a11-000000000004"),
-        [MoodleKind.Refractory] = new Guid("c0aa7105-0000-4c0e-9a11-000000000005"),
-        [MoodleKind.Fading] = new Guid("c0aa7105-0000-4c0e-9a11-000000000006"),
-        [MoodleKind.Fertile] = new Guid("c0aa7105-0000-4c0e-9a11-000000000007"),
-        [MoodleKind.Pregnant] = new Guid("c0aa7105-0000-4c0e-9a11-000000000008"),
-        [MoodleKind.Craving] = new Guid("c0aa7105-0000-4c0e-9a11-000000000009"),
-        [MoodleKind.Unsatisfied] = new Guid("c0aa7105-0000-4c0e-9a11-00000000000a"),
-        [MoodleKind.Recovering] = new Guid("c0aa7105-0000-4c0e-9a11-00000000000b"),
-        [MoodleKind.Dripping] = new Guid("c0aa7105-0000-4c0e-9a11-00000000000c"),
-    };
-
-    // Original English candidates, retained for reference.
-    /*
-    /// Game statuses whose icons fit, in order of preference, looked up by English name.
-    private static readonly Dictionary<MoodleKind, string[]> IconNames = new()
-    {
-        [MoodleKind.Aroused] = ["Seduced", "Infatuated", "Fervor", "Haste"],
-        [MoodleKind.Marked] = ["Prey", "Vulnerability Up", "Weakness"],
-        [MoodleKind.Watched] = ["Spotlight", "Watchful Eye", "Haste"],
-        [MoodleKind.Bonded] = ["Dance Partner", "Closed Position", "Kardion"],
-        [MoodleKind.Refractory] = ["Weakness", "Heavy", "Slow"],
-        [MoodleKind.Fading] = ["Lethargy", "Slow", "Weakness"],
-        [MoodleKind.Fertile] = ["Fertile", "Bloom", "Regen"],
-        [MoodleKind.Pregnant] = ["Well Fed", "Protect", "Regen"],
-        [MoodleKind.Craving] = ["Hungry", "Food Craving", "Haste"],
-        [MoodleKind.Unsatisfied] = ["Weakness", "Heavy", "Slow"],
-        [MoodleKind.Recovering] = ["Regen", "Rest", "Well Fed"],
-        [MoodleKind.Dripping] = ["Dropsy", "Soaked", "Wet", "Doused", "Water Resistance Down", "Sludge"],
-    };
-    */
-
-    // Status.Icon IDs, preferred first. Keep each motif distinct even when using a fallback.
-    private static readonly Dictionary<MoodleKind, int[]> IconIds = new()
-    {
-        [MoodleKind.Aroused] = [214889, 214139, 215977],     // Rising hearts
-        // [MoodleKind.Marked] = [215583, 214138, 215569],
-        [MoodleKind.Marked] = [215007, 214138, 215569],      // Shared by all four coverage stages
-        [MoodleKind.Watched] = [215986, 215657, 215026],     // Watching eye
-        [MoodleKind.Bonded] = [215827, 215113, 213713],      // Heart
-        // [MoodleKind.Refractory] = [214888, 215044, 215013],
-        [MoodleKind.Refractory] = [215044, 214888, 215013],  // Exhaustion
-        // [MoodleKind.Fading] = [215190, 214812, 214870],
-        // [MoodleKind.Fading] = [214735, 214812, 214870],
-        [MoodleKind.Fading] = [214735, 215108, 215466],      // Lethargy
-        [MoodleKind.Fertile] = [212586, 215125, 215071],     // Blossom
-        [MoodleKind.Pregnant] = [215861, 215101, 212632],    // Protected core
-        // [MoodleKind.Craving] = [214147, 215459, 214115],
-        [MoodleKind.Craving] = [215153, 214147, 215459],     // Heart
-        [MoodleKind.Unsatisfied] = [215576, 215862, 215235], // Disappointment
-        // [MoodleKind.Recovering] = [214345, 212626, 229930],
-        [MoodleKind.Recovering] = [212626, 214345, 229930],  // Regeneration
-        // [MoodleKind.Dripping] = [215828, 215696, 215814],
-        [MoodleKind.Dripping] = [215927, 215828, 215696],    // Falling drop
-    };
-
-    /* Previous icon preferences, retained for reference.
-    // Status.Icon values in preference order, including the two manually pinned icons first.
-    private static readonly Dictionary<MoodleKind, int[]> IconIds = new()
-    {
-        [MoodleKind.Aroused] = [215552, 214140, 215008],
-        [MoodleKind.Marked] = [215583, 215026, 215020, 215010],
-        [MoodleKind.Watched] = [215008],
-        [MoodleKind.Bonded] = [213713, 213712, 212952],
-        [MoodleKind.Refractory] = [215010, 215002, 215009],
-        [MoodleKind.Fading] = [214735, 215009, 215010],
-        [MoodleKind.Fertile] = [212626],
-        [MoodleKind.Pregnant] = [216202, 210405, 212626],
-        [MoodleKind.Craving] = [215008],
-        [MoodleKind.Unsatisfied] = [215010, 215002, 215009],
-        [MoodleKind.Recovering] = [212626, 216202],
-        [MoodleKind.Dripping] = [215814, 215529, 217421, 215527],
-    };
-    */
-
     private readonly ICallGateSubscriber<MoodleTuple, IPlayerCharacter, object> addByData;
     private readonly ICallGateSubscriber<Guid, IPlayerCharacter, object> remove;
     private readonly ICallGateSubscriber<List<MoodleTuple>> clientStatuses;
-    /// What's on now: the level, and the extra text that can change without it (the Pregnant status's father).
-    private readonly Dictionary<MoodleKind, (int Level, string? Extra)> applied = [];
+    private static readonly IReadOnlyDictionary<MoodleKind, MoodleState> Empty = new Dictionary<MoodleKind, MoodleState>();
+    private static readonly HashSet<Guid> Ids = MoodleCatalog.All.Keys.Select(MoodleCatalog.Id).ToHashSet();
+    private readonly MoodleSync sync = new();
     private Dictionary<MoodleKind, int>? icons;
-    private bool checkedOnce;
-    private DateTime lastResync;
 
-    /// How often to look for statuses Moodles took off by itself, as it does entering a duty.
-    private static readonly TimeSpan ResyncEvery = TimeSpan.FromSeconds(5);
+    public static bool Suspended => Plugin.Condition[ConditionFlag.BoundByDuty]
+        || Plugin.Condition[ConditionFlag.BoundByDuty56] || Plugin.Condition[ConditionFlag.BoundByDuty95]
+        || Plugin.Condition[ConditionFlag.BetweenAreas] || Plugin.Condition[ConditionFlag.BetweenAreas51];
 
     public MoodlesService()
     {
@@ -133,157 +49,102 @@ public sealed class MoodlesService
     }
 
     /// Why statuses aren't showing, for Settings. Null when they are, or nothing has been tried.
-    public string? Problem { get; private set; }
+    public string? Problem => sync.Problem;
 
-    public int AppliedCount => applied.Count;
+    public int AppliedCount => sync.Count;
 
-    /// Sends only what changed between the plan and what's on now. Only the level counts, so the Aroused percentage
-    /// doesn't re-send every tick, except that a new father re-sends the Pregnant status.
-    public void Update(IReadOnlyDictionary<MoodleKind, int> plan, string applier, double arousal, int layers, string? father)
+    private static MoodleReceipt Receipt(MoodleTuple entry)
+        => new(entry.IconId, entry.Title, entry.Description, entry.CustomVfxPath, entry.ExpireTicks, entry.Type);
+
+    private IReadOnlyDictionary<Guid, MoodleReceipt> Read()
+        => clientStatuses.InvokeFunc().Where(s => Ids.Contains(s.Id)).ToDictionary(s => s.Id, Receipt);
+
+    public void Update(IReadOnlyDictionary<MoodleKind, MoodleState> plan, string applier, DateTime now, bool force = false)
     {
-        if (plan.Count == 0 && applied.Count == 0) return;
         if (Plugin.ObjectTable.LocalPlayer is not { } me) return;
-
         try
         {
-            Resync();
-            foreach (var kind in applied.Keys.Where(k => !plan.ContainsKey(k)).ToList())
+            sync.Update(plan, now, Suspended, Read, (kind, state) =>
             {
-                remove.InvokeAction(Ids[kind], me);
-                applied.Remove(kind);
-            }
-            var added = false;
-            foreach (var (kind, level) in plan)
-            {
-                var extra = kind == MoodleKind.Pregnant ? father : null;
-                if (applied.TryGetValue(kind, out var was) && was == (level, extra)) continue;
-                addByData.InvokeAction(Tuple(kind, level, applier, arousal, layers, father), me);
-                applied[kind] = (level, extra);
-                added = true;
-            }
-            if (added && !checkedOnce) CheckAccepted();
+                var entry = Tuple(kind, state, applier, now);
+                addByData.InvokeAction(entry, me);
+                return Receipt(entry);
+            }, id => remove.InvokeAction(id, me), force);
         }
         catch (Exception ex)
         {
-            Plugin.Log.Warning($"Moodles call failed: {ex.Message}");
-            Problem = "Moodles 不可用或当前版本不兼容。";
-            applied.Clear();
+            // Moodles is optional and can load after Corruption.
+            Plugin.Log.Debug($"Moodles unavailable: {ex.Message}");
         }
     }
 
-    /// Puts one of Corruption's statuses on with a chosen icon, for the Debug tab's icon browser. The next plan update
-    /// replaces it with the real one, or takes it off if it doesn't apply.
-    public void Preview(MoodleKind kind, int level, int icon, string applier)
+#if DEBUG
+    // A separate, self-expiring ID prevents a sample from replacing a live status or being resynced.
+    private static readonly Guid PreviewId = new("c0aa7105-0000-4c0e-9a11-ffffffffffff");
+    private bool previewActive;
+
+    private MoodleTuple PreviewTuple(MoodleKind kind, int level, int? icon)
     {
-        if (Plugin.ObjectTable.LocalPlayer is not { } me) return;
+        var sample = Tuple(kind, MoodleCatalog.Sample(kind, level), "Corruption", DateTime.UtcNow, icon);
+        sample.Id = PreviewId;
+        sample.Title = $"预览 · {sample.Title}";
+        sample.ExpireTicks = 4000;
+        return sample;
+    }
+
+    public string Preview(MoodleKind kind, int level, int? icon = null)
+    {
+        if (Plugin.ObjectTable.LocalPlayer is not { } me) return "尚未登录角色。";
         try
         {
-            addByData.InvokeAction(Tuple(kind, level, applier, 0, level, null, icon), me);
-            applied[kind] = (-1, null);
+            if (clientStatuses.InvokeFunc().Any(s => s.Id == PreviewId))
+                return "上次预览尚未结束，请稍后重试。";
+            var sample = PreviewTuple(kind, level, icon);
+            addByData.InvokeAction(sample, me);
+            previewActive = true;
+            if (!clientStatuses.InvokeFunc().Any(s => s.Id == PreviewId))
+                return "Moodles 未接受预览，请检查是否允许其他插件应用状态。";
+            return $"已发送「{sample.Title}」。临时状态将在 4 秒后消失。";
         }
         catch (Exception ex)
         {
             Plugin.Log.Warning($"Moodles preview failed: {ex.Message}");
+            return "预览失败，请检查 Moodles 连接和插件日志。";
         }
     }
 
-    /// Moodles takes statuses off by itself, such as in duties, without telling us. Outside a duty, forget any of ours
-    /// it no longer has, so this update puts them back. Inside one, leave them off rather than fight it.
-    private void Resync()
+    public void ClearPreview()
     {
-        if (applied.Count == 0 || !checkedOnce) return;
-        var now = DateTime.UtcNow;
-        if (now - lastResync < ResyncEvery) return;
-        lastResync = now;
-        if (Plugin.Condition[ConditionFlag.BoundByDuty] || Plugin.Condition[ConditionFlag.BetweenAreas]) return;
-        var active = clientStatuses.InvokeFunc().Select(s => s.Id).ToHashSet();
-        foreach (var kind in applied.Keys.Where(k => !active.Contains(Ids[k])).ToList())
-        {
-            Plugin.Log.Debug($"Moodles no longer has {kind}; putting it back.");
-            applied.Remove(kind);
-        }
-    }
-
-    /// Moodles drops statuses quietly when other plugins aren't allowed, so look once after the first apply.
-    private void CheckAccepted()
-    {
-        checkedOnce = true;
-        var active = clientStatuses.InvokeFunc().Select(s => s.Id).ToHashSet();
-        if (applied.Keys.Any(k => active.Contains(Ids[k])))
-        {
-            Problem = null;
-            return;
-        }
-        Problem = "Moodles 拒绝应用状态。请在其设置中开启“Allow other plugins to apply Moodles”（允许其他插件应用状态）。";
-        applied.Clear();
-    }
-
-    /// Statuses with Corruption's IDs left from an earlier session, such as after a crash or a logout that came too late
-    /// to remove them.
-    public void RemoveLeftovers()
-    {
+        if (!previewActive) return;
         if (Plugin.ObjectTable.LocalPlayer is not { } me) return;
-        try
-        {
-            var ours = Ids.Values.ToHashSet();
-            foreach (var id in clientStatuses.InvokeFunc().Select(s => s.Id).Where(ours.Contains))
-                remove.InvokeAction(id, me);
-        }
-        catch (Exception ex) { Plugin.Log.Debug($"Moodles leftover check failed: {ex.Message}"); }
+        try { remove.InvokeAction(PreviewId, me); previewActive = false; }
+        catch (Exception ex) { Plugin.Log.Debug($"Moodles preview cleanup failed: {ex.Message}"); }
     }
+#endif
 
-    /// Takes off every status Corruption put on, and nothing else.
-    public void RemoveAll()
+    public void RemoveAll(bool force = true)
     {
-        checkedOnce = false;
-        if (applied.Count == 0 || Plugin.ObjectTable.LocalPlayer is not { } me)
-        {
-            applied.Clear();
-            return;
-        }
-        foreach (var kind in applied.Keys)
-        {
-            try { remove.InvokeAction(Ids[kind], me); }
-            catch (Exception ex) { Plugin.Log.Debug($"Moodles remove failed: {ex.Message}"); }
-        }
-        applied.Clear();
+#if DEBUG
+        ClearPreview();
+#endif
+        Update(Empty, "", DateTime.UtcNow, force);
     }
 
-    private MoodleTuple Tuple(MoodleKind kind, int level, string applier, double arousal, int layers, string? father,
+    public void EndSession()
+    {
+        RemoveAll();
+        // A new character must always get a fresh scan, even if the previous one had no statuses.
+        sync.Reset();
+    }
+
+    private MoodleTuple Tuple(MoodleKind kind, MoodleState state, string applier, DateTime now,
         int? icon = null)
     {
-        var (title, description, type) = kind switch
-        {
-            // MoodleKind.Aroused => ($"Aroused {Roman(level)}", $"Arousal at {PlateComposer.ArousalNumber(arousal)}%.", Special),
-            MoodleKind.Aroused => ($"性欲高涨 {Roman(level)}", $"兴奋度 {PlateComposer.ArousalNumber(arousal)}%。", Special),
-            MoodleKind.Marked => AsSpecial(CumStatusText.Layers(layers)),
-            // MoodleKind.Watched => ("Watched", "Someone's watching the scene.", Positive),
-            MoodleKind.Watched => ("被人注视", "有人正在旁观这场互动。", Positive),
-            // MoodleKind.Bonded => ("Bonded", "In a scene with their bonded partner.", Positive),
-            MoodleKind.Bonded => ("伴侣羁绊", "正在与羁绊对象互动。", Positive),
-            // MoodleKind.Refractory => ("Refractory", "Recovering after a climax.", Negative),
-            MoodleKind.Refractory => ("不应期", "高潮后恢复中。", Negative),
-            // MoodleKind.Fading => ("Fading", "Their corruption is fading.", Negative),
-            MoodleKind.Fading => ("堕落消退", "堕落进度正在衰减。", Negative),
-            // MoodleKind.Fertile => ("Fertile", "Their body is ready to conceive.", Special),
-            MoodleKind.Fertile => ("易孕期", "当前处于易孕期。", Special),
-            // MoodleKind.Pregnant => ($"Pregnant: {(level == 1 ? "first" : level == 2 ? "second" : "third")} trimester", MoodlesPlan.PregnantDescription(father), Positive),
-            MoodleKind.Pregnant => ($"孕{(level == 1 ? "早" : level == 2 ? "中" : "晚")}期", MoodlesPlan.PregnantDescription(father), Positive),
-            // MoodleKind.Craving => ("Craving", "Craving something only a scene can give.", Special),
-            MoodleKind.Craving => ("渴求", "渴望通过场景得到满足。", Special),
-            // MoodleKind.Unsatisfied => ("Unsatisfied", "Yesterday's craving went unmet.", Negative),
-            MoodleKind.Unsatisfied => ("欲求不满", "昨天的渴求未得到满足。", Negative),
-            MoodleKind.Dripping => AsSpecial(CumStatusText.Creampie(level)),
-            // _ => ("Recovering", "Recovering after giving birth.", Positive),
-            _ => ("产后恢复", "分娩后恢复中。", Positive),
-        };
-        return (TupleVersion, Ids[kind], icon ?? IconFor(kind), title, description, "", -1L, type, 1, 0, 0u, Guid.Empty, 0,
-            applier, "", false);
+        var def = MoodleCatalog.All[kind];
+        var (title, description) = MoodleCatalog.Text(kind, state);
+        return (TupleVersion, MoodleCatalog.Id(kind), icon ?? IconFor(kind), title, description, def.Vfx,
+            state.DurationMs(now), (int)def.Type, 1, 0, 0u, Guid.Empty, 0, applier, "", false);
     }
-
-    private static (string, string, int) AsSpecial((string Title, string Description) text) => (text.Title, text.Description, Special);
-
-    private static string Roman(int step) => step switch { 1 => "I", 2 => "II", 3 => "III", 4 => "IV", _ => "V" };
 
     private int IconFor(MoodleKind kind)
     {
@@ -308,12 +169,13 @@ public sealed class MoodlesService
         catch (Exception ex)
         {
             Plugin.Log.Warning($"Couldn't verify status icons, using preferred IDs: {ex.Message}");
-            return IconIds.ToDictionary(pair => pair.Key, pair => pair.Value[0]);
+            return MoodleCatalog.All.ToDictionary(pair => pair.Key, pair => pair.Value.Icons[0]);
         }
 
         var result = new Dictionary<MoodleKind, int>();
-        foreach (var (kind, candidates) in IconIds)
+        foreach (var (kind, definition) in MoodleCatalog.All)
         {
+            var candidates = definition.Icons;
             var icon = candidates.FirstOrDefault(available.Contains, fallback);
             if (icon != candidates[0])
                 Plugin.Log.Warning($"Moodles: {kind} icon {candidates[0]} is unavailable, using {icon}.");
@@ -321,57 +183,4 @@ public sealed class MoodlesService
         }
         return result;
     }
-
-    // Original name-based resolver, retained for reference.
-    /*
-    /// The game status icons picked by eye for the two cum statuses, with the Debug tab's icon browser. 0 means not
-    /// picked yet, so the name candidates apply. Every client sends the same id, so everyone sees the same icon.
-    private static readonly Dictionary<MoodleKind, int> PinnedIcons = new()
-    {
-        // "Honey-glazed": thick golden goo dripping down.
-        [MoodleKind.Marked] = 215583,
-        // "Drenched": a water droplet with a splash.
-        [MoodleKind.Dripping] = 215814,
-    };
-
-    /// A pinned icon when the game still has it, else, as Oathbound's ResolveIconIds, the first named status that
-    /// exists, falling back to any status with an icon. Many statuses share a name with different icons, which is why
-    /// the cum statuses are pinned.
-    private static Dictionary<MoodleKind, int> ResolveIcons()
-    {
-        var result = new Dictionary<MoodleKind, int>();
-        try
-        {
-            var sheet = Plugin.DataManager.GetExcelSheet<Status>(ClientLanguage.English);
-            var byName = new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase);
-            var all = new HashSet<uint>();
-            foreach (var row in sheet)
-            {
-                if (row.Icon == 0) continue;
-                all.Add(row.Icon);
-                byName.TryAdd(row.Name.ExtractText(), row.Icon);
-            }
-            var fallback = byName.Values.FirstOrDefault();
-            foreach (var (kind, names) in IconNames)
-            {
-                if (PinnedIcons.GetValueOrDefault(kind) is > 0 and var pinned)
-                {
-                    if (all.Contains((uint)pinned))
-                    {
-                        result[kind] = pinned;
-                        continue;
-                    }
-                    Plugin.Log.Warning($"Moodles: the pinned {kind} icon {pinned} isn't a status icon any more; using its name list. Pick a new one in the Debug tab's icon browser.");
-                }
-                var icon = names.Select(n => byName.GetValueOrDefault(n)).FirstOrDefault(i => i != 0);
-                result[kind] = (int)(icon != 0 ? icon : fallback);
-            }
-        }
-        catch (Exception ex)
-        {
-            Plugin.Log.Warning($"Couldn't read status icons: {ex.Message}");
-        }
-        return result;
-    }
-    */
 }

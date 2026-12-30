@@ -527,7 +527,11 @@ public sealed class SceneService : IDisposable, IEngineHost
 
     public void SetHidden(bool hidden)
     {
-        if (hidden) bridges.StopToysNow();
+        if (hidden)
+        {
+            bridges.StopToysNow();
+            bridges.Moodles.RemoveAll();
+        }
         Engine?.SetHidden(hidden);
     }
 

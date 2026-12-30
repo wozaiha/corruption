@@ -592,6 +592,13 @@ public sealed partial class MainWindow
             if (ImGui.Checkbox("在角色身上显示状态", ref enabled)) bridges.SetMoodlesEnabled(enabled);
             Theme.MutedWrapped("根据实际情况显示兴奋、标记、被旁观、羁绊、不应期和衰减。开启怀孕后还会显示易孕、怀孕、渴求、未满足及恢复中。同步且安装 Moodles 的玩家可见，怀孕状态会显示父亲名字。不影响其他 Moodles 状态。");
             if (!settings.MoodlesEnabled) return;
+            var showEffects = settings.MoodlesShowEffects;
+            if (ImGui.Checkbox("显示道具效果、赦免和疲劳", ref showEffects))
+            {
+                settings.MoodlesShowEffects = showEffects;
+                settings.Save();
+            }
+            Theme.MutedWrapped("开启后，同步玩家也能看到生效中的道具（包括助孕和避孕）、剩余时间或次数。");
             if (!moodles.IsAvailable) ImGui.TextColored(Theme.Warning, "Moodles 不可用。");
             else if (moodles.Problem is { } problem) ImGui.TextColored(Theme.Warning, problem);
             else Theme.MutedText(moodles.AppliedCount == 1 ? "当前 1 个状态" : $"当前 {moodles.AppliedCount} 个状态");

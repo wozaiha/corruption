@@ -1634,7 +1634,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         }
         var wanted = ItemBook.IsActive(save, ItemIds.CumMagnet, DateTime.MaxValue) ? 2 : 1;
         var landed = 0;
-        foreach (var part in Unblocked(parts))
+        foreach (var part in Unblocked(parts).Distinct())
         {
             var outcome = host.LayerSelf(peer, part);
             if (outcome is "layered" or "advanced")
@@ -1646,7 +1646,8 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             // A full part still took the shot, so try another for the layer.
             if (outcome is not ("blocked" or "full")) break;
         }
-        if (landed > 0 && wanted > 1) ItemBook.TrySpendUse(save, ItemIds.CumMagnet);
+        // Only the extra successful part consumes the magnet. A normal hit is free.
+        if (landed == 2) ItemBook.TrySpendUse(save, ItemIds.CumMagnet);
     }
 
 
