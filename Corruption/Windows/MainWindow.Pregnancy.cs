@@ -249,10 +249,17 @@ public sealed partial class MainWindow
             settings.BoneBellyEnabled = enabled;
             settings.Save();
         }
-        Theme.MutedWrapped("仅自己可见，确认怀孕后随天数增长。拍照模式暂停。与下方外观和分阶段外观会叠加。");
+        Theme.MutedWrapped("默认仅自己可见，确认怀孕后随天数增长。拍照模式暂停。与下方外观和分阶段外观会叠加。");
         if (enabled)
         {
             ImGui.PushID("bellySettings");
+            var share = settings.ShareBoneBelly;
+            if (ImGui.Checkbox("向同步玩家分享我的骨骼孕腹", ref share))
+            {
+                settings.ShareBoneBelly = share;
+                settings.Save();
+            }
+            Theme.MutedWrapped("双方需更新 Corruption 并同步 SimpleHeels 标签。分享已确认的孕期进度、尺寸和方向，暂停或隐藏时停止分享。调试预览仅自己可见。");
             var tuning = settings.BoneBellyTuning;
             if (DrawBellySliders(ref tuning, out var finished)) settings.BoneBellyTuning = tuning;
             if (ImGui.SmallButton("恢复默认尺寸和方向"))
@@ -294,6 +301,12 @@ public sealed partial class MainWindow
         Theme.CardBox("pregnancy", () =>
         {
             Theme.Heading(FontAwesomeIcon.Seedling, "怀孕");
+            var showOthers = settings.ShowPeerBellies;
+            if (ImGui.Checkbox("显示同步玩家分享的骨骼孕腹", ref showOthers))
+            {
+                settings.ShowPeerBellies = showOthers;
+                settings.Save();
+            }
             if (!p.Enabled)
             {
                 Theme.MutedWrapped("当前关闭。开启后周期为 7 天，可在场景中受孕，孕期为 14 天，期间会有渴求，商店也会出现相关物品。除同步的 Corruption 玩家外，其他人只有在你启用 Moodles 显示时才可能看到。");

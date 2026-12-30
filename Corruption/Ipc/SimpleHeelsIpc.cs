@@ -39,6 +39,7 @@ public sealed class SimpleHeelsIpc : IDisposable
         Publish(null);
         PublishExtra(null);
         PublishBody(null);
+        PublishBelly(null);
         PublishTitle(null);
         PublishPersona(null);
         PublishSignal(null);
@@ -64,6 +65,15 @@ public sealed class SimpleHeelsIpc : IDisposable
 
     /// Writes the local player's body tag (pregnancy and the self-layering marker), or removes it when null.
     public bool PublishBody(string? value) => Write(BodyTag.Key, value);
+
+    public bool PublishBelly(BellyTag? value) => Write(BellyTag.Key, value?.Format());
+
+    public BellyTag? ReadBelly(int objectIndex)
+    {
+        if (!IsAvailable) return null;
+        try { return BellyTag.Parse(getTag.InvokeFunc(objectIndex, BellyTag.Key)); }
+        catch { return null; }
+    }
 
     /// Writes the local player's title tag (the equipped title's id), or removes it when null.
     public bool PublishTitle(string? value) => Write(TitleTag.Key, value);

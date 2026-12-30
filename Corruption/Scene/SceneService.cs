@@ -163,6 +163,7 @@ public sealed class SceneService : IDisposable, IEngineHost
         penumbra.Refresh();
         acts.Update();
         UpdateSession(now);
+        Belly.Peers.BeginSample();
         DpsAnimation = null;
 
         if (Engine is { } engine && Plugin.ObjectTable.LocalPlayer is { } me)
@@ -183,6 +184,7 @@ public sealed class SceneService : IDisposable, IEngineHost
                 cummy.LayerCount, self, detector.Excluded,
                 cummy.HasV5 ? cummy.Stages : null, cummy.HasV5 ? cummy.Blocked : null, cummy.HasV5 ? cummy.PartSizes : null,
                 cummy.HasV6 ? cummy.Creampies : null, PoseReader.ExclusionOf(me), contact.State, acts.File.CountSlappyDps ? slappyPartner : null, loss));
+            UpdateBellyTag(engine, now);
             if (engine.CountingSlappyDps) DpsAnimation = detector.DpsAnimation(now);
             if (settings.SlappyCumOnClimax && slappyPartner is { } link && engine.IsVerified
                 && (engine.IsSolo ? link.Partner is null : link.Partner is { } target && target.Player.Key == engine.Status.Partner?.Key && !target.Tag.Paused))
@@ -196,14 +198,34 @@ public sealed class SceneService : IDisposable, IEngineHost
             bridges.Update(now, engine, self);
             Sampled?.Invoke(now);
         }
-        else if (plates.Current.Count > 0)
+        else
         {
-            plates.Current = new Dictionary<uint, RenderedPlate>();
+            UpdateBellyTag(null, now);
+            if (plates.Current.Count > 0) plates.Current = new Dictionary<uint, RenderedPlate>();
             Nearby = [];
         }
     }
 
-    private void OnHeelsAvailable() => Engine?.RepublishTag();
+    private BellyTag? publishedBelly;
+    private bool refreshBelly = true;
+    internal bool SharingBelly => publishedBelly != null && heels.IsAvailable;
+
+    private void UpdateBellyTag(SceneEngine? engine, DateTime now)
+    {
+        BellyTag? wanted = engine != null && settings.BoneBellyEnabled && settings.ShareBoneBelly &&
+            engine.Save.Setup != null && !engine.Save.Hidden && !engine.Save.Paused && !engine.IsExcluded
+            ? BellyTag.From(engine.Save.Pregnancy, now, settings.BoneBellyTuning) : null;
+        if (!refreshBelly && publishedBelly == wanted) return;
+        if (!heels.PublishBelly(wanted)) return;
+        publishedBelly = wanted;
+        refreshBelly = false;
+    }
+
+    private void OnHeelsAvailable()
+    {
+        refreshBelly = true;
+        Engine?.RepublishTag();
+    }
 
     /// Cummy's answer to a lick sent from Lick clean.
     private void OnLickResult(string name, string world, string part, string result) => Engine?.LickAnswered(name, world, result);
@@ -270,6 +292,8 @@ public sealed class SceneService : IDisposable, IEngineHost
         heels.Publish(null);
         heels.PublishExtra(null);
         heels.PublishBody(null);
+        refreshBelly = true;
+        UpdateBellyTag(null, now);
         heels.PublishTitle(null);
         heels.PublishPersona(null);
         heels.PublishSignal(null);
@@ -318,8 +342,9 @@ public sealed class SceneService : IDisposable, IEngineHost
         detectDps |= DebugSlappyRequested;
         DebugSlappyRequested = false;
 #endif
-        var links = slappy.Read(me.ObjectIndex, detectDps || Belly.Progress > 0, settings.SlappyCumOnClimax, out var speed, out var status);
+        var links = slappy.Read(me.ObjectIndex, detectDps || Belly.Progress > 0 || Belly.Peers.Count > 0, settings.SlappyCumOnClimax, out var speed, out var status);
         Belly.ObserveSlappy(links?.ReceivingBelly == true, slappy.Available);
+        var bellyLinks = links;
         if (!detectDps) links = null;
         var dpsLoss = engine.TrackingDps && acts.File.CountSlappyDps ? slappy.ReadLoss : SignalLoss.None;
         loss = engine.TrackedPartner is null ? dpsLoss : SignalLoss.None;
@@ -365,9 +390,14 @@ public sealed class SceneService : IDisposable, IEngineHost
             if (presence is not { } tag) continue;
             if (PoseReader.ExclusionOf(pc) != Exclusion.None) continue;
             var player = new PeerRecord { Name = pc.Name.TextValue, World = pc.HomeWorld.Value.Name.ExtractText() };
+            var body = heels.ReadBody(pc.ObjectIndex);
+            if (settings.ShowPeerBellies && !tag.Paused && body is { IsPregnant: true }
+                && heels.ReadBelly(pc.ObjectIndex) is { } visual)
+                Belly.Peers.See(pc, visual, bellyLinks?.ForPartner(pc.ObjectIndex)?.Links
+                    .Any(link => link.Entering && link.Spot is 0 or 1) == true);
             var observed = PoseReader.Read(pc, out var animLocked);
             nearby.Add((pc.EntityId, new VisiblePlayer(player, distance, observed, tag, heels.ReadExtra(pc.ObjectIndex),
-                heels.ReadBody(pc.ObjectIndex), heels.ReadTitle(pc.ObjectIndex), heels.ReadPersona(pc.ObjectIndex), heels.ReadSignal(pc.ObjectIndex), heels.ReadLanding(pc.ObjectIndex), heels.ReadBonds(pc.ObjectIndex), AnimLocked: animLocked)));
+                body, heels.ReadTitle(pc.ObjectIndex), heels.ReadPersona(pc.ObjectIndex), heels.ReadSignal(pc.ObjectIndex), heels.ReadLanding(pc.ObjectIndex), heels.ReadBonds(pc.ObjectIndex), AnimLocked: animLocked)));
             if (distance > balance.SceneRangeYalms || targets is null) continue;
             if (useSlappy)
                 slappyTargets[pc.EntityId] = targets;

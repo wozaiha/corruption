@@ -112,6 +112,7 @@ public sealed partial class MainWindow
         if (ImGui.Checkbox("预览对照 · 保留 SLP 原强度", ref belly.BypassPulse)) belly.Preview ??= 1;
         if (ImGui.Checkbox("测试玩具 · 预览时允许无受方连接", ref belly.TestToy)) belly.Preview ??= 1;
         Theme.MutedWrapped("仅预览生效。测试玩具仍需开启 Slappy 并检测到膨起。结束预览清除两项。");
+        Theme.MutedText($"孕腹分享 · {(scene.SharingBelly ? "已发布" : "未发布")}    其他角色已应用 {belly.Peers.Applied} / {belly.Peers.Count}");
         var trace = belly.Trace;
         if (ImGui.SmallButton("重新校准膨起##belly")) rig.Pulses.Reset("手动重新校准");
         if (trace.Running)

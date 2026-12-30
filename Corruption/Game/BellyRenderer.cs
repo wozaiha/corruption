@@ -7,7 +7,7 @@ using Dalamud.Hooking;
 
 namespace Corruption.Game;
 
-/// Local player only. Never retain a dereferenceable bone pointer across Original or between frames.
+/// Never retain a dereferenceable bone pointer across Original or between frames.
 internal sealed class BellyRenderer : IDisposable
 {
     private const string Signature = "E8 ?? ?? ?? ?? 48 81 C3 ?? ?? ?? ?? BF ?? ?? ?? ?? 33 ED";
@@ -23,6 +23,7 @@ internal sealed class BellyRenderer : IDisposable
     internal string Order { get; private set; } = "未检测";
     internal int Hooks => hooks.Count;
     internal BellyRig Rig => rig;
+    internal PeerBellies Peers { get; } = new();
     internal BellyOutfit Outfit { get; } = new();
     internal float Progress => progress;
     private long slappyUntil;
@@ -93,7 +94,7 @@ internal sealed class BellyRenderer : IDisposable
         Trace.Tick();
         if (Trace.Running && Trace.Elapsed - lastRow >= .25) Record("no-render", false);
 #endif
-        if (!settings.BoneBellyEnabled && !rig.Pending && active == null
+        if (!settings.BoneBellyEnabled && !rig.Pending && active == null && Peers.Count == 0
 #if DEBUG
             && Preview == null
 #endif
@@ -135,6 +136,8 @@ internal sealed class BellyRenderer : IDisposable
             Status = "未设置或已暂停";
         else if (!PregnancyBook.IsConfirmed(engine.Save.Pregnancy)) Status = "等待确认怀孕";
         else progress = (float)(PregnancyBook.DaysPregnant(engine.Save.Pregnancy, DateTime.UtcNow) / PregnancyBook.DaysLong);
+        Peers.Update(settings.ShowPeerBellies && me != null && engine != null && !engine.IsExcluded &&
+            !hidden && !Plugin.ClientState.IsGPosing && !Plugin.PluginInterface.UiBuilder.CutsceneActive);
         if (progress > 0)
         {
             Outfit.Update(player);
@@ -155,7 +158,7 @@ internal sealed class BellyRenderer : IDisposable
         {
             rig.ResetPulse();
             if (Status is "已应用" or "已恢复残留并应用") Status = "孕期进度为零";
-            return;
+            if (Peers.Count == 0) return;
         }
         var now = Environment.TickCount64;
         if (active != null && (!behind || now < retryAt || hooks.Count >= 4)) return;
@@ -196,7 +199,7 @@ internal sealed class BellyRenderer : IDisposable
 
     private nint Run(Hook<Render> hook, nint a, nint b, nint c, int d)
     {
-        if (hook != active || busy || failed || (progress <= 0 && !rig.Pending))
+        if (hook != active || busy || failed || (progress <= 0 && !rig.Pending && Peers.Count == 0))
             return hook.Original(a,b,c,d);
         if (!Plugin.Framework.IsInFrameworkUpdateThread)
         {
@@ -220,12 +223,14 @@ internal sealed class BellyRenderer : IDisposable
                         capture = rig.Apply(player, progress);
                         Status = rig.Result;
                     }
-                    else rig.Restore(player);
+                    else if (rig.Pending) rig.Restore(player);
+                    Peers.Apply();
                 }
             }
             catch (Exception ex) { Fail(ex); }
             var result = hook.Original(a,b,c,d);
             // Keep the rendered pose intact for Slappy's later UI measurements.
+            Peers.Capture();
             if (capture)
             {
                 try { rig.Capture(player); }
@@ -254,8 +259,11 @@ internal sealed class BellyRenderer : IDisposable
         active = null;
         try
         {
-            if (rig.Pending && !behind && Plugin.Framework.IsInFrameworkUpdateThread && !Plugin.ClientState.IsGPosing)
-                rig.Restore(player);
+            if (!behind && Plugin.Framework.IsInFrameworkUpdateThread && !Plugin.ClientState.IsGPosing)
+            {
+                if (rig.Pending) rig.Restore(player);
+                Peers.Apply(restore: true);
+            }
         }
         catch (Exception ex) { Fail(ex); }
         finally

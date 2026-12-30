@@ -8,7 +8,7 @@ using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace Corruption.Game;
 
-internal sealed unsafe class BellyRig
+internal sealed unsafe class BellyRig(int peerIndex = -1, uint peerId = 0)
 {
     private readonly record struct Identity(nint Body, nint Skeleton, nint Pose, nint Rig, nint Bones, nint Names, int Count);
     private Identity identity;
@@ -68,8 +68,10 @@ internal sealed unsafe class BellyRig
 
     private hkaPose* Resolve(nint player, bool bind)
     {
-        var me = Plugin.ObjectTable.LocalPlayer;
-        if (me == null || me.Address != player || PoseReader.ExclusionOf(me) != Exclusion.None) return null;
+        var actor = peerIndex < 0 ? Plugin.ObjectTable.LocalPlayer
+            : Plugin.ObjectTable[peerIndex] as Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter;
+        if (actor == null || actor.Address != player || (peerIndex >= 0 && actor.EntityId != peerId)
+            || PoseReader.ExclusionOf(actor) != Exclusion.None) return null;
         var body = (CharacterBase*)((Character*)player)->DrawObject;
         if (body == null || body->GetObjectType() != ObjectType.CharacterBase ||
             body->GetModelType() != CharacterBase.ModelType.Human) return null;

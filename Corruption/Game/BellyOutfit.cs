@@ -11,7 +11,8 @@ internal sealed class BellyOutfit
 {
     internal sealed record Analysis(BellyCoverage Coverage, BellyFit Standard, BellyFit? Special);
     internal Analysis? Result { get; private set; }
-    private CharacterCapture? capture;
+    // Ape caches decoded models per reader. All captures run on the framework thread.
+    private static CharacterCapture? capture;
     private Task<Analysis>? reading;
     private ulong signature;
     private long nextCheck;

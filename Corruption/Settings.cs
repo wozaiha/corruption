@@ -35,6 +35,8 @@ public sealed class Settings : IPluginConfiguration
 
     public bool ShowInCutscenesAndGpose { get; set; }
 
+    public bool ShareBoneBelly { get; set; }
+    public bool ShowPeerBellies { get; set; } = true;
     public bool BoneBellyEnabled { get; set; }
     public BellyTuning BoneBellyTuning { get; set; } = BellyTuning.Default;
 
