@@ -24,6 +24,7 @@ internal sealed class SlappyIpc
     private readonly ICallGateSubscriber<int, bool> press =
         Plugin.PluginInterface.GetIpcSubscriber<int, bool>("GrabbySlappy.Heart.Press");
 
+    internal bool Available { get; private set; }
     public SignalLoss ReadLoss { get; private set; }
     public int? HeartState { get; private set; }
     public string LastPress { get; private set; } = "尚未请求";
@@ -81,6 +82,7 @@ internal sealed class SlappyIpc
         List<(int Giver, int Receiver, int Spot, bool Mine)>? raw = null;
         SlappyDps? links = null;
         float? sampledSpeed = null;
+        Available = false;
         var gate = "IsEnabled";
         try
         {
@@ -92,6 +94,7 @@ internal sealed class SlappyIpc
             status = "Slappy 已关闭";
             isEnabled = enabled.InvokeFunc();
             if (!isEnabled.Value) return null;
+            Available = true;
             // Heart.State asks Slappy to update button availability on subsequent frames for 3 seconds.
             gate = "Heart.State";
             if (syncClimax && heart.HasFunction) HeartState = heart.InvokeFunc();

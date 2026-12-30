@@ -5,6 +5,8 @@ public sealed class SlappyDps
     private readonly Dictionary<int, SlappyTargets> targets = [];
     private SlappyDps(HashSet<int> selfSpots) => SelfSpots = selfSpots;
     public IReadOnlyCollection<int> SelfSpots { get; }
+    public bool ReceivingBelly => SelfSpots.Any(x => x is 0 or 1)
+        || targets.Values.Any(group => group.Links.Any(x => !x.Entering && x.Spot is 0 or 1));
     public bool SelfLinked => SelfSpots.Count > 0;
     public IReadOnlyCollection<int> Partners => targets.Keys;
     public SlappyTargets? ForPartner(int index) => targets.GetValueOrDefault(index);

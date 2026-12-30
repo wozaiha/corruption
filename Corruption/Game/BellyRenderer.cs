@@ -25,11 +25,62 @@ internal sealed class BellyRenderer : IDisposable
     internal BellyRig Rig => rig;
     internal BellyOutfit Outfit { get; } = new();
     internal float Progress => progress;
+    private long slappyUntil;
+    private bool receiving;
+    internal string PulseGate { get; private set; } = "未启用";
+    internal void ObserveSlappy(bool incoming, bool available)
+    {
+        slappyUntil = available ? Environment.TickCount64 + 1500 : 0;
+        receiving = incoming;
+    }
+
+    private void UpdatePulse()
+    {
+        rig.Keep = 1;
+        rig.ObserveOnly = false;
+        PulseGate = "孕腹未生效";
+        if (progress <= 0) return;
+        if (Environment.TickCount64 >= slappyUntil) { PulseGate = "等待 SLP"; return; }
+        PulseGate = receiving ? "受方连接" : "无腹部受方连接";
+        var enabled = receiving;
 #if DEBUG
+        if (Preview.HasValue && TestToy) { enabled = true; PulseGate = "测试玩具"; }
+        if (Preview.HasValue && BypassPulse && enabled)
+        {
+            rig.ObserveOnly = true;
+            PulseGate = "预览对照 · 仅采样";
+            return;
+        }
+#endif
+        if (enabled) rig.Keep = BellyPulse.Keep(progress);
+    }
+#if DEBUG
+    internal BellyTrace Trace { get; } = new();
+    private int updateNumber;
+    private double lastRow;
+    private void Record(string kind, bool captured)
+    {
+        lastRow = Trace.Elapsed;
+        Trace.Add(new(lastRow * 1000, updateNumber, kind, Status, Hooks, Order,
+            Preview.HasValue, TestToy, BypassPulse, progress, rig.Tuning, rig.Mode, rig.Name,
+            PulseGate, receiving, Environment.TickCount64 < slappyUntil, rig.Keep, rig.Pulses.Status,
+            rig.Pulses.Consecutive, rig.Pulses.Total, rig.Frames, rig.Skips, rig.Restored, rig.Compensation,
+            rig.TraceFacing, captured ? rig.TraceMain : null, captured ? rig.TraceSpine : null,
+            rig.Pulses.BellyCalibration, rig.Pulses.BellyBaseline, rig.Pulses.SpineBaseline));
+    }
+
+    internal void StartTrace()
+    {
+        Trace.Start(Plugin.PluginInterface.GetPluginConfigDirectory());
+        Record("start", false);
+    }
+
+    internal bool TestToy, BypassPulse;
     internal float? Preview;
     internal BellyTuning? PreviewTuning;
     internal void EndPreview()
     {
+        TestToy = BypassPulse = false;
         Preview = null;
         PreviewTuning = null;
     }
@@ -37,6 +88,11 @@ internal sealed class BellyRenderer : IDisposable
 
     internal void Update(SceneEngine? engine, Settings settings, bool hidden)
     {
+#if DEBUG
+        updateNumber++;
+        Trace.Tick();
+        if (Trace.Running && Trace.Elapsed - lastRow >= .25) Record("no-render", false);
+#endif
         if (!settings.BoneBellyEnabled && !rig.Pending && active == null
 #if DEBUG
             && Preview == null
@@ -47,8 +103,10 @@ internal sealed class BellyRenderer : IDisposable
         if (address != player)
         {
             rig.Clear();
+            rig.Analysis = null;
             Outfit.Reset();
             player = address;
+            slappyUntil = 0;
 #if DEBUG
             if (player == 0)
             {
@@ -80,15 +138,22 @@ internal sealed class BellyRenderer : IDisposable
         if (progress > 0)
         {
             Outfit.Update(player);
-            rig.Compatible = Outfit.Coverage?.Compatible == true;
+            rig.Analysis = Outfit.Result;
+            if (rig.Analysis == null)
+            {
+                Status = Outfit.Status;
+                progress = 0;
+            }
             if (rig.Tuning.Size == 0)
             {
                 Status = "大小为零";
                 progress = 0;
             }
         }
+        UpdatePulse();
         if (progress <= 0)
         {
+            rig.ResetPulse();
             if (Status is "已应用" or "已恢复残留并应用") Status = "孕期进度为零";
             return;
         }
@@ -141,6 +206,10 @@ internal sealed class BellyRenderer : IDisposable
         busy = true;
         try
         {
+#if DEBUG
+            rig.Tracing = Trace.Running;
+            rig.TraceMain = rig.TraceSpine = null;
+#endif
             var capture = false;
             try
             {
@@ -162,6 +231,9 @@ internal sealed class BellyRenderer : IDisposable
                 try { rig.Capture(player); }
                 catch (Exception ex) { Fail(ex); }
             }
+#if DEBUG
+            if (rig.Tracing) Record(capture ? "render" : "skip", capture);
+#endif
             return result;
         }
         finally { busy = false; }
@@ -176,6 +248,9 @@ internal sealed class BellyRenderer : IDisposable
 
     public void Dispose()
     {
+#if DEBUG
+        Trace.Stop();
+#endif
         active = null;
         try
         {

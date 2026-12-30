@@ -19,8 +19,7 @@ public class BellyShapeTests
             var original = previous.Recover(previous.Final, out int restored);
             Assert.Equal(4, restored);
             Assert.Equal(Base, original);
-            Assert.True(BellyShape.TryApply(original, BellyShape.Growth(Quaternion.Identity, true, 1),
-                BellyShape.Offset(Quaternion.Identity, 1, true, BellyTuning.Default), out var applied));
+            Assert.True(BellyShape.TryApply(original, new(1.44f, 1.32f, 1.5f), new(0, -.006f, .075f), out var applied));
             var final = new BellyPose(applied.Scale * 1.56f, applied.Position + new Vector3(0,0,.03f));
             Assert.Equal(2.34f, final.Scale.Z, 5);
             previous = new(original, applied, final);
@@ -61,21 +60,22 @@ public class BellyShapeTests
     public void SpineLeavesHeightAndUsesReferenceOrientation()
     {
         var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2);
-        var growth = BellyShape.Growth(turn, false, 1);
-        Assert.Equal(1.35f, growth.X, 5);
+        var (growth, move) = new BellyChange(new(0, 0, .17f), new(0, 0, .005f)).Transform(turn, turn);
+        Assert.Equal(1.17f, growth.X, 5);
         Assert.Equal(1, growth.Y);
-        Assert.Equal(1.14f, growth.Z, 5);
-        Assert.Equal(.075f, BellyShape.Offset(turn, 1, true, BellyTuning.Default).X, 5);
+        Assert.Equal(1, growth.Z, 5);
+        Assert.Equal(.005f, move.X, 5);
     }
 
     [Theory]
-    [InlineData(BellyMode.Auto, true, true, BellyMode.Bulge)]
-    [InlineData(BellyMode.Auto, false, true, BellyMode.Spine)]
-    [InlineData(BellyMode.Auto, false, false, null)]
-    [InlineData(BellyMode.Bulge, false, true, null)]
-    [InlineData(BellyMode.Spine, true, false, null)]
-    [InlineData(BellyMode.Spine, true, true, BellyMode.Spine)]
-    [InlineData(BellyMode.Bulge, true, true, BellyMode.Bulge)]
+    [InlineData(BellyMode.Auto, true, true, BellyMode.Special)]
+    [InlineData(BellyMode.Auto, false, true, BellyMode.Standard)]
+    [InlineData(BellyMode.Auto, true, false, null)]
+    [InlineData(BellyMode.Special, true, true, BellyMode.Special)]
+    [InlineData(BellyMode.Special, false, true, null)]
+    [InlineData(BellyMode.Standard, false, false, null)]
+    [InlineData(BellyMode.Standard, false, true, BellyMode.Standard)]
+    [InlineData(BellyMode.Standard, true, true, BellyMode.Standard)]
     public void SelectsOnlyRequestedBone(BellyMode mode, bool bulge, bool spine, BellyMode? expected)
         => Assert.Equal(expected, BellyShape.Select(mode, bulge, spine));
 
@@ -90,8 +90,6 @@ public class BellyShapeTests
     [Fact]
     public void GrowthIsBounded()
     {
-        Assert.Equal(Vector3.One, BellyShape.Growth(Quaternion.Identity, true, -1));
-        Assert.Equal(1.5f, BellyShape.Growth(Quaternion.Identity, true, 3).Z);
         Assert.False(BellyShape.TryApply(Base, new(float.NaN), default, out _));
         Assert.False(BellyShape.TryApply(Base, Vector3.One, new(.12f,0,0), out _));
         Assert.False(BellyShape.TryApply(Applied, new(1.5f), default, out _));

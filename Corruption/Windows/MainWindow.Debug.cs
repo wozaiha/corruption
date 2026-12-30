@@ -65,7 +65,7 @@ public sealed partial class MainWindow
         => ImGui.BeginChild(id, new Vector2(0, ImGui.GetTextLineHeightWithSpacing() * lines),
             true, ImGuiWindowFlags.AlwaysVerticalScrollbar | ImGuiWindowFlags.HorizontalScrollbar);
 
-    private static readonly string[] BellyModes = ["自动（优先腹部）", "腹部 · nf_bulge_a", "脊柱 · j_sebo_a"];
+    private static readonly string[] BellyModes = ["自动（按骨架与衣物）", "特殊 · 腹骨＋下脊柱", "普通 · 骨盆＋下脊柱"];
 
     private void DrawBellyDebug()
     {
@@ -74,7 +74,7 @@ public sealed partial class MainWindow
         var mode = (int)rig.Mode;
         ImGui.SetNextItemWidth(220 * Scale);
         if (ImGui.Combo("骨骼模式", ref mode, BellyModes, BellyModes.Length)) rig.Mode = (BellyMode)mode;
-        Theme.MutedWrapped("拖动即可预览，无需开启怀孕。关闭主窗口结束预览并恢复自动选择。强制模式会跳过衣物判断。");
+        Theme.MutedWrapped("拖动即可预览，无需开启怀孕。关闭主窗口结束预览并恢复自动选择。特殊模式需通过衣物检测，普通模式限制腰背和臀部位移。");
         if (ImGui.SmallButton("早期##belly")) belly.Preview = .25f;
         ImGui.SameLine();
         if (ImGui.SmallButton("中期##belly")) belly.Preview = .60f;
@@ -109,7 +109,31 @@ public sealed partial class MainWindow
             belly.Outfit.Reset();
             belly.Preview ??= 1;
         }
-        if (BeginLivePanel("##bellyReadings", 10)) DrawBellyReadings(belly, rig);
+        if (ImGui.Checkbox("预览对照 · 保留 SLP 原强度", ref belly.BypassPulse)) belly.Preview ??= 1;
+        if (ImGui.Checkbox("测试玩具 · 预览时允许无受方连接", ref belly.TestToy)) belly.Preview ??= 1;
+        Theme.MutedWrapped("仅预览生效。测试玩具仍需开启 Slappy 并检测到膨起。结束预览清除两项。");
+        var trace = belly.Trace;
+        if (ImGui.SmallButton("重新校准膨起##belly")) rig.Pulses.Reset("手动重新校准");
+        if (trace.Running)
+        {
+            if (ImGui.SmallButton("停止并保存##bellyTrace")) trace.Stop();
+            ImGui.SameLine();
+            Theme.MutedText($"采集中 {trace.Elapsed:0.0} / 15 秒    {trace.Count} 条");
+        }
+        else if (trace.Saving) Theme.MutedText("正在打包骨骼采样…");
+        else
+        {
+            if (ImGui.SmallButton("采集 15 秒##bellyTrace")) belly.StartTrace();
+            if (trace.FilePath is { } file)
+            {
+                ImGui.SameLine();
+                if (ImGui.SmallButton("复制 ZIP 路径")) ImGui.SetClipboardText(file);
+                Theme.MutedWrapped(file);
+            }
+            else if (trace.Message.Length > 0) Theme.MutedWrapped(trace.Message);
+        }
+        Theme.MutedWrapped("仅保存本机骨骼、补偿和连接状态，不含角色名。文件保存在插件配置目录的 Diagnostics 文件夹，不会上传。");
+        if (BeginLivePanel("##bellyReadings", 20)) DrawBellyReadings(belly, rig);
         ImGui.EndChild();
     }
 
@@ -119,16 +143,46 @@ public sealed partial class MainWindow
         if (belly.Outfit.Coverage is { } fit)
             Theme.MutedText($"跟随区域 {fit.Following}    衣物不跟随 {fit.Covered}    皮肤接缝风险 {fit.Split}");
         Theme.MutedText($"{(belly.Preview.HasValue ? "预览" : "跟随存档")}  {belly.Progress:P0}   {belly.Status}");
+        Theme.MutedText($"SLP 膨起 · {belly.PulseGate}    目标保留 {rig.Keep:P0}");
+        Theme.MutedText($"SLP 采样 · {rig.Pulses.Status}    连续补偿 {rig.Pulses.Consecutive} 帧    累计 {rig.Pulses.Total} 帧");
+        if (rig.Pulses.Sample is { Forward: > 0 } detected && rig.Sample is { } frame)
+        {
+            var net = Vector3.Distance(frame.Applied.Position, frame.Final.Position) * 1000;
+            Theme.MutedText($"腹骨 · 缩放推算前移 {detected.Forward * 1000:0.00} mm    渲染阶段总位移长度 {net:0.00} mm");
+        }
+        if (rig.Fit?.Special == true)
+        {
+            var fixedScale = rig.Pulses.BellyBaseline;
+            Theme.MutedText(fixedScale == default
+                ? $"腹骨校准 · {rig.Pulses.BellyCalibration}"
+                : $"腹骨已校准 · 固定缩放 XYZ {fixedScale.X:0.000} / {fixedScale.Y:0.000} / {fixedScale.Z:0.000}");
+        }
+        var basis = rig.Pulses.SpineBaseline;
+        if (basis != default)
+            Theme.MutedText($"下脊柱 · 固定缩放 XYZ {basis.X:0.000} / {basis.Y:0.000} / {basis.Z:0.000}");
+        var pulse = rig.Compensation;
+        Theme.MutedText(rig.ObserveOnly ? "预览对照 · 保留原强度" : pulse == default || !rig.Pending ? "未补偿 · 等待可识别的膨起"
+            : $"上一帧估算 · {(pulse.Spine ? "下脊柱" : "腹骨")}    缩放增量峰值 {Math.Max(pulse.Gain.X, Math.Max(pulse.Gain.Y, pulse.Gain.Z)):P1}    抵消前移 {pulse.Forward * (1 - rig.Keep) * 1000:0.0} mm");
         Theme.MutedText($"Hook ×{belly.Hooks}   {belly.Order}");
         Theme.MutedText($"采用 {rig.Name}（{rig.Count} 根）   应用 {rig.Frames}   恢复 {rig.Recoveries}   跳过 {rig.Skips}");
         if (rig.Bound)
-            Theme.MutedText($"腹部及髋骨 {(rig.HasBulge ? "有" : "无")}    脊柱 {(rig.HasSpine ? "有" : "无")}");
+            Theme.MutedText($"腹骨 {(rig.HasBulge ? "有" : "无")}    骨盆 {(rig.HasHip ? "有" : "无")}    脊柱 {(rig.HasSpine ? "有" : "无")}");
         if (rig.Sample is { } sample)
         {
+            var adj = rig.Adjustment;
+            var e = adj.Estimate;
+            Theme.MutedText($"基础模型预估上界（mm）  后背 {e.Back:0.00}   腰臀交界 {e.Waist:0.00}   臀部 {e.Seat:0.00}");
+            if (rig.Fit is { Special: false, Sparse: false })
+                Theme.MutedText("普通骨架 · 满期默认目标为特殊骨架中腹的 80%    后背 / 腰 / 臀上限 7 / 7 / 9 mm");
+            var limited = rig.Fit is { Special: true, MainWeights: var weights } && weights == default ? "下脊柱" : "整体";
+            Theme.MutedText($"大腿 {e.Leg:0.00}   胸部 {e.Chest:0.00}   {limited}保留 {adj.Limit:P0}   不含 SLP / C+");
+            Theme.MutedText($"{(rig.Fit?.Special == true ? "腹骨" : "骨盆")}前后缩放 +{adj.Main.Gain.Z:P1}   前移 {adj.Main.Offset.Z * 1000:0.00} mm");
+            Theme.MutedText($"下脊柱前后缩放 +{adj.Spine.Gain.Z:P1}   前移 {adj.Spine.Offset.Z * 1000:0.00} mm");
+            if (rig.Fit?.Sparse == true) Theme.MutedText("模型采样不足，采用保守参数，普通模式不移动骨盆");
             static string V(Vector3 v) => $"{v.X:0.000} / {v.Y:0.000} / {v.Z:0.000}";
             Theme.MutedText($"缩放 XYZ   读取 {V(rig.Current.Scale)}   恢复 {rig.Restored} 项");
             Theme.MutedText($"基础 {V(sample.Original.Scale)}    Corr {V(sample.Applied.Scale)}");
-            Theme.MutedText($"渲染返回 {V(sample.Final.Scale)}    Corr 位移 {Vector3.Distance(sample.Applied.Position, sample.Original.Position)*1000:0.0} mm");
+            Theme.MutedText($"渲染返回 {V(sample.Final.Scale)}    写入位移 {Vector3.Distance(sample.Applied.Position, sample.Original.Position)*1000:0.0} mm");
         }
     }
 

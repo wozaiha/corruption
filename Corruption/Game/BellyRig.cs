@@ -18,19 +18,24 @@ internal sealed unsafe class BellyRig
         public BellyFrame Frame;
     }
     private readonly List<Bone> bones = [];
-    private Quaternion rest, hipRest;
+    private Quaternion rest, hipRest, spineRest;
+    private int support = -1;
     private int hips;
     private bool dedicated;
     private BellyMode boundMode;
     private bool boundCompatible;
-    internal bool Compatible { get; set; }
+    internal BellyOutfit.Analysis? Analysis { get; set; }
+    private bool Compatible => Analysis?.Special != null;
+    internal BellyAdjustment Adjustment { get; private set; }
+    internal BellyFit? Fit => dedicated ? Analysis?.Special : Analysis?.Standard;
     internal BellyTuning Tuning { get; set; } = BellyTuning.Default;
     internal BellyMode Mode { get; set; }
     internal bool Bound => identity != default;
     internal bool HasBulge { get; private set; }
+    internal bool HasHip => hips >= 0;
     internal bool HasSpine { get; private set; }
     internal string Result { get; private set; } = "";
-    internal string Name => bones.Count == 0 ? "无" : dedicated ? "nf_bulge_a" : "j_sebo_a";
+    internal string Name => bones.Count == 0 ? "无" : dedicated ? "nf_bulge_a + j_sebo_a" : "j_kosi + j_sebo_a";
     internal int Count => bones.Count;
     internal BellyFrame? Sample => Pending ? bones[0].Frame : null;
     internal bool Pending { get; private set; }
@@ -38,11 +43,25 @@ internal sealed unsafe class BellyRig
     internal int Restored { get; private set; }
     internal BellyPose Current { get; private set; }
 
+    internal float Keep = 1;
+    internal bool ObserveOnly { get; set; }
+    internal BellyPulseTracker Pulses { get; } = new();
+    internal BellyPulse Compensation => Pulses.Current;
+    private Quaternion facing;
+#if DEBUG
+    internal bool Tracing;
+    internal Quaternion TraceFacing => facing;
+    internal BellyTrace.Bone? TraceMain, TraceSpine;
+#endif
+    internal void ResetPulse() => Pulses.Reset("暂停或骨架变更");
+
     internal void Clear()
     {
+        ResetPulse();
         identity = default;
         HasBulge = HasSpine = false;
         bones.Clear();
+        support = -1;
         Pending = false;
         Restored = 0;
     }
@@ -102,21 +121,23 @@ internal sealed unsafe class BellyRig
                 case "j_sebo_a": spine = i; break;
             }
         }
-        HasBulge = belly >= 0 && hips >= 0;
+        HasBulge = belly >= 0;
         HasSpine = spine >= 0;
-        var selected = BellyShape.Select(Mode, HasBulge && (Mode != BellyMode.Auto || Compatible), HasSpine);
+        var selected = BellyShape.Select(Mode, HasBulge && Compatible, HasSpine && HasHip);
         if (selected == null) return;
-        dedicated = selected == BellyMode.Bulge;
-        int root = dedicated ? belly : spine;
-        rest = Rest(rig, root);
-        if (!(rest.LengthSquared() > .99f)) return;
-        if (hips >= 0)
-        {
-            hipRest = Rest(rig, hips);
-            if (!(hipRest.LengthSquared() > .99f)) return;
-        }
+        dedicated = selected == BellyMode.Special;
+        spineRest = Rest(rig, spine);
+        hipRest = Rest(rig, hips);
+        support = spine;
+        int root = dedicated ? belly : hips;
+        rest = dedicated ? Rest(rig, belly) : hipRest;
+        if (!(rest.LengthSquared() > .99f && hipRest.LengthSquared() > .99f && spineRest.LengthSquared() > .99f)) return;
         bones.Add(new(root));
-        if (!dedicated) return;
+        if (!dedicated)
+        {
+            bones.Add(new(spine));
+            return;
+        }
         // Some garments use child copies of the bulge bone. Never propagate the spine fallback.
         for (var i = root + 1; i < count; i++)
         {
@@ -125,6 +146,14 @@ internal sealed unsafe class BellyRig
             if (bones.Count >= 32) { bones.Clear(); return; }
             bones.Add(new(i));
         }
+        // Append after collecting clothing copies so we never propagate to the torso tree.
+        bones.Add(new(support));
+    }
+
+    private static Quaternion Facing(hkaPose* pose, int index, Quaternion reference)
+    {
+        var q = pose->ModelPose[index].Rotation;
+        return Quaternion.Normalize(new Quaternion(q.X,q.Y,q.Z,q.W) * Quaternion.Inverse(reference));
     }
 
     private static BellyPose Read(hkaPose* pose, int index)
@@ -147,7 +176,7 @@ internal sealed unsafe class BellyRig
 
     internal bool Apply(nint player, float progress)
     {
-        if (boundMode != Mode || (Mode == BellyMode.Auto && boundCompatible != Compatible))
+        if (boundMode != Mode || (Mode != BellyMode.Standard && boundCompatible != Compatible))
         {
             if (Pending) Restore(player);
             if (Pending) return Skip("等待旧骨骼可恢复");
@@ -158,20 +187,14 @@ internal sealed unsafe class BellyRig
         var pose = Resolve(player, true);
         if (pose == null) return Skip(identity == default || bones.Count != 0
             ? "等待骨架同步"
-            : Mode switch
-            {
-                BellyMode.Bulge => "缺少 nf_bulge_a 或 j_kosi，未回退",
-                BellyMode.Spine => "缺少 j_sebo_a，未回退",
-                _ => "没有可用的腹部骨骼",
-            });
-        var growth = BellyShape.Growth(rest, dedicated, progress, Tuning.Size);
-        var move = Vector3.Zero;
-        if (hips >= 0)
-        {
-            var q = pose->ModelPose[hips].Rotation;
-            var facing = Quaternion.Normalize(new Quaternion(q.X,q.Y,q.Z,q.W) * Quaternion.Inverse(hipRest));
-            move = BellyShape.Offset(facing, progress, dedicated, Tuning);
-        }
+            : Mode == BellyMode.Special && !Compatible ? "特殊模式需要腹骨且衣物检测通过"
+            : "缺少所需骨骼或参考姿势");
+        if (Fit is not { } fit) return Skip("等待体型检测");
+        Adjustment = fit.Adjust(progress, Tuning);
+        facing = Facing(pose, hips, hipRest);
+        var (growth, move) = Adjustment.Main.Transform(rest, facing);
+        Pulses.Begin(Environment.TickCount64, Keep, ObserveOnly);
+        var spineChange = Adjustment.Spine.Transform(spineRest, Facing(pose, support, spineRest));
         Current = Read(pose, bones[0].Index);
         Restored = 0;
         // Validate the entire set before committing any change.
@@ -180,6 +203,9 @@ internal sealed unsafe class BellyRig
         {
             var bone = bones[i];
             var start = Read(pose, bone.Index);
+#if DEBUG
+            var raw = start;
+#endif
             if (!start.Valid) return Skip("姿势异常");
             if (Pending)
             {
@@ -188,14 +214,42 @@ internal sealed unsafe class BellyRig
                 if (!bone.Frame.Plausible(start))
                     return Skip("缩放来源不明，等待骨骼刷新");
             }
-            if (!BellyShape.TryApply(start, growth, move, out var applied)) return Skip("超出安全范围");
+            var (scale, offset) = bone.Index == support
+                ? spineChange
+                : (growth, move);
+            if (!BellyShape.TryApply(start, scale, offset, out var applied)) return Skip("超出安全范围");
+#if DEBUG
+            var unadjusted = applied;
+#endif
+            if (Compensation != default && (bone.Index == support ? Compensation.Spine : dedicated && !Compensation.Spine))
+            {
+                var adjusted = Compensation.Compensate(applied, facing, Keep);
+                if (!adjusted.Valid) return Skip("膨起补偿异常");
+                applied = adjusted;
+            }
+#if DEBUG
+            if (Tracing && (i == 0 || bone.Index == support))
+            {
+                var trace = new BellyTrace.Bone(raw, start, unadjusted, applied, null, null, i == 0 ? rest : spineRest);
+                if (i == 0) TraceMain = trace;
+                else TraceSpine = trace;
+            }
+#endif
             next[i] = new(start, applied, applied);
         }
         for (int i = 0; i < bones.Count; i++)
         {
             bones[i].Frame = next[i];
-            Write(pose, bones[i].Index, next[i].Applied);
+            if (next[i].Applied != Read(pose, bones[i].Index))
+                Write(pose, bones[i].Index, next[i].Applied);
         }
+#if DEBUG
+        if (Tracing)
+        {
+            if (TraceMain is { } main) TraceMain = main with { Readback = Read(pose, bones[0].Index) };
+            if (TraceSpine is { } spine) TraceSpine = spine with { Readback = Read(pose, support) };
+        }
+#endif
         Pending = true;
         Frames++;
         if (Restored > 0) Recoveries++;
@@ -206,6 +260,7 @@ internal sealed unsafe class BellyRig
     private bool Skip(string reason)
     {
         Result = reason;
+        ResetPulse();
         Skips++;
         return false;
     }
@@ -213,12 +268,27 @@ internal sealed unsafe class BellyRig
     internal void Capture(nint player)
     {
         var pose = Resolve(player, false);
-        if (pose == null) return;
-        foreach (var bone in bones)
+        BellyFrame? belly = null, spine = null;
+        if (pose != null)
         {
-            var final = Read(pose, bone.Index);
-            if (final.Valid) bone.Frame = bone.Frame with { Final = final };
+            foreach (var bone in bones)
+            {
+                var final = Read(pose, bone.Index);
+#if DEBUG
+                if (Tracing)
+                {
+                    if (bone == bones[0] && TraceMain is { } m) TraceMain = m with { Returned = final };
+                    if (bone.Index == support && TraceSpine is { } sp) TraceSpine = sp with { Returned = final };
+                }
+#endif
+                if (!final.Valid) continue;
+                bone.Frame = bone.Frame with { Final = final };
+                if (dedicated && bone == bones[0]) belly = bone.Frame;
+                if (bone.Index == support) spine = bone.Frame;
+            }
         }
+        if ((Keep < 1 || ObserveOnly) && Pending)
+            Pulses.Record(Environment.TickCount64, belly, rest, facing, spine, spineRest);
     }
 
     internal void Restore(nint player)

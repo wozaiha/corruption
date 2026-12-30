@@ -261,7 +261,7 @@ public sealed partial class MainWindow
                 finished = true;
             }
             if (finished) settings.Save();
-            Theme.MutedWrapped("100% 为原试用版的足月大小。自动检查皮肤与衣物，不兼容时使用脊柱，方向调整幅度较小。");
+            Theme.MutedWrapped("根据皮肤与衣物选择腹骨或骨盆，配合下脊柱。普通骨架的方向变化较小，实际尺寸受腰背和臀部保护限制。识别到 Slappy 受方腹部膨起时，随孕期逐渐减弱，足月目标保留 30%。");
             ImGui.PopID();
         }
         ImGui.TextColored(Theme.Pink, "孕肚");

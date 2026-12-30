@@ -318,7 +318,9 @@ public sealed class SceneService : IDisposable, IEngineHost
         detectDps |= DebugSlappyRequested;
         DebugSlappyRequested = false;
 #endif
-        var links = slappy.Read(me.ObjectIndex, detectDps, settings.SlappyCumOnClimax, out var speed, out var status);
+        var links = slappy.Read(me.ObjectIndex, detectDps || Belly.Progress > 0, settings.SlappyCumOnClimax, out var speed, out var status);
+        Belly.ObserveSlappy(links?.ReceivingBelly == true, slappy.Available);
+        if (!detectDps) links = null;
         var dpsLoss = engine.TrackingDps && acts.File.CountSlappyDps ? slappy.ReadLoss : SignalLoss.None;
         loss = engine.TrackedPartner is null ? dpsLoss : SignalLoss.None;
         // Display links independently of Corr's tag, range and reward checks.

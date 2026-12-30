@@ -58,22 +58,101 @@ public class BellyCoverageTests
         Assert.Equal(original, System.Text.Json.JsonSerializer.Deserialize<BellyTuning>(json));
     }
 
-    [Fact]
-    public void SizeAndDirectionAreIndependentOfProgress()
+    private static BellyFit Sample(bool special, float rear = -.05f)
     {
-        var q = Quaternion.Identity;
-        Assert.Equal(Vector3.One, BellyShape.Growth(q, true, 1, 0));
-        Assert.Equal(1.75f, BellyShape.Growth(q, true, 1, 1.5f).Z);
-        Assert.Equal(Vector3.Zero, BellyShape.Offset(q, 1, false, BellyTuning.Default));
-        foreach (var dedicated in new[] { true, false })
+        var joint = new BellyJoint(new(0, 1.037f, 0), Quaternion.Identity);
+        var fitter = new BellyFitter(joint, joint, joint);
+        for (int i = 0; i < 12; i++)
         {
-            var right = BellyShape.Offset(q, 1, dedicated, new(1.5f, 45, 45));
-            var left = BellyShape.Offset(q, 1, dedicated, new(1.5f, -45, -45));
-            Assert.True(right.Y > 0 && left.Y < 0);
-            Assert.True(right.X > 0 && left.X < 0);
-            Assert.True(BellyShape.TryApply(new(Vector3.One, Vector3.Zero),
-                BellyShape.Growth(q, dedicated, 1, 1.5f), right, out _));
+            fitter.Add(new(i * .005f, 1.10f, rear), .6f, .15f, 0);
+            fitter.Add(new(i * .005f, .92f, -.11f), 0, .8f, 0);
+            fitter.Add(new(i * .005f, 1.22f, .11f), .09f, 0, 0);
         }
+        return fitter.Fit(special);
+    }
+
+    [Fact]
+    public void SpecialSpineCompensatesAtActualBackDepth()
+    {
+        var a = Sample(true);
+        var b = Sample(true, -.06f);
+        Assert.Equal(.05f * a.Spine.Gain.Z, a.Spine.Offset.Z, 5);
+        Assert.True(a.Spine.Offset.Z < b.Spine.Offset.Z);
+        Assert.True(a.Peaks.Back < .001f);
+        Assert.Equal(0, a.Peaks.Seat);
+        Assert.Equal(.074f, a.Main.Offset.Z);
+    }
+
+    [Fact]
+    public void SpineCapDoesNotSuppressIsolatedBelly()
+    {
+        var fit = Sample(true) with { Peaks = new(0, 0, 0, 0, 3) };
+        var large = fit.Adjust(1, new(1.5f, 0, 0));
+        Assert.Equal(3, large.Estimate.Chest, 5);
+        Assert.Equal(.074f * 1.5f, large.Main.Offset.Z, 5);
+        Assert.Equal(fit.Spine.Gain.Z, large.Spine.Gain.Z, 5);
+    }
+
+    [Fact]
+    public void StandardTargetsEightyPercentOfDedicatedProjection()
+    {
+        var joint = new BellyJoint(new(0, 1.037f, 0), Quaternion.Identity);
+        var fitter = new BellyFitter(joint, joint, null);
+        for (int i = 0; i < 12; i++)
+        {
+            var x = i * .003f;
+            fitter.Add(new(x, 1.10f, -.05f), .6f, .15f, 0);
+            fitter.Add(new(x, .92f, -.10f), 0, .8f, 0);
+            fitter.Add(new(x, 1.03f, .10f), .4f, .6f, 0);
+        }
+        var fit = fitter.Fit(false);
+        var a = fit.Adjust(1, BellyTuning.Default);
+        float Forward(BellyChange c) => .10f * c.Gain.Z + c.Offset.Z;
+        Assert.Equal(.032f, .4f * Forward(a.Spine) + .6f * Forward(a.Main), 5);
+        Assert.InRange(a.Estimate.StandardRatio, 0, 1.00001f);
+    }
+
+    [Fact]
+    public void MissingSeatSamplesDisablePelvisMotion()
+    {
+        var joint = new BellyJoint(new(0, 1.037f, 0), Quaternion.Identity);
+        var fit = new BellyFitter(joint, joint, null).Fit(false);
+        Assert.True(fit.Sparse);
+        Assert.Equal(default, fit.Main);
+        Assert.True(fit.Spine.Gain.Z > 0);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void LimitsAndRestorationAtAllStages(bool special)
+    {
+        var fit = Sample(special);
+        Assert.False(fit.Sparse);
+        Assert.True(fit.Main.Gain.Z > 0);
+        Assert.Equal(default, fit.Adjust(0, BellyTuning.Default).Main);
+        Assert.Equal(default, fit.Adjust(1, new(0,0,0)).Spine);
+        foreach (var stage in new[] { .25f, .6f, 1f })
+        foreach (var angle in new[] { -45f, 0, 45f })
+        {
+            var applied = fit.Adjust(stage, new(1.5f, angle, angle));
+            Assert.InRange(special ? applied.Estimate.Ratio : applied.Estimate.StandardRatio, 0, 1.00001f);
+            Assert.Equal(MathF.Sign(angle), MathF.Sign(applied.Main.Offset.X));
+            foreach (var change in new[] { applied.Main, applied.Spine })
+            {
+                var (scale, move) = change.Transform(Quaternion.Identity, Quaternion.Identity);
+                var start = new BellyPose(Vector3.One, Vector3.UnitY);
+                Assert.True(BellyShape.TryApply(start, scale, move, out var end));
+                var final = end with { Scale = end.Scale * 1.2f };
+                var restored = new BellyFrame(start, end, final).Recover(end, out _);
+                Assert.Equal(start, restored);
+            }
+        }
+    }
+
+    [Fact]
+    public void InvalidSettingsAreClamped()
+    {
         Assert.Equal(new BellyTuning(1.5f, 45, -45), new BellyTuning(20, 90, -90).Clamped());
         Assert.Equal(BellyTuning.Default, new BellyTuning(float.NaN, float.NaN, float.NaN).Clamped());
     }
