@@ -16,6 +16,13 @@ public sealed class SceneTicker
     public DateTime? NextReward(double tickSeconds)
         => lastReward?.AddSeconds(1) ?? windowStart?.AddSeconds(tickSeconds);
 
+    // Move both clocks together so neither XP nor full-tick rewards include the missed interval.
+    internal void Skip(TimeSpan gap)
+    {
+        windowStart += gap;
+        lastReward += gap;
+    }
+
     public void Reset()
     {
         windowStart = lastReward = null;

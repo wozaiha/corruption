@@ -140,11 +140,21 @@ public sealed partial class MainWindow
             : SceneCheck.Describe(engine.Status.Failure);
         Theme.Pill(result, counting ? Theme.Good : Theme.Warning);
         Theme.NextPill(settings.SlappyCumOnClimax ? "高潮联动开启" : "高潮联动关闭", Theme.VioletSoft);
+        var retryReason = engine.Retrying switch
+        {
+            SignalLoss.EmptyPairs => "Live.Pairs 为空",
+            SignalLoss.SlappyError => "Slappy IPC 异常",
+            SignalLoss.PartnerTag => "搭档 Corr 标签缺失",
+            _ => null,
+        };
+        var retry = retryReason is null ? $"最近重试　{engine.LastRetry}"
+            : $"重试中　{retryReason}　{engine.TrackedPartner ?? "单人"}　连续 {engine.RetrySamples} 次　剩余 {engine.RetrySecondsLeft(now):0.0} 秒　收益暂停，不补发";
+        Theme.MutedWrapped(retry);
         Theme.MutedWrapped(scene.DebugSlappyStatus);
         var ipc = scene.DebugSlappyIpc;
         Theme.MutedWrapped(ipc.Report);
         if (ImGui.SmallButton("复制 SLP 诊断"))
-            ImGui.SetClipboardText($"{scene.DebugSlappyStatus}\n{ipc.Report}\n最近连接变化\n{ipc.History}");
+            ImGui.SetClipboardText($"{scene.DebugSlappyStatus}\n{retry}\n{ipc.Report}\n最近连接变化\n{ipc.History}");
         ImGui.SameLine();
         if (ImGui.TreeNode("最近连接变化"))
         {

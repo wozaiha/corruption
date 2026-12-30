@@ -113,7 +113,7 @@ public sealed partial class MainWindow
             if (status.State == SceneState.Earning) DrawBonuses(engine);
             if (status.State == SceneState.Waiting && status.Failure == SceneFailure.SoloBudgetSpent)
                 Theme.MutedWrapped("如果使用 Corruption 的伴侣正在进行动作，仍可建立场景并获得完整收益。");
-            if (status.State == SceneState.Waiting && ImGui.TreeNode("场景条件"))
+            if (status.State == SceneState.Waiting && status.Failure != SceneFailure.Reconnecting && ImGui.TreeNode("场景条件"))
             {
                 DrawConditions(status);
                 ImGui.TreePop();

@@ -108,7 +108,7 @@ public readonly record struct SceneSample(ActEntry? OwnAct, PoseKey? OwnPose, Ve
     int LayersWorn = 0, string? SelfKey = null, ActEntry? Excluded = null, IReadOnlyDictionary<string, int>? Stages = null,
     IReadOnlyCollection<string>? Blocked = null, IReadOnlyDictionary<string, int>? PartSizes = null,
     IReadOnlyDictionary<string, int>? Creampies = null, Exclusion Exclusion = Exclusion.None,
-    ContactState Contact = default, SlappyScene? Slappy = null);
+    ContactState Contact = default, SlappyScene? Slappy = null, SignalLoss Loss = SignalLoss.None);
 
 public enum SceneState { Idle, Waiting, Earning, Paused }
 
@@ -398,6 +398,12 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             }, balance.SceneRangeYalms);
             CountingSlappyDps = failure == SceneFailure.None;
         }
+        var holding = HoldWindow(now, sample, nearest, failure, isSolo);
+        if (holding)
+        {
+            failure = SceneFailure.Reconnecting;
+            nearest = null;
+        }
         nearestInRange = nearest is { } n && n.Distance <= balance.SceneRangeYalms ? n.Player : null;
 
         verified = failure == SceneFailure.None;
@@ -460,16 +466,19 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         var fatigue = verified && !ItemBook.NoFatigue(save, now)
             ? Progression.Fatigue(now - fatigueStart, balance, ModifierBook.For(save).FatigueGraceMinutes)
             : 1.0;
-        var fullTick = ticker.Sample(now, verified, solo ? SoloRules.TickerKey : partner?.Key, act?.Key, balance.TickSeconds);
-        if (!verified || ticker.Started)
+        if (!holding)
         {
-            contactTally.Reset();
-            tickXpSoFar = LastRewardXp = 0;
-            LastRhythmFactor = 1;
+            var fullTick = ticker.Sample(now, verified, solo ? SoloRules.TickerKey : partner?.Key, act?.Key, balance.TickSeconds);
+            if (!verified || ticker.Started)
+            {
+                contactTally.Reset();
+                tickXpSoFar = LastRewardXp = 0;
+                LastRhythmFactor = 1;
+            }
+            if (verified && !solo) contactTally.Add(sample.Contact);
+            if (ticker.RewardSeconds > 0 || fullTick)
+                AwardProgress(now, act!, partner, fatigue, halfDps, fullTick);
         }
-        if (verified && !solo) contactTally.Add(sample.Contact);
-        if (ticker.RewardSeconds > 0 || fullTick)
-            AwardProgress(now, act!, partner, fatigue, halfDps, fullTick);
 
         if (dirty && (now - lastSave).TotalSeconds >= balance.SaveIntervalSeconds)
         {
@@ -1924,6 +1933,8 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
 
     private void ResetTick()
     {
+        EndRetry("已重置计时");
+        source = null;
         ticker.Reset();
         contactTally.Reset();
         tickXpSoFar = LastRewardXp = 0;

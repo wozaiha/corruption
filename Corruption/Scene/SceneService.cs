@@ -168,7 +168,7 @@ public sealed class SceneService : IDisposable, IEngineHost
 #if DEBUG
             DebugDetectedAct = act?.DisplayName;
 #endif
-            var labelled = ReadNearby(me, out var slappyPartner);
+            var labelled = ReadNearby(me, engine, out var slappyPartner, out var loss);
             Nearby = labelled.Select(l => l.Player).ToList();
             var self = $"{me.Name.TextValue}@{me.HomeWorld.Value.Name.ExtractText()}";
             engine.LayerOnPartnerClimax = settings.LayerOnPartnerClimax;
@@ -178,7 +178,7 @@ public sealed class SceneService : IDisposable, IEngineHost
             engine.Sample(now, new SceneSample(act, pose, me.Position, Nearby, CountWatchers(me, engine.Status.Partner),
                 cummy.LayerCount, self, detector.Excluded,
                 cummy.HasV5 ? cummy.Stages : null, cummy.HasV5 ? cummy.Blocked : null, cummy.HasV5 ? cummy.PartSizes : null,
-                cummy.HasV6 ? cummy.Creampies : null, PoseReader.ExclusionOf(me), contact.State, acts.File.CountSlappyDps ? slappyPartner : null));
+                cummy.HasV6 ? cummy.Creampies : null, PoseReader.ExclusionOf(me), contact.State, acts.File.CountSlappyDps ? slappyPartner : null, loss));
             if (engine.CountingSlappyDps) DpsAnimation = detector.DpsAnimation(now);
             if (settings.SlappyCumOnClimax && slappyPartner is { } link && engine.IsVerified
                 && (engine.IsSolo ? link.Partner is null : link.Partner is { } target && target.Player.Key == engine.Status.Partner?.Key && !target.Tag.Paused))
@@ -300,7 +300,8 @@ public sealed class SceneService : IDisposable, IEngineHost
     /// Every nearby player with a Corruption tag, except those Corruption leaves out: everything that looks at who's
     /// nearby starts here, so nothing further on has to check again. Reading a tag only touches this client's SimpleHeels, so it costs no
     /// traffic. Tags are limited to what's close enough to matter.
-    private List<(uint EntityId, VisiblePlayer Player)> ReadNearby(IPlayerCharacter me, out SlappyScene? slappyPartner)
+    private List<(uint EntityId, VisiblePlayer Player)> ReadNearby(IPlayerCharacter me, SceneEngine engine,
+        out SlappyScene? slappyPartner, out SignalLoss loss)
     {
         slappyPartner = null;
         slappyTargets.Clear();
@@ -314,6 +315,8 @@ public sealed class SceneService : IDisposable, IEngineHost
         DebugSlappyRequested = false;
 #endif
         var links = slappy.Read(me.ObjectIndex, detectDps, settings.SlappyCumOnClimax, out var speed, out var status);
+        var dpsLoss = engine.TrackingDps && acts.File.CountSlappyDps ? slappy.ReadLoss : SignalLoss.None;
+        loss = engine.TrackedPartner is null ? dpsLoss : SignalLoss.None;
         // Display links independently of Corr's tag, range and reward checks.
         if (useSlappy && links is { SelfLinked: true })
             foreach (var spot in links.SelfSpots)
@@ -329,6 +332,15 @@ public sealed class SceneService : IDisposable, IEngineHost
                     displayLinks.Add((pc.EntityId, link.Direction(pc.Name.TextValue), link));
             if (distance > TagReadRangeYalms) continue;
             var presence = heels.Read(pc.ObjectIndex);
+            // Only tolerate a missing read for the same character still present and in range.
+            if (engine.TrackedPartner is { } expected && distance <= balance.SceneRangeYalms
+                && presence?.Paused != true && PoseReader.ExclusionOf(pc) == Exclusion.None
+                && expected == $"{pc.Name.TextValue}@{pc.HomeWorld.Value.Name.ExtractText()}")
+            {
+                loss = dpsLoss;
+                if (presence is null && (!engine.TrackingDps || (acts.File.CountSlappyDps && targets != null)))
+                    loss = SignalLoss.PartnerTag;
+            }
 #if DEBUG
             if (targets is not null)
             {

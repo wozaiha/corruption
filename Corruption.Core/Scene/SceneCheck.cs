@@ -4,7 +4,7 @@ namespace Corruption.Core;
 public enum SceneFailure
 {
     None, NeedsSetup, Paused, Hidden, NoKnownAct, NoPartner, PartnerTooFar, NoPartnerDeclaration, PartnerEmoteMismatch, ExcludedAct,
-    SoloBudgetSpent, Lalafell,
+    SoloBudgetSpent, Lalafell, Reconnecting,
 }
 
 /// What the check needs, all as plain values. Declared and Observed belong to the nearest loaded partner.
@@ -65,6 +65,7 @@ public static class SceneCheck
 
     public static string Describe(SceneFailure failure) => failure switch
     {
+        SceneFailure.Reconnecting => "连接中断，正在重试，收益已暂停",
         SceneFailure.None => "收益中",
         SceneFailure.NeedsSetup => "请在 /corr 中完成资料设置",
         SceneFailure.Paused => "已暂停",

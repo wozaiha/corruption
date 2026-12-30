@@ -24,6 +24,7 @@ internal sealed class SlappyIpc
     private readonly ICallGateSubscriber<int, bool> press =
         Plugin.PluginInterface.GetIpcSubscriber<int, bool>("GrabbySlappy.Heart.Press");
 
+    public SignalLoss ReadLoss { get; private set; }
     public int? HeartState { get; private set; }
     public string LastPress { get; private set; } = "尚未请求";
 
@@ -72,6 +73,7 @@ internal sealed class SlappyIpc
 
     public SlappyDps? Read(int self, bool detect, bool syncClimax, out float rate, out string status)
     {
+        ReadLoss = SignalLoss.None;
         HeartState = null;
         rate = 0;
         status = "未检测";
@@ -103,7 +105,12 @@ internal sealed class SlappyIpc
             if (!pairs.HasFunction) return null;
             raw = pairs.InvokeFunc();
             status = "Dps.Live.Pairs 返回 null";
-            if (raw == null) return null;
+            if (raw == null)
+            {
+                ReadLoss = SignalLoss.SlappyError;
+                return null;
+            }
+            if (raw.Count == 0) ReadLoss = SignalLoss.EmptyPairs;
             links = SlappyDps.Read(raw, self);
             status = raw.Count == 0 ? "Slappy 返回空连接列表" : $"有 {raw.Count} 条记录，但没有匹配本机的有效连接";
             if (!links.SelfLinked && links.Partners.Count == 0) return null;
@@ -117,6 +124,7 @@ internal sealed class SlappyIpc
         }
         catch (Exception ex)
         {
+            ReadLoss = SignalLoss.SlappyError;
             status = $"读取 Slappy {gate} 失败（{ex.GetType().Name}）";
             return null;
         }
