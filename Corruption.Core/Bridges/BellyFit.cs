@@ -28,19 +28,27 @@ public readonly record struct BellyEstimate(float Back, float Waist, float Seat,
             Chest * amount + weights.Chest * extra);
 }
 
-public readonly record struct BellyAdjustment(BellyChange Main, BellyChange Spine, BellyEstimate Estimate, float Limit);
+public readonly record struct BellyAdjustment(BellyChange Main, BellyChange Spine, BellyEstimate Estimate, float Limit)
+{
+    public float Lower { get; init; }
+    public float Retained { get; init; } = 1;
+}
 
 public sealed record BellyFit(bool Special, BellyChange Main, BellyChange Spine, BellyEstimate Peaks,
     BellyEstimate MainWeights, bool Sparse)
 {
-    public BellyAdjustment Adjust(float progress, BellyTuning tuning)
+    internal BellyCurve? Curve { get; init; }
+    public BellyProfile Profile => Curve?.Profile ?? BellyProfile.Generic;
+
+    public BellyAdjustment Adjust(float progress, BellyTuning tuning, bool bypassRue = false)
     {
-        var t = Math.Clamp(progress, 0, 1);
+        var t = float.IsFinite(progress) ? Math.Clamp(progress, 0, 1) : 0;
         var safe = tuning.Clamped();
         var amount = t * (.35f + .65f * t) * safe.Size;
         // The pelvis also carries the seat. Keep most of its compensation aligned with the body.
         float radians = MathF.PI / 180 * (Special ? 1 : .15f);
         var turn = Quaternion.CreateFromYawPitchRoll(safe.Yaw * radians, -safe.Pitch * radians, 0);
+        if (Curve != null) return Curve.Adjust(t, safe, turn, MainWeights, bypassRue);
         var move = Vector3.Transform(Main.Offset, turn);
         float extra = Vector3.Distance(move, Main.Offset) * 1000;
         // Dedicated belly weights usually never touch the protected regions. In that case
@@ -64,7 +72,7 @@ public sealed record BellyFit(bool Special, BellyChange Main, BellyChange Spine,
 public sealed class BellyFitter(BellyJoint hip, BellyJoint spine, BellyJoint? bulge)
 {
     private enum Area { Back, Waist, Seat, Leg, Chest }
-    private readonly record struct Point(Area Area, Vector3 Spine, Vector3 Hip, Vector3 Bulge, float S, float H, float B);
+    private readonly record struct Point(Area Area, Vector3 Spine, Vector3 Hip, Vector3 Bulge, float S, float H, float B, float Lower, Vector3 Vertical);
     private readonly List<Point> points = [];
     // Mean forward displacement per abdominal band, linear in the two gains and shifts.
     private readonly Vector4[] front = new Vector4[3];
@@ -75,9 +83,13 @@ public sealed class BellyFitter(BellyJoint hip, BellyJoint spine, BellyJoint? bu
     private readonly float height = Math.Clamp(hip.Origin.Y / 1.037f, .65f, 1.45f);
     private static readonly Vector3 BulgeGain = new(.49f, .46f, .38f);
 
-    public void Add(Vector3 vertex, float s, float h, float b)
+    private readonly float[] depth = new float[3];
+    private readonly int[] skinCount = new int[3];
+    private float maxBulge, maxLower;
+
+    public void Add(Vector3 vertex, float s, float h, float b, float lower = 0, bool skin = false)
     {
-        if (s + h + b <= 0 || !float.IsFinite(s + h + b + vertex.LengthSquared())) return;
+        if (s + h + b + lower <= 0 || !float.IsFinite(s + h + b + lower + vertex.LengthSquared())) return;
         var p = (vertex - hip.Origin) / height;
         var x = Math.Abs(p.X);
         if (x > .17f || p.Y is < -.302f or > .293f) return;
@@ -89,12 +101,22 @@ public sealed class BellyFitter(BellyJoint hip, BellyJoint spine, BellyJoint? bu
             int band = p.Y <= -.037f ? 0 : p.Y <= .028f ? 1 : 2;
             front[band] += new Vector4(h * hip.Forward(vertex).Z, h, s * spine.Forward(vertex).Z, s);
             samples[band]++;
+            if (skin)
+            {
+                depth[band] = Math.Max(depth[band], p.Z);
+                skinCount[band]++;
+                maxBulge = Math.Max(maxBulge, b);
+                maxLower = Math.Max(maxLower, lower);
+            }
         }
         if (!rearPoint && !leg && !chest) return;
         var upper = spine.Forward(vertex);
         var local = bulge is { } joint ? Vector3.Transform(Vector3.Transform(vertex - joint.Origin,
             Quaternion.Inverse(joint.Rest)) * BellyShape.Axes(joint.Rest, BulgeGain), joint.Rest) : Vector3.Zero;
-        var point = new Point(default, upper, hip.Forward(vertex), local, s, h, b);
+        var vertical = b > 0 && bulge is { } root
+            ? Vector3.Transform(Vector3.Transform(vertex - root.Origin, Quaternion.Inverse(root.Rest))
+                * BellyShape.Axes(root.Rest, Vector3.UnitY), root.Rest) : default;
+        var point = new Point(default, upper, hip.Forward(vertex), local, s, h, b, lower, vertical);
         if (rearPoint && p.Y is >= -.257f and < .253f)
         {
             var region = p.Y >= .008f ? Area.Back : p.Y >= -.052f ? Area.Waist : Area.Seat;
@@ -111,7 +133,7 @@ public sealed class BellyFitter(BellyJoint hip, BellyJoint spine, BellyJoint? bu
         if (chest) points.Add(point with { Area = Area.Chest });
     }
 
-    private BellyEstimate Measure(bool special, BellyChange main, BellyChange support, bool weights = false)
+    private BellyEstimate Measure(bool special, BellyChange main, BellyChange support, bool weights = false, float lower = 0)
     {
         Span<float> peaks = stackalloc float[5];
         peaks.Clear();
@@ -119,7 +141,10 @@ public sealed class BellyFitter(BellyJoint hip, BellyJoint spine, BellyJoint? bu
         {
             var w = special ? p.B : p.H;
             // Sum lengths rather than vectors so turning the hips against the spine cannot hide a peak.
-            float value = weights ? w : 1000 * (w * ((special ? p.Bulge : p.Hip * main.Gain.Z) + main.Offset).Length()
+            var delta = special
+                ? p.Bulge * (main.Gain.X / BulgeGain.X) + p.Vertical * (main.Gain.Y - BulgeGain.Y * (main.Gain.X / BulgeGain.X))
+                : p.Hip * main.Gain.Z;
+            float value = weights ? w : 1000 * (p.Lower * lower + w * (delta + main.Offset).Length()
                 + p.S * (p.Spine * support.Gain.Z + support.Offset).Length());
             int i = (int)p.Area;
             peaks[i] = Math.Max(peaks[i], value);
@@ -127,7 +152,39 @@ public sealed class BellyFitter(BellyJoint hip, BellyJoint spine, BellyJoint? bu
         return new(peaks[0], peaks[1], peaks[2], peaks[3], peaks[4]);
     }
 
-    public BellyFit Fit(bool special)
+    // Skin only: clothing can enlarge the visible envelope. Skeleton names alone
+    // are shared by many bodies, including ones with no abdominal weights at all.
+    public BellyProfile Identify(bool special, bool lowerCompatible)
+    {
+        if (backCount < 8 || (!special && seatCount < 8) || skinCount.Any(n => n < 8))
+            return BellyProfile.Generic;
+        var (low, mid, high) = (depth[0], depth[1], depth[2]);
+        if (special && bulge != null && maxBulge is > .22f and < .50f)
+        {
+            if (mid is > .105f and < .114f && high > .104f) return BellyProfile.Eve;
+            if (mid is > .098f and < .105f && high < .104f) return BellyProfile.Belly04;
+        }
+        if (!special && maxLower is > .04f and < .15f && lowerCompatible && mid is > .111f and < .123f)
+            return BellyProfile.Rue;
+        if (!special && maxLower == 0 && maxBulge == 0 && mid is > .098f and < .105f)
+        {
+            if (low is > .0995f and < .104f && high < .101f) return BellyProfile.Yab;
+            if (low is > .094f and < .0995f && high > .100f) return BellyProfile.Neo;
+        }
+        return BellyProfile.Generic;
+    }
+
+    public BellyFit Fit(bool special, bool lowerCompatible = false)
+    {
+        var profile = Identify(special, lowerCompatible);
+        if (profile == BellyProfile.Generic) return Generic(special);
+        var curve = new BellyCurve(profile, height, (m,s,y) => Measure(special,m,s,false,y));
+        var weights = Measure(special, default, default, true);
+        var full = curve.Adjust(1, BellyTuning.Default, Quaternion.Identity, weights, false);
+        return new(special, full.Main, full.Spine, full.Estimate, weights, false) { Curve = curve };
+    }
+
+    private BellyFit Generic(bool special)
     {
         bool sparse = backCount < 8 || (!special && seatCount < 8);
         var weights = Measure(special, default, default, true);

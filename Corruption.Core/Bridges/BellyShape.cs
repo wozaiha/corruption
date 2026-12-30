@@ -28,7 +28,10 @@ public readonly record struct BellyFrame(BellyPose Original, BellyPose Applied, 
         restored = 0;
         for (var i = 0; i < 3; i++)
         {
-            if (Original.Scale[i] == Applied.Scale[i] || Near(scale[i], Original.Scale[i])) continue;
+            // Early growth can be smaller than the tolerance. Recover an exact write
+            // even then, or a frozen pose accumulates it once per frame.
+            if (Original.Scale[i] == Applied.Scale[i]) continue;
+            if (scale[i] != Applied.Scale[i] && Near(scale[i], Original.Scale[i])) continue;
             if (!Near(scale[i], Applied.Scale[i]) && !Near(scale[i], Final.Scale[i])) continue;
             scale[i] = Original.Scale[i];
             restored++;

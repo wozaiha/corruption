@@ -18,8 +18,11 @@ internal sealed unsafe class BellyRig(int peerIndex = -1, uint peerId = 0)
         public BellyFrame Frame;
     }
     private readonly List<Bone> bones = [];
-    private Quaternion rest, hipRest, spineRest;
-    private int support = -1;
+    private Quaternion rest, hipRest, spineRest, lowerRest;
+    private int support = -1, lower = -1;
+    private bool boundRue;
+    private bool UseRue => Mode == BellyMode.Auto && Analysis?.Rue != null;
+    internal bool BypassRue { get; set; }
     private int hips;
     private bool dedicated;
     private BellyMode boundMode;
@@ -27,7 +30,7 @@ internal sealed unsafe class BellyRig(int peerIndex = -1, uint peerId = 0)
     internal BellyOutfit.Analysis? Analysis { get; set; }
     private bool Compatible => Analysis?.Special != null;
     internal BellyAdjustment Adjustment { get; private set; }
-    internal BellyFit? Fit => dedicated ? Analysis?.Special : Analysis?.Standard;
+    internal BellyFit? Fit => dedicated ? Analysis?.Special : lower >= 0 ? Analysis?.Rue : Analysis?.Standard;
     internal BellyTuning Tuning { get; set; } = BellyTuning.Default;
     internal BellyMode Mode { get; set; }
     internal bool Bound => identity != default;
@@ -35,7 +38,7 @@ internal sealed unsafe class BellyRig(int peerIndex = -1, uint peerId = 0)
     internal bool HasHip => hips >= 0;
     internal bool HasSpine { get; private set; }
     internal string Result { get; private set; } = "";
-    internal string Name => bones.Count == 0 ? "无" : dedicated ? "nf_bulge_a + j_sebo_a" : "j_kosi + j_sebo_a";
+    internal string Name => bones.Count == 0 ? "无" : dedicated ? "nf_bulge_a + j_sebo_a" : lower >= 0 ? "j_kosi + ya_fukubu_phys + j_sebo_a" : "j_kosi + j_sebo_a";
     internal int Count => bones.Count;
     internal BellyFrame? Sample => Pending ? bones[0].Frame : null;
     internal bool Pending { get; private set; }
@@ -51,7 +54,7 @@ internal sealed unsafe class BellyRig(int peerIndex = -1, uint peerId = 0)
 #if DEBUG
     internal bool Tracing;
     internal Quaternion TraceFacing => facing;
-    internal BellyTrace.Bone? TraceMain, TraceSpine;
+    internal BellyTrace.Bone? TraceMain, TraceSpine, TraceLower;
 #endif
     internal void ResetPulse() => Pulses.Reset("暂停或骨架变更");
 
@@ -61,7 +64,7 @@ internal sealed unsafe class BellyRig(int peerIndex = -1, uint peerId = 0)
         identity = default;
         HasBulge = HasSpine = false;
         bones.Clear();
-        support = -1;
+        support = lower = -1;
         Pending = false;
         Restored = 0;
     }
@@ -112,12 +115,13 @@ internal sealed unsafe class BellyRig(int peerIndex = -1, uint peerId = 0)
 
     private void Bind(hkaSkeleton* rig, int count)
     {
-        int belly = -1, spine = -1;
+        int belly = -1, spine = -1, yas = -1;
         hips = -1;
         for (int i = 0; i < count; i++)
         {
             switch (rig->Bones[i].Name.String)
             {
+                case "ya_fukubu_phys": yas = i; break;
                 case "nf_bulge_a": belly = i; break;
                 case "j_kosi": hips = i; break;
                 case "j_sebo_a": spine = i; break;
@@ -137,6 +141,12 @@ internal sealed unsafe class BellyRig(int peerIndex = -1, uint peerId = 0)
         bones.Add(new(root));
         if (!dedicated)
         {
+            if (UseRue && yas >= 0)
+            {
+                lowerRest = Rest(rig, yas);
+                lower = yas;
+                bones.Add(new(lower));
+            }
             bones.Add(new(spine));
             return;
         }
@@ -178,13 +188,14 @@ internal sealed unsafe class BellyRig(int peerIndex = -1, uint peerId = 0)
 
     internal bool Apply(nint player, float progress)
     {
-        if (boundMode != Mode || (Mode != BellyMode.Standard && boundCompatible != Compatible))
+        if (boundMode != Mode || boundRue != UseRue || (Mode != BellyMode.Standard && boundCompatible != Compatible))
         {
             if (Pending) Restore(player);
             if (Pending) return Skip("等待旧骨骼可恢复");
             Clear();
             boundMode = Mode;
             boundCompatible = Compatible;
+            boundRue = UseRue;
         }
         var pose = Resolve(player, true);
         if (pose == null) return Skip(identity == default || bones.Count != 0
@@ -192,7 +203,7 @@ internal sealed unsafe class BellyRig(int peerIndex = -1, uint peerId = 0)
             : Mode == BellyMode.Special && !Compatible ? "特殊模式需要腹骨且衣物检测通过"
             : "缺少所需骨骼或参考姿势");
         if (Fit is not { } fit) return Skip("等待体型检测");
-        Adjustment = fit.Adjust(progress, Tuning);
+        Adjustment = fit.Adjust(progress, Tuning, BypassRue);
         facing = Facing(pose, hips, hipRest);
         var (growth, move) = Adjustment.Main.Transform(rest, facing);
         Pulses.Begin(Environment.TickCount64, Keep, ObserveOnly);
@@ -218,7 +229,9 @@ internal sealed unsafe class BellyRig(int peerIndex = -1, uint peerId = 0)
             }
             var (scale, offset) = bone.Index == support
                 ? spineChange
-                : (growth, move);
+                : bone.Index == lower
+                    ? (Vector3.One, Vector3.Transform(Vector3.UnitZ * Adjustment.Lower, facing))
+                    : (growth, move);
             if (!BellyShape.TryApply(start, scale, offset, out var applied)) return Skip("超出安全范围");
 #if DEBUG
             var unadjusted = applied;
@@ -230,10 +243,11 @@ internal sealed unsafe class BellyRig(int peerIndex = -1, uint peerId = 0)
                 applied = adjusted;
             }
 #if DEBUG
-            if (Tracing && (i == 0 || bone.Index == support))
+            if (Tracing && (i == 0 || bone.Index == support || bone.Index == lower))
             {
-                var trace = new BellyTrace.Bone(raw, start, unadjusted, applied, null, null, i == 0 ? rest : spineRest);
+                var trace = new BellyTrace.Bone(raw, start, unadjusted, applied, null, null, i == 0 ? rest : bone.Index == lower ? lowerRest : spineRest);
                 if (i == 0) TraceMain = trace;
+                else if (bone.Index == lower) TraceLower = trace;
                 else TraceSpine = trace;
             }
 #endif
@@ -249,6 +263,7 @@ internal sealed unsafe class BellyRig(int peerIndex = -1, uint peerId = 0)
         if (Tracing)
         {
             if (TraceMain is { } main) TraceMain = main with { Readback = Read(pose, bones[0].Index) };
+            if (lower >= 0 && TraceLower is { } y) TraceLower = y with { Readback = Read(pose, lower) };
             if (TraceSpine is { } spine) TraceSpine = spine with { Readback = Read(pose, support) };
         }
 #endif
@@ -280,6 +295,7 @@ internal sealed unsafe class BellyRig(int peerIndex = -1, uint peerId = 0)
                 if (Tracing)
                 {
                     if (bone == bones[0] && TraceMain is { } m) TraceMain = m with { Returned = final };
+                    if (bone.Index == lower && TraceLower is { } y) TraceLower = y with { Returned = final };
                     if (bone.Index == support && TraceSpine is { } sp) TraceSpine = sp with { Returned = final };
                 }
 #endif

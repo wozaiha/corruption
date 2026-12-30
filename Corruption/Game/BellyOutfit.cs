@@ -9,7 +9,7 @@ namespace Corruption.Game;
 /// Copy on the framework thread. Workers only see managed snapshots, never game pointers.
 internal sealed class BellyOutfit
 {
-    internal sealed record Analysis(BellyCoverage Coverage, BellyFit Standard, BellyFit? Special);
+    internal sealed record Analysis(BellyCoverage Coverage, BellyFit Standard, BellyFit? Special, BellyFit? Rue, BellyCoverage LowerCoverage);
     internal Analysis? Result { get; private set; }
     // Ape caches decoded models per reader. All captures run on the framework thread.
     private static CharacterCapture? capture;
@@ -85,7 +85,7 @@ internal sealed class BellyOutfit
         var slots = new ModelSlot[copy.Models.Length];
         for (int i = 0; i < slots.Length; i++) slots[i] = new(i, copy.Models[i]);
         var outfit = reader.Open(new OutfitInput(copy.Race, partials, slots, copy.RaceFile));
-        int spine = -1, hip = -1, bulge = -1;
+        int spine = -1, hip = -1, bulge = -1, lower = -1;
         var follows = new bool[outfit.Bones.Length];
         for (int i = 0; i < follows.Length; i++)
         {
@@ -94,6 +94,7 @@ internal sealed class BellyOutfit
             if (name == "j_sebo_a") spine = i;
             if (name == "j_kosi") hip = i;
             if (name == "nf_bulge_a") bulge = i;
+            if (name == "ya_fukubu_phys") lower = i;
         }
         if (hip < 0 || spine < 0) throw new InvalidOperationException("Missing body joints");
         BellyJoint Joint(int index)
@@ -105,6 +106,7 @@ internal sealed class BellyOutfit
         }
         var fitter = new BellyFitter(Joint(hip), Joint(spine), bulge < 0 ? null : Joint(bulge));
         var grid = new BellyGrid();
+        var lowerGrid = new BellyGrid();
         foreach (var slot in outfit.Slots.Span)
         {
             if (slot.Input.Hidden) continue;
@@ -112,23 +114,31 @@ internal sealed class BellyOutfit
             foreach (var mesh in slot.Meshes.Span)
             {
                 if (mesh.Drawn.Hidden || mesh.Source.Slots == 0) continue;
+                var skin = BellyGrid.IsSkin(mesh.Source.Material);
                 foreach (var vertex in mesh.Vertices.Span)
                 {
                     if (vertex.Count == 0) continue;
-                    float weight = 0, s = 0, h = 0;
+                    float weight = 0, s = 0, h = 0, y = 0;
                     foreach (var link in mesh.Influences.Span.Slice(vertex.FirstInfluence, vertex.Count))
                     {
                         if (follows[link.Bone]) weight += link.Weight;
+                        if (link.Bone == lower) y += link.Weight;
                         if (link.Bone == spine) s += link.Weight;
                         if (link.Bone == hip) h += link.Weight;
                     }
-                    fitter.Add(vertex.Rest, s, h, weight);
+                    fitter.Add(vertex.Rest, s, h, weight, y, skin);
+                    // Rue peaks near 0.098. Normalize only for coverage, never for skinning.
+                    if (lower >= 0) lowerGrid.Add(vertex.Rest, y * 2.5f);
                     if (bulge >= 0) grid.Add(vertex.Rest, weight);
                 }
-                grid.FinishMesh(BellyGrid.IsSkin(mesh.Source.Material));
+                grid.FinishMesh(skin);
+                lowerGrid.FinishMesh(skin);
             }
         }
         var coverage = grid.Measure();
-        return new(coverage, fitter.Fit(false), coverage.Compatible ? fitter.Fit(true) : null);
+        var lowerCoverage = lowerGrid.Measure();
+        var rue = fitter.Identify(false, lowerCoverage.Compatible) == BellyProfile.Rue
+            ? fitter.Fit(false, true) : null;
+        return new(coverage, fitter.Fit(false), coverage.Compatible ? fitter.Fit(true) : null, rue, lowerCoverage);
     }
 }

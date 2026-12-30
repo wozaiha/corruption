@@ -67,7 +67,8 @@ internal sealed class BellyRenderer : IDisposable
             PulseGate, receiving, Environment.TickCount64 < slappyUntil, rig.Keep, rig.Pulses.Status,
             rig.Pulses.Consecutive, rig.Pulses.Total, rig.Frames, rig.Skips, rig.Restored, rig.Compensation,
             rig.TraceFacing, captured ? rig.TraceMain : null, captured ? rig.TraceSpine : null,
-            rig.Pulses.BellyCalibration, rig.Pulses.BellyBaseline, rig.Pulses.SpineBaseline));
+            rig.Pulses.BellyCalibration, rig.Pulses.BellyBaseline, rig.Pulses.SpineBaseline,
+            rig.Fit?.Profile, rig.BypassRue, rig.Adjustment.Retained, captured ? rig.TraceLower : null));
     }
 
     internal void StartTrace()
@@ -81,7 +82,7 @@ internal sealed class BellyRenderer : IDisposable
     internal BellyTuning? PreviewTuning;
     internal void EndPreview()
     {
-        TestToy = BypassPulse = false;
+        rig.BypassRue = TestToy = BypassPulse = false;
         Preview = null;
         PreviewTuning = null;
     }
@@ -213,7 +214,7 @@ internal sealed class BellyRenderer : IDisposable
         {
 #if DEBUG
             rig.Tracing = Trace.Running;
-            rig.TraceMain = rig.TraceSpine = null;
+            rig.TraceMain = rig.TraceSpine = rig.TraceLower = null;
 #endif
             var capture = false;
             try

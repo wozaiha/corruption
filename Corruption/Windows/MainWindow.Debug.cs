@@ -93,7 +93,9 @@ public sealed partial class MainWindow
         ImGui.SameLine();
         if (ImGui.SmallButton("中期##belly")) belly.Preview = .60f;
         ImGui.SameLine();
-        if (ImGui.SmallButton("晚期##belly")) belly.Preview = 1;
+        if (ImGui.SmallButton("晚期##belly")) belly.Preview = .85f;
+        ImGui.SameLine();
+        if (ImGui.SmallButton("足月##belly")) belly.Preview = 1;
         ImGui.SameLine();
         if (ImGui.SmallButton("结束预览")) belly.EndPreview();
         var preview = (belly.Preview ?? 1) * 100;
@@ -123,9 +125,15 @@ public sealed partial class MainWindow
             belly.Outfit.Reset();
             belly.Preview ??= 1;
         }
+        var bypass = rig.BypassRue;
+        if (ImGui.Checkbox("Rue 对照 · 关闭 70% 原生腹型补偿", ref bypass))
+        {
+            rig.BypassRue = bypass;
+            belly.Preview ??= .6f;
+        }
         if (ImGui.Checkbox("预览对照 · 保留 SLP 原强度", ref belly.BypassPulse)) belly.Preview ??= 1;
         if (ImGui.Checkbox("测试玩具 · 预览时允许无受方连接", ref belly.TestToy)) belly.Preview ??= 1;
-        Theme.MutedWrapped("仅预览生效。测试玩具仍需开启 Slappy 并检测到膨起。结束预览清除两项。");
+        Theme.MutedWrapped("仅预览生效。测试玩具仍需开启 Slappy 并检测到膨起。结束预览清除对照选项。");
         Theme.MutedText($"孕腹分享 · {(scene.SharingBelly ? "已发布" : "未发布")}    其他角色已应用 {belly.Peers.Applied} / {belly.Peers.Count}");
         var trace = belly.Trace;
         if (ImGui.SmallButton("重新校准膨起##belly")) rig.Pulses.Reset("手动重新校准");
@@ -148,13 +156,28 @@ public sealed partial class MainWindow
             else if (trace.Message.Length > 0) Theme.MutedWrapped(trace.Message);
         }
         Theme.MutedWrapped("仅保存本机骨骼、补偿和连接状态，不含角色名。文件保存在插件配置目录的 Diagnostics 文件夹，不会上传。");
-        if (BeginLivePanel("##bellyReadings", 20)) DrawBellyReadings(belly, rig);
+        if (BeginLivePanel("##bellyReadings", 24)) DrawBellyReadings(belly, rig);
         ImGui.EndChild();
     }
 
     private static void DrawBellyReadings(BellyRenderer belly, BellyRig rig)
     {
-        Theme.MutedText($"皮肤与衣物  {belly.Outfit.Status}");
+        var profile = rig.Fit?.Profile;
+        var label = profile switch
+        {
+            BellyProfile.Belly04 => "Belly 04", BellyProfile.Yab => "YAB", BellyProfile.Neo => "Neo",
+            BellyProfile.Rue => "Rue", BellyProfile.Eve => "Eve",
+            BellyProfile.Generic => "通用自适应", _ => "等待检测"
+        };
+        Theme.MutedText($"采用曲线  {label}    腹骨检测  {belly.Outfit.Status}");
+        if (rig.Analysis?.LowerCoverage is { Following: > 0 } lower)
+            Theme.MutedText($"YAS 下腹 · {lower.Reason}    跟随 {lower.Following}    遮挡 {lower.Covered}    接缝风险 {lower.Split}");
+        if (profile == BellyProfile.Rue)
+        {
+            var adj = rig.Adjustment;
+            Theme.MutedText($"原生腹型补偿 {(rig.BypassRue ? "关闭" : "70%")}    当前保留 {adj.Retained:P1}    下腹骨前移 {adj.Lower*1000:0.00} mm");
+            Theme.MutedText("44% 前保持原形，90% 起与无补偿一致。建议在 50%～70% 对照。");
+        }
         if (belly.Outfit.Coverage is { } fit)
             Theme.MutedText($"跟随区域 {fit.Following}    衣物不跟随 {fit.Covered}    皮肤接缝风险 {fit.Split}");
         Theme.MutedText($"{(belly.Preview.HasValue ? "预览" : "跟随存档")}  {belly.Progress:P0}   {belly.Status}");
@@ -187,9 +210,9 @@ public sealed partial class MainWindow
             var adj = rig.Adjustment;
             var e = adj.Estimate;
             Theme.MutedText($"基础模型预估上界（mm）  后背 {e.Back:0.00}   腰臀交界 {e.Waist:0.00}   臀部 {e.Seat:0.00}");
-            if (rig.Fit is { Special: false, Sparse: false })
+            if (rig.Fit is { Profile: BellyProfile.Generic, Special: false, Sparse: false })
                 Theme.MutedText("普通骨架 · 满期默认目标为特殊骨架中腹的 80%    后背 / 腰 / 臀上限 7 / 7 / 9 mm");
-            var limited = rig.Fit is { Special: true, MainWeights: var weights } && weights == default ? "下脊柱" : "整体";
+            var limited = rig.Fit is { Profile: BellyProfile.Generic, Special: true, MainWeights: var weights } && weights == default ? "下脊柱" : "整体";
             Theme.MutedText($"大腿 {e.Leg:0.00}   胸部 {e.Chest:0.00}   {limited}保留 {adj.Limit:P0}   不含 SLP / C+");
             Theme.MutedText($"{(rig.Fit?.Special == true ? "腹骨" : "骨盆")}前后缩放 +{adj.Main.Gain.Z:P1}   前移 {adj.Main.Offset.Z * 1000:0.00} mm");
             Theme.MutedText($"下脊柱前后缩放 +{adj.Spine.Gain.Z:P1}   前移 {adj.Spine.Offset.Z * 1000:0.00} mm");

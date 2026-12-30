@@ -23,7 +23,8 @@ internal sealed class BellyTrace
         bool Preview, bool TestToy, bool Bypass, float Progress, BellyTuning Tuning, BellyMode Mode, string Rig,
         string Gate, bool Receiving, bool SlpAvailable, float Keep, string Tracking, int Consecutive,
         int Total, int Frames, int Skips, int Restored, BellyPulse Compensation, Quaternion Facing,
-        Bone? Main, Bone? Spine, string BellyCalibration, Vector3 BellyBaseline, Vector3 SpineBaseline);
+        Bone? Main, Bone? Spine, string BellyCalibration, Vector3 BellyBaseline, Vector3 SpineBaseline,
+        BellyProfile? Profile, bool BypassRue, float Retained, Bone? Lower);
 
     private List<Row>? buffer;
     private Task<string>? saving;
@@ -79,7 +80,7 @@ internal sealed class BellyTrace
         var options = new JsonSerializerOptions
         {
             IncludeFields = true, NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
-            Converters = { new JsonStringEnumConverter<BellyMode>() }
+            Converters = { new JsonStringEnumConverter<BellyMode>(), new JsonStringEnumConverter<BellyProfile>() }
         };
         using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
         using var zip = new ZipArchive(file, ZipArchiveMode.Create);
