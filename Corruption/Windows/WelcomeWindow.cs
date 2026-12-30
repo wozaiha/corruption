@@ -449,6 +449,10 @@ public sealed class WelcomeWindow : Window
             Theme.MutedText("显示阶段、等级和兴奋度，仅同步的 Corruption 用户可见。");
             ImGui.Checkbox("通过 Moodles 显示我的状态", ref moodles);
             Theme.MutedWrapped("向同步且使用 Moodles 的玩家显示兴奋、标记、怀孕等状态。需在 Moodles 开启“允许其他插件”。");
+            if (moodles)
+                Theme.MutedWrapped(settings.MoodlesShowEffects
+                    ? "还会显示道具（包括助孕和避孕）、赦免和疲劳，可在设置中单独关闭。"
+                    : "已关闭道具、赦免和疲劳的显示。");
         });
         Theme.CardBox("slappy", () =>
         {

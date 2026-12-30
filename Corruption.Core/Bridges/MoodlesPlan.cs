@@ -1,6 +1,24 @@
 namespace Corruption.Core;
 
-public enum MoodleKind { Aroused, Marked, Watched, Bonded, Refractory, Fading, Fertile, Pregnant, Craving, Unsatisfied, Recovering, Dripping }
+// These values determine the persistent Moodles GUIDs. Never renumber or reuse one.
+public enum MoodleKind
+{
+    Aroused = 0, Marked = 1, Watched = 2, Bonded = 3, Refractory = 4, Fading = 5,
+    Fertile = 6, Pregnant = 7, Craving = 8, Unsatisfied = 9, Recovering = 10, Dripping = 11,
+    Aphrodisiac = 12, NumbingBalm = 13, LustIncense = 14, Perfume = 15, FatigueSalve = 16,
+    AfterglowWine = 17, HairTrigger = 18, CumMagnet = 19, StreakCharm = 20, FertilityCharm = 21,
+    VirilityTonic = 22, Contraceptive = 23, Toy = 24, VanityMirror = 25, AfterglowCandle = 26,
+    Absolution = 27, Fatigue = 28,
+}
+
+// Compare absolute deadlines, not ticking seconds. Reapplying a timed item extends the same status.
+public readonly record struct MoodleState(int Level, DateTime? UntilUtc = null, string? Father = null)
+{
+    // Moodles V2 reads milliseconds, then truncates to whole seconds.
+    public long DurationMs(DateTime now) => UntilUtc is { } end
+        ? Math.Max(1L, (long)Math.Ceiling((end - now).TotalSeconds)) * 1000L
+        : -1L;
+}
 
 /// What Corruption's Moodles statuses should be right now.
 /// <param name="Visible">False when hidden or before setup: no statuses, since they'd show the plugin.</param>
@@ -68,6 +86,35 @@ public static class MoodlesPlan
                        | (input.Dripping?.Contains(CreampieAim.Ass) == true ? DrippingAss : 0);
         if (dripping > 0) plan[MoodleKind.Dripping] = dripping;
         return plan;
+    }
+
+    public static Dictionary<MoodleKind, MoodleState> Build(in MoodlesInput input, CharacterSave save,
+        DateTime now, bool includeEffects, double fatigue)
+    {
+        var result = new Dictionary<MoodleKind, MoodleState>();
+        foreach (var (kind, level) in Plan(input))
+            result[kind] = new(level, Father: kind == MoodleKind.Pregnant ? input.Father : null);
+        if (!input.Visible) return result;
+
+        // These are base statuses, independent of whether the player shares item details.
+        if (ItemBook.PreventsConception(save, now)) result.Remove(MoodleKind.Fertile);
+        if (save.Xp <= 0 && save.Level <= Progression.TierFloor(save.Level))
+            result.Remove(MoodleKind.Fading);
+        if (!includeEffects) return result;
+
+        foreach (var (id, effect) in save.Effects)
+        {
+            if (!MoodleCatalog.Items.TryGetValue(id, out var kind) || !ItemBook.IsActive(save, id, now)
+                || ItemCatalog.Find(id) is not { } item || !ItemBook.IsOffered(save, item)) continue;
+            result[kind] = new(effect.UntilUtc.HasValue ? 1 : effect.UsesLeft, effect.UntilUtc);
+        }
+        if (Absolution.IsActive(save, now)) result[MoodleKind.Absolution] = new(1, save.AbsolvedUntilUtc);
+        if (input.InScene && fatigue < 1 && !ItemBook.NoFatigue(save, now))
+        {
+            // Compare the remaining multiplier directly so 1 - 0.8 does not fall below 20%.
+            result[MoodleKind.Fatigue] = new(fatigue switch { > 0.8 => 1, > 0.6 => 2, > 0.3 => 3, _ => 4 });
+        }
+        return result;
     }
 
     /// ceil(arousal / 20), so 0 has none and 100 is step 5.

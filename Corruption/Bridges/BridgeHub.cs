@@ -18,7 +18,6 @@ public sealed class BridgeHub : IDisposable
     /// Toys being tested, and until when.
     private readonly Dictionary<string, DateTime> toyTests = new(StringComparer.Ordinal);
     private ToyInput toyInput;
-    private bool leftoversCleared;
 
     public GlamourerIpc Glamourer { get; }
     public TierVisualService Visuals { get; }
@@ -96,7 +95,7 @@ public sealed class BridgeHub : IDisposable
         if (engine.IsExcluded)
         {
             Visuals.RemoveApplied();
-            Moodles.RemoveAll();
+            Moodles.RemoveAll(force: false);
             return;
         }
         var save = engine.Save;
@@ -105,15 +104,14 @@ public sealed class BridgeHub : IDisposable
             // Wait for the renderer to restore the previous pose before a design or mod redraws it.
             bonePending ? null : PregnancyVisualPlan.Wanted(save, now, settings.RemoveVisualWhilePaused, settings.TierVisualsEnabled));
 
-        if (!settings.MoodlesEnabled) return;
-        if (!leftoversCleared && Plugin.ObjectTable.LocalPlayer is not null)
+        if (!settings.MoodlesEnabled || save.Hidden || save.Setup is null)
         {
-            Moodles.RemoveLeftovers();
-            leftoversCleared = true;
+            Moodles.RemoveAll(force: false);
+            return;
         }
         var partner = engine.Status.Partner;
         var input = MoodlesPlan.WithPregnancy(new MoodlesInput(
-            save.Setup is not null && !save.Hidden,
+            Visible: true,
             save.Arousal,
             engine.LayersWorn,
             engine.IsVerified,
@@ -122,7 +120,8 @@ public sealed class BridgeHub : IDisposable
             Arousal.InRefractory(save, now),
             Progression.IsFading(save, now),
             Dripping: engine.DrippingHoles), save.Pregnancy, now);
-        Moodles.Update(MoodlesPlan.Plan(input), selfKey, save.Arousal, engine.LayersWorn, input.Father);
+        var plan = MoodlesPlan.Build(input, save, now, settings.MoodlesShowEffects, engine.Status.Fatigue);
+        Moodles.Update(plan, selfKey, now);
     }
 
     /// The safeword, hiding, or turning toys off: every device stops now, without waiting for a tick.
@@ -164,8 +163,7 @@ public sealed class BridgeHub : IDisposable
     public void EndSession()
     {
         StopToysNow();
-        Moodles.RemoveAll();
+        Moodles.EndSession();
         Visuals.RemoveApplied();
-        leftoversCleared = false;
     }
 }

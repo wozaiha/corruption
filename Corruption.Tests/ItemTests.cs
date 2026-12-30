@@ -207,6 +207,34 @@ public class ItemTests
     }
 
     [Fact]
+    public void WineDoesNotShortenAnExistingRefractoryPeriod()
+    {
+        var r = Scene();
+        var until = r.Now.AddSeconds(45);
+        r.Save.RefractoryUntilUtc = until;
+        Assert.Null(r.Engine.BuyItem(ItemIds.AfterglowWine));
+        Assert.Null(r.Engine.UseItem(ItemIds.AfterglowWine, r.Now));
+        Assert.Equal(until, r.Save.RefractoryUntilUtc);
+    }
+
+    [Theory]
+    [InlineData("full")]
+    [InlineData("blocked")]
+    [InlineData("unavailable")]
+    public void MagnetKeepsAllUsesWhenOnlyOnePartLands(string failure)
+    {
+        var r = Scene(ItemIds.CumMagnet);
+        r.Engine.LayerOnPartnerClimax = true;
+        r.Save.Level = 50;
+        r.Run(11);
+        r.Host.Outcomes.Enqueue("advanced");
+        r.Host.LayerOutcome = failure;
+        r.BobClimaxes();
+        Assert.True(r.Host.Layers.Count >= 2);
+        Assert.Equal(3, r.Save.Effects[ItemIds.CumMagnet].UsesLeft);
+    }
+
+    [Fact]
     public void CumMagnetLayersTwoPartsAndSpendsAUse()
     {
         var r = Scene(ItemIds.CumMagnet);

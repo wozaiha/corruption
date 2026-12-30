@@ -98,6 +98,7 @@ public sealed class Settings : IPluginConfiguration
     public bool ToysPauseInCombat { get; set; } = true;
 
     public bool MoodlesEnabled { get; set; }
+    public bool MoodlesShowEffects { get; set; } = true;
 
     /// The newest changelog release this player has seen. Null before the changelog existed.
     public string? LastSeenChangelog { get; set; }
