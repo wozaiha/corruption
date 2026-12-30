@@ -25,6 +25,8 @@ public sealed partial class MainWindow
 
     private void DrawDebug(SceneEngine engine)
     {
+        DrawSandbox(engine);
+        ImGui.Separator();
         bool? expand = null;
         if (ImGui.SmallButton("全部展开")) expand = true;
         ImGui.SameLine();
@@ -37,6 +39,18 @@ public sealed partial class MainWindow
             return ImGui.CollapsingHeader(title);
         }
 
+        if (Open("经验结算明细###debugXp")) Theme.MutedWrapped(engine.DebugXp);
+        if (Open("场景时间线###debugTimeline")) DrawTimeline(engine);
+        if (Open("插件连接与耗时###debugPlugins")) DrawPluginChecks();
+        if (Open("SimpleHeels 标签 · 自己与目标###debugTags")) DrawDebugTags();
+        if (Open("目标孕腹与本地预览###debugPeerBelly")) DrawPeerPreview();
+        if (Open("物品管理###debugItems")) DrawInventory(engine);
+        if (Open("增益管理###debugEffects")) DrawEffects(engine);
+        if (Open("每日与每周目标###debugGoals")) DrawGoalEditor(engine);
+        if (Open("称号管理###debugTitles")) DrawTitleEditor(engine);
+        if (Open("月相模拟###debugMoon")) DrawMoonTest(engine);
+        if (Open("转生模拟###debugPrestige")) DrawPrestigeTest(engine);
+        if (Open("离线衰减模拟###debugOffline")) DrawOfflineTest(engine);
         if (Open("Slappy DPS###debugSlappy"))
         {
             scene.DebugSlappyRequested = true;
@@ -189,6 +203,7 @@ public sealed partial class MainWindow
 
     public override void OnClose()
     {
+        scene.PreviewPeer = null;
         scene.Belly.EndPreview();
         scene.Belly.Rig.Mode = BellyMode.Auto;
         base.OnClose();

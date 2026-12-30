@@ -18,6 +18,10 @@ public sealed record TitleDef(string Id, string Name, TitleSource Source, string
 /// One character's titles. Stored in the save.
 public sealed class TitleSave
 {
+#if DEBUG
+    [System.Text.Json.Serialization.JsonIgnore]
+    public HashSet<string> DebugRevoked { get; } = [];
+#endif
     public HashSet<string> Unlocked { get; set; } = [];
 
     /// The equipped title's id, or null for none.
@@ -168,7 +172,11 @@ public static class TitleBook
     {
         var unlocked = new List<TitleDef>();
         foreach (var title in TitleCatalog.All)
-            if (!IsUnlocked(save, title.Id) && Earned(save, title) && save.Titles.Unlocked.Add(title.Id))
+            if (
+#if DEBUG
+                !save.Titles.DebugRevoked.Contains(title.Id) &&
+#endif
+                !IsUnlocked(save, title.Id) && Earned(save, title) && save.Titles.Unlocked.Add(title.Id))
                 unlocked.Add(title);
 
         if (save.Titles.Initialized) return unlocked;

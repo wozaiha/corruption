@@ -122,6 +122,42 @@ public sealed class SimpleHeelsIpc : IDisposable
         catch { return null; }
     }
 
+#if DEBUG
+    internal string DebugTags(int index)
+    {
+        if (!IsAvailable) return "SimpleHeels 不可用";
+        var lines = new System.Text.StringBuilder();
+        ReadTag(PresenceTag.Key, PresenceTag.Parse);
+        ReadTag(ExtraTag.Key, ExtraTag.Parse);
+        ReadTag(BodyTag.Key, BodyTag.Parse);
+        ReadTag(BellyTag.Key, BellyTag.Parse);
+        ReadTag(TitleTag.Key, TitleTag.Parse);
+        ReadTag(PersonaTag.Key, PersonaTag.Parse);
+        ReadTag(SignalTag.Key, SignalTag.Parse);
+        ReadTag(LandingTag.Key, LandingTag.Parse);
+        ReadTag(BondsTag.Key, BondsTag.Parse);
+        return lines.ToString();
+
+        void ReadTag<T>(string key, Func<string?, T?> parse) where T : struct
+        {
+            try
+            {
+                var raw = getTag.InvokeFunc(index, key);
+                var decoded = parse(raw);
+                var text = (object?)decoded switch
+                {
+                    PersonaTag persona => $"{persona.Personality} · {string.Join(", ", persona.Traits)}",
+                    BondsTag bonds => string.Join(", ", bonds.Hashes),
+                    null => raw == null ? "" : "解析失败",
+                    _ => decoded.ToString(),
+                };
+                lines.AppendLine($"{key}  {raw ?? "无"}  {text}");
+            }
+            catch (Exception ex) { lines.AppendLine($"{key}  {ex.Message}"); }
+        }
+    }
+#endif
+
     private bool Write(string key, string? value)
     {
         if (!IsAvailable) return false;

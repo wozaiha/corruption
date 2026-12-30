@@ -44,7 +44,7 @@ public sealed partial class CorruptionApi : IDisposable
         foreach (var undo in unregister) undo();
     }
 
-    private SceneEngine? Engine => scene.Engine;
+    private SceneEngine? Engine => scene.Sandbox ? null : scene.Engine;
 
     // ── Plumbing ─────────────────────────────────────────────────────────────
 

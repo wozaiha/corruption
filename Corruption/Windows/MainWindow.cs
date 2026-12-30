@@ -101,6 +101,14 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+#if DEBUG
+        if (scene.Sandbox)
+        {
+            Theme.Pill("沙盒 · 进度不保存", Theme.Warning);
+            ImGui.SameLine();
+            if (ImGui.SmallButton("退出并丢弃测试进度")) scene.SwitchSandbox(false);
+        }
+#endif
         if (engine.IsExcluded)
         {
             DrawExcluded(engine);

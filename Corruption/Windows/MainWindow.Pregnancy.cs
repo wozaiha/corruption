@@ -148,6 +148,18 @@ public sealed partial class MainWindow
     /// Pregnancy runs on real days, so this moves it along. Everything here changes the real save.
     private void DrawPregnancyDebug(SceneEngine engine)
     {
+        if (ImGui.TreeNode("家庭编辑"))
+        {
+            DrawFamilyEditor(engine);
+            ImGui.TreePop();
+        }
+        if (ImGui.TreeNode("受孕概率与最近判定"))
+        {
+            Theme.MutedWrapped(engine.DebugChance(DateTime.UtcNow));
+            ImGui.Separator();
+            Theme.MutedWrapped(engine.DebugRoll);
+            ImGui.TreePop();
+        }
         var save = engine.Save;
         var p = save.Pregnancy;
         var now = DateTime.UtcNow;

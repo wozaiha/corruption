@@ -23,6 +23,18 @@ internal sealed class PeerBellies
     }
 
     private readonly List<Peer> peers = [];
+#if DEBUG
+    internal string Describe(IPlayerCharacter target)
+    {
+        var peer = peers.Find(p => p.Id == target.EntityId && p.Address == target.Address && p.Valid);
+        if (peer == null) return "未进入渲染队列";
+        var rig = peer.Rig;
+        var fit = peer.Outfit.Coverage;
+        return $"实际采用 {peer.Tag.Format()} · {rig.Name} · {peer.Outfit.Status}\n" +
+            $"跟随 {fit?.Following} · 遮挡 {fit?.Covered} · 接缝 {fit?.Split} · SLP 保留 {rig.Keep:P0}\n" +
+            $"{(peer.Failed ? "失败" : peer.Active ? "运行中" : "等待模型或显示条件")} · {rig.Result} · 应用 {rig.Frames} · 跳过 {rig.Skips}";
+    }
+#endif
     internal int Count => peers.Count;
     internal int Applied { get; private set; }
     internal void BeginSample()

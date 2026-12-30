@@ -50,6 +50,9 @@ public sealed class HudWindow : Window
     {
         using var content = Theme.Content();
         if (scene.Engine is not { } engine) return;
+#if DEBUG
+        if (scene.Sandbox) Theme.Pill("沙盒 · 进度不保存", Theme.Warning);
+#endif
         if (engine.IsExcluded)
         {
             Theme.MutedText(SceneCheck.Describe(SceneFailure.Lalafell));

@@ -69,6 +69,7 @@ public sealed partial class CorruptionApi
             old.RecoveryEnded -= OnRecoveryEnded;
             old.ArousalShown -= OnArousalChanged;
         }
+        if (scene.Sandbox) engine = null;
         hooked = engine;
         lastFingerprint = "";
         if (engine is null) return;

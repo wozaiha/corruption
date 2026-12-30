@@ -307,6 +307,10 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     public void Sample(DateTime now, in SceneSample sample)
     {
         CountingSlappyDps = false;
+#if DEBUG
+        if (sample.Exclusion != Exclusion.None && Exclusion != sample.Exclusion)
+            DebugEvent(now, $"中断 · 角色不可用 {sample.Exclusion}");
+#endif
         Exclusion = sample.Exclusion;
         if (Exclusion != Exclusion.None)
         {
@@ -342,6 +346,20 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         blocked = sample.Blocked;
         partSizes = sample.PartSizes;
         creampies = sample.Creampies;
+#if DEBUG
+        if (DebugWatchers is { } simulatedWatchers) watchers = simulatedWatchers;
+        if (DebugLayers is { } simulatedLayers)
+        {
+            layersWorn = simulatedLayers;
+            stages = new Dictionary<string, int> { ["st"] = simulatedLayers };
+            blocked = [];
+        }
+        if (DebugDripping is { } mask)
+        {
+            creampies = new Dictionary<string, int> { ["pussy"] = mask & 1, ["ass"] = (mask >> 1) & 1 };
+            stages ??= new Dictionary<string, int> { ["st"] = layersWorn };
+        }
+#endif
         NoteCummyStages();
         NoteCreampies();
         ItemBook.Expire(save, now);
@@ -406,6 +424,9 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         }
         nearestInRange = nearest is { } n && n.Distance <= balance.SceneRangeYalms ? n.Player : null;
 
+#if DEBUG
+        DebugTransition(now, failure, act, isSolo ? null : nearest?.Player);
+#endif
         verified = failure == SceneFailure.None;
         solo = verified && isSolo;
         verifiedAct = verified ? act : null;
@@ -456,7 +477,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         {
             save.LongestSceneSeconds = Math.Max(save.LongestSceneSeconds, (lastPassUtc - sceneStarted.Value).TotalSeconds);
             sceneStarted = null;
-            EndTally();
+            EndTally(now);
             host.SaveProgress();
             dirty = false;
             lastSave = now;
@@ -526,7 +547,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         if (sceneStarted is not null)
         {
             sceneStarted = null;
-            EndTally();
+            EndTally(now);
             host.SaveProgress();
             dirty = false;
             lastSave = now;
@@ -536,9 +557,12 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     }
 
     /// The scene has ended: its summary becomes the last scene and goes to the host.
-    private void EndTally()
+    private void EndTally(DateTime now)
     {
         if (tally is not { } summary) return;
+#if DEBUG
+        DebugEvent(now, $"场景结束 · 有效 {summary.VerifiedSeconds} 秒 · {summary.Xp:0.###} XP");
+#endif
         tally = null;
         summary.EndedUtc = lastPassUtc;
         summary.Sins = save.Wallet.EarnedTotal - tallySinsAtStart;
@@ -770,6 +794,9 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             if (partner is not null && save.SeenPartners.Add(partner.Key)) xp += balance.FirstPartnerXp * title.FirstPartnerXp;
             if (save.SeenActs.Add(act.Key)) xp += balance.FirstActXp * title.FirstActXp;
         }
+#if DEBUG
+        DebugReward(now, xp, fullTick);
+#endif
         tickXpSoFar += xp;
         GiveXp(xp);
         if (fullTick)
@@ -957,7 +984,19 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     public PersonaTag? PersonaOf(PeerRecord player) => personas.TryGetValue(player.Key, out var persona) ? persona : null;
 
     /// The moon right now, which every client works out the same way.
-    public MoonInfo MoonAt(DateTime now) => EorzeaMoon.At(now, balance);
+    public MoonInfo MoonAt(DateTime now)
+    {
+        var moon = EorzeaMoon.At(now, balance);
+#if DEBUG
+        if (DebugMoon is { } phase)
+        {
+            var shift = TimeSpan.FromMinutes(((int)phase - (int)moon.Phase) * EorzeaMoon.DaysPerPhase * 70);
+            var simulated = EorzeaMoon.At(now + shift, balance);
+            return simulated with { PhaseEndsUtc = simulated.PhaseEndsUtc - shift, NextEventUtc = simulated.NextEventUtc - shift };
+        }
+#endif
+        return moon;
+    }
 
     private bool FullMoonAt(DateTime now) => MoonAt(now).Phase == MoonPhase.FullMoon;
 
@@ -1719,6 +1758,9 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         var partner = Modifiers.Combine(partnerTraits.Prepend(TitleCatalog.Find(TitleOf(peer))?.Bonus ?? Modifiers.None));
         var titles = ModifierBook.For(save).ConceptionOwn * partner.ConceptionPartner * callerFactor;
         var blocked = save.Paused || save.Hidden;
+#if DEBUG
+        if (!shown) debugFactors = DebugChanceFactors(now, peer, body, partner.ConceptionPartner, callerFactor);
+#endif
         return shown
             ? PregnancyBook.ShownConceptionChance(save, now, body?.Virile == true, Bonds.LevelWith(peer.Key), blocked, titles)
             : PregnancyBook.ConceptionChance(save, now, body?.Virile == true, Bonds.LevelWith(peer.Key), blocked, titles);
@@ -1730,10 +1772,16 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     {
         if (chance <= 0)
         {
+#if DEBUG
+            DebugRoll = $"{now.ToLocalTime():HH:mm:ss} {peer.Key} · {source}\n{debugFactors}\n最终 0% · 未掷骰";
+#endif
             host.Log($"来自 {peer.Key} 的受孕判定（{source}）：概率为零（周期阶段、避孕、暂停或隐藏）。");
             return false;
         }
         var roll = random.NextDouble();
+#if DEBUG
+        DebugRoll = $"{now.ToLocalTime():HH:mm:ss} {peer.Key} · {source}\n{debugFactors}\n最终 {chance:P3} · 随机数 {roll:P5} · {(roll < chance ? "成功" : "未命中")}";
+#endif
         host.Log($"Conception roll from {peer.Key} ({source}): chance {chance:P0}, rolled {roll:0.00}, {(roll < chance ? "conceived" : "missed")}.");
         if (roll >= chance) return false;
         PregnancyBook.Conceive(save.Pregnancy, now, peer.Key, source);
@@ -1944,6 +1992,9 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     public void Pause()
     {
         if (save.Paused) return;
+#if DEBUG
+        DebugEvent(DateTime.UtcNow, "中断 · 已暂停");
+#endif
         save.Paused = true;
         ResetTick();
         verified = false;

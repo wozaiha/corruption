@@ -43,6 +43,19 @@ public sealed class SceneService : IDisposable, IEngineHost
     private readonly string backupDirectory;
     private readonly ProgressFile progress;
 
+#if DEBUG
+    internal bool Sandbox { get; private set; }
+    private bool? requestedSandbox;
+    internal void SwitchSandbox(bool enabled)
+    {
+        requestedSandbox = enabled;
+        nextSample = DateTime.MinValue;
+    }
+    internal double SlappyMs { get; private set; }
+    internal bool SlappyAvailable => slappy.Available;
+#else
+    internal bool Sandbox => false;
+#endif
     private ulong contentId;
     private DateTime nextSample = DateTime.MinValue;
     private readonly KeyWatcher keys = new();
@@ -159,6 +172,10 @@ public sealed class SceneService : IDisposable, IEngineHost
 
     private void OnUpdate(IFramework framework)
     {
+#if DEBUG
+        if (PreviewPeer is { } preview && (Plugin.TargetManager.Target?.Address != preview.Address ||
+            Plugin.TargetManager.Target?.EntityId != preview.Id)) PreviewPeer = null;
+#endif
         CheckKeys();
         Belly.Update(Engine, settings, ScreenCleared, bridges.Visuals.PregnancyApplied);
 
@@ -166,7 +183,7 @@ public sealed class SceneService : IDisposable, IEngineHost
         if (Engine is { } current)
         {
             contact.Update(now, current, slappyTargets.GetValueOrDefault(contact.PartnerId));
-            bridges.UpdateToys(now, current, contact.State);
+            if (!Sandbox) bridges.UpdateToys(now, current, contact.State);
         }
         if (now < nextSample) return;
         nextSample = now + SampleInterval;
@@ -195,9 +212,9 @@ public sealed class SceneService : IDisposable, IEngineHost
                 cummy.LayerCount, self, detector.Excluded,
                 cummy.HasV5 ? cummy.Stages : null, cummy.HasV5 ? cummy.Blocked : null, cummy.HasV5 ? cummy.PartSizes : null,
                 cummy.HasV6 ? cummy.Creampies : null, PoseReader.ExclusionOf(me), contact.State, acts.File.CountSlappyDps ? slappyPartner : null, loss));
-            UpdateBellyTag(engine, now);
+            UpdateBellyTag(Sandbox ? null : engine, now);
             if (engine.CountingSlappyDps) DpsAnimation = detector.DpsAnimation(now);
-            if (settings.SlappyCumOnClimax && slappyPartner is { } link && engine.IsVerified
+            if (!Sandbox && settings.SlappyCumOnClimax && slappyPartner is { } link && engine.IsVerified
                 && (engine.IsSolo ? link.Partner is null : link.Partner is { } target && target.Player.Key == engine.Status.Partner?.Key && !target.Tag.Paused))
             {
                 warmup.TryStart(now, engine.SlappySecondsLeft(now), engine.IsSolo,
@@ -206,8 +223,8 @@ public sealed class SceneService : IDisposable, IEngineHost
             contact.PartnerId = engine.IsVerified && engine.Status.Partner is { } partner
                 ? labelled.FirstOrDefault(l => l.Player.Player.Key == partner.Key).EntityId : 0;
             UpdatePlates(engine, me, labelled);
-            bridges.Update(now, engine, self, Belly.Rig.Pending);
-            Sampled?.Invoke(now);
+            if (!Sandbox) bridges.Update(now, engine, self, Belly.Rig.Pending);
+            if (!Sandbox) Sampled?.Invoke(now);
         }
         else
         {
@@ -288,14 +305,24 @@ public sealed class SceneService : IDisposable, IEngineHost
     private void UpdateSession(DateTime now)
     {
         var id = Plugin.PlayerState.ContentId;
+#if DEBUG
+        if (id == contentId && requestedSandbox == null) return;
+#else
         if (id == contentId) return;
+#endif
 
         Engine?.Flush();
         bridges.EndSession();
-        contentId = id;
 #if DEBUG
+        // A sandbox belongs only to the character that explicitly opened it.
+        Sandbox = id != 0 && id == contentId && requestedSandbox == true;
+        requestedSandbox = null;
+        DebugPartnerActive = false;
+        PreviewPeer = null;
+        Belly.EndPreview();
         slappy.ResetDiagnostics();
 #endif
+        contentId = id;
         Engine = null;
         ScreenCleared = false;
         contact.PartnerId = 0;
@@ -315,6 +342,9 @@ public sealed class SceneService : IDisposable, IEngineHost
         cummy.ReadLayerCount();
 
         var save = progress.ForCharacter(id, now);
+#if DEBUG
+        if (Sandbox) save = SceneEngine.DebugCopy(save);
+#endif
         Engine = new SceneEngine(save, balance, this);
 
         if (startupError is { } error)
@@ -333,7 +363,7 @@ public sealed class SceneService : IDisposable, IEngineHost
     private void OnOwnClimax()
     {
         if (warmup.Consume(DateTime.UtcNow)) return;
-        if (settings.SlappyCumOnClimax && !Plugin.ClientState.IsGPosing && Plugin.ObjectTable.LocalPlayer is { } me)
+        if (!Sandbox && settings.SlappyCumOnClimax && !Plugin.ClientState.IsGPosing && Plugin.ObjectTable.LocalPlayer is { } me)
             slappy.TryPress(me.ObjectIndex, warmup: false, soloSequence: true);
     }
 
@@ -353,8 +383,12 @@ public sealed class SceneService : IDisposable, IEngineHost
         contact.CompareBones = DebugSlappyRequested;
         detectDps |= DebugSlappyRequested;
         DebugSlappyRequested = false;
+        var probeStart = System.Diagnostics.Stopwatch.GetTimestamp();
 #endif
         var links = slappy.Read(me.ObjectIndex, detectDps || Belly.Progress > 0 || Belly.Peers.Count > 0, settings.SlappyCumOnClimax, out var speed, out var status);
+#if DEBUG
+        SlappyMs = System.Diagnostics.Stopwatch.GetElapsedTime(probeStart).TotalMilliseconds;
+#endif
         Belly.ObserveSlappy(links?.ReceivingBelly == true, slappy.Available);
         var bellyLinks = links;
         if (!detectDps) links = null;
@@ -374,6 +408,15 @@ public sealed class SceneService : IDisposable, IEngineHost
                 foreach (var link in targets.Links)
                     displayLinks.Add((pc.EntityId, link.Direction(pc.Name.TextValue), link));
             if (distance > TagReadRangeYalms) continue;
+#if DEBUG
+            bool previewing = false;
+            if (PreviewPeer is { } preview && preview.Id == pc.EntityId && preview.Address == pc.Address &&
+                Plugin.TargetManager.Target?.Address == pc.Address && PoseReader.ExclusionOf(pc) == Exclusion.None)
+            {
+                Belly.Peers.See(pc, preview.Tag, false);
+                previewing = true;
+            }
+#endif
             var presence = heels.Read(pc.ObjectIndex);
             // Only tolerate a missing read for the same character still present and in range.
             if (engine.TrackedPartner is { } expected && distance <= balance.SceneRangeYalms
@@ -403,7 +446,11 @@ public sealed class SceneService : IDisposable, IEngineHost
             if (PoseReader.ExclusionOf(pc) != Exclusion.None) continue;
             var player = new PeerRecord { Name = pc.Name.TextValue, World = pc.HomeWorld.Value.Name.ExtractText() };
             var body = heels.ReadBody(pc.ObjectIndex);
-            if (settings.ShowPeerBellies && !tag.Paused && body is { IsPregnant: true }
+            if (settings.ShowPeerBellies &&
+#if DEBUG
+                !previewing &&
+#endif
+                !tag.Paused && body is { IsPregnant: true }
                 && heels.ReadBelly(pc.ObjectIndex) is { } visual)
                 Belly.Peers.See(pc, visual, bellyLinks?.ForPartner(pc.ObjectIndex)?.Links
                     .Any(link => link.Entering && link.Spot is 0 or 1) == true);
@@ -486,21 +533,21 @@ public sealed class SceneService : IDisposable, IEngineHost
 
     // ── Engine host ────────────────────────────────────────────────────────────
 
-    public bool PublishTag(string? value) => heels.Publish(value);
+    public bool PublishTag(string? value) => Sandbox || heels.Publish(value);
 
-    public bool PublishExtraTag(string? value) => heels.PublishExtra(value);
+    public bool PublishExtraTag(string? value) => Sandbox || heels.PublishExtra(value);
 
-    public bool PublishBodyTag(string? value) => heels.PublishBody(value);
+    public bool PublishBodyTag(string? value) => Sandbox || heels.PublishBody(value);
 
-    public bool PublishTitleTag(string? value) => heels.PublishTitle(value);
+    public bool PublishTitleTag(string? value) => Sandbox || heels.PublishTitle(value);
 
-    public bool PublishPersonaTag(string? value) => heels.PublishPersona(value);
+    public bool PublishPersonaTag(string? value) => Sandbox || heels.PublishPersona(value);
 
-    public bool PublishSignalTag(string? value) => heels.PublishSignal(value);
+    public bool PublishSignalTag(string? value) => Sandbox || heels.PublishSignal(value);
 
-    public bool PublishLandingTag(string? value) => heels.PublishLanding(value);
+    public bool PublishLandingTag(string? value) => Sandbox || heels.PublishLanding(value);
 
-    public bool PublishBondsTag(string? value) => heels.PublishBonds(value);
+    public bool PublishBondsTag(string? value) => Sandbox || heels.PublishBonds(value);
 
     /// A Not set body chooses its source by what its skeleton shows, as the aim does.
     public bool HasPenisBones()
@@ -518,6 +565,7 @@ public sealed class SceneService : IDisposable, IEngineHost
 
     public string? LayerSelf(PeerRecord source, string partId)
     {
+        if (Sandbox) return null;
         var outcome = cummy.LayerSelf(partId, source.Name, source.World);
         Plugin.Log.Debug($"Cummy.LayerSelf({partId}, from {source.Key}): {outcome ?? "bridge off or too old"}");
         // Worth a line in the log: these mean nothing was layered for a reason the player may want to know.
@@ -535,7 +583,7 @@ public sealed class SceneService : IDisposable, IEngineHost
     public IReadOnlyList<string>? AimOnto(PeerRecord partner, Anatomy own)
         => Plugin.ObjectTable.LocalPlayer is { } me && Find(partner, me) is { } them ? AimFrom(them, me, own) : null;
 
-    public string? SendLick(PeerRecord partner, string partId) => cummy.SendLick(partner.Name, partner.World, partId);
+    public string? SendLick(PeerRecord partner, string partId) => Sandbox ? null : cummy.SendLick(partner.Name, partner.World, partId);
 
     public string? InsideOf(PeerRecord giver, Anatomy giverAnatomy, Anatomy own)
         => Plugin.ObjectTable.LocalPlayer is { } me && Find(giver, me) is { } them ? InsideFrom(them, me, giverAnatomy, own, entering: false) : null;
@@ -568,6 +616,7 @@ public sealed class SceneService : IDisposable, IEngineHost
 
     public string? CreampieSelf(PeerRecord source, string hole)
     {
+        if (Sandbox) return null;
         var outcome = cummy.CreampieSelf(hole, source.Name, source.World);
         Plugin.Log.Debug($"Cummy.CreampieSelf({hole}, from {source.Key}): {outcome ?? "bridge off or too old"}");
         if (outcome is CummyIpcClient.CummyStrings.Blacklisted or CummyIpcClient.CummyStrings.WrongThread or CummyIpcClient.CummyStrings.Error)
@@ -637,7 +686,7 @@ public sealed class SceneService : IDisposable, IEngineHost
     public void Celebrate(GoalReward reward) => celebrate(reward);
 
     /// Public too, for windows that change the save directly, such as tier visual choices.
-    public void SaveProgress() => TrySaveProgress();
+    public void SaveProgress() { if (!Sandbox) TrySaveProgress(); }
 
     private bool TrySaveProgress()
     {
@@ -663,6 +712,7 @@ public sealed class SceneService : IDisposable, IEngineHost
     /// Writes the logged-in character's progress to <paramref name="path"/>. Returns an error, or null when it worked.
     public string? Export(string path, DateTime now)
     {
+        if (Sandbox) return "沙盒中禁止导出进度。";
         if (Engine is not { } engine || contentId == 0) return "请先登录角色。";
         engine.Flush();
         var save = progress.ForCharacter(contentId, now);
@@ -680,7 +730,8 @@ public sealed class SceneService : IDisposable, IEngineHost
 
     /// Why an import can't happen right now, or null when it can.
     public string? ImportRefusal()
-        => Engine is not { } engine || contentId == 0 ? "请先登录角色。"
+        => Sandbox ? "沙盒中禁止导入进度。"
+            : Engine is not { } engine || contentId == 0 ? "请先登录角色。"
             : engine.Status.State is SceneState.Earning or SceneState.Waiting ? "请先结束场景再导入。"
             : null;
 
@@ -708,6 +759,7 @@ public sealed class SceneService : IDisposable, IEngineHost
     }
 
 #if DEBUG
+    internal (uint Id, nint Address, BellyTag Tag)? PreviewPeer;
     internal SlappyIpc.Diagnostics DebugSlappyIpc => slappy.Debug;
     public string? DebugDetectedAct { get; private set; }
     public Dictionary<int, string> DebugSlappyMatches { get; } = [];
@@ -794,6 +846,7 @@ public sealed class SceneService : IDisposable, IEngineHost
     /// A real layer on this character through Cummy, as a partner's climax would give.
     public void DebugLayerMe()
     {
+        if (Sandbox) { DebugLog("沙盒中不会向 Cummy 写入涂层。"); return; }
         var part = CummyParts.All[Random.Shared.Next(CummyParts.All.Count)];
         DebugLog(cummy.LayerSelf(part, DebugName, DebugWorld) is { } outcome
             ? $"Cummy 添加涂层（{part}）：{outcome}."
