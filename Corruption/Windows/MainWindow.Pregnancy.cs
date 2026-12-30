@@ -146,7 +146,6 @@ public sealed partial class MainWindow
     /// Pregnancy runs on real days, so this moves it along. Everything here changes the real save.
     private void DrawPregnancyDebug(SceneEngine engine)
     {
-        Theme.Heading(FontAwesomeIcon.Seedling, "怀孕");
         var save = engine.Save;
         var p = save.Pregnancy;
         var now = DateTime.UtcNow;
@@ -221,12 +220,50 @@ public sealed partial class MainWindow
     }
 #endif
 
+    private static bool DrawBellySliders(ref BellyTuning tuning, out bool finished)
+    {
+        var (size, pitch, yaw) = tuning.Clamped();
+        size *= 100;
+        ImGui.SetNextItemWidth(220 * Scale);
+        var changed = ImGui.SliderFloat("最大尺寸", ref size, 0, 150, "%.0f%%", ImGuiSliderFlags.AlwaysClamp);
+        finished = ImGui.IsItemDeactivatedAfterEdit();
+        ImGui.SetNextItemWidth(220 * Scale);
+        changed |= ImGui.SliderFloat("上下方向", ref pitch, -45, 45, "%+.0f°", ImGuiSliderFlags.AlwaysClamp);
+        finished |= ImGui.IsItemDeactivatedAfterEdit();
+        ImGui.SetNextItemWidth(220 * Scale);
+        changed |= ImGui.SliderFloat("左右方向", ref yaw, -45, 45, "%+.0f°", ImGuiSliderFlags.AlwaysClamp);
+        finished |= ImGui.IsItemDeactivatedAfterEdit();
+        if (changed) tuning = new(size / 100, pitch, yaw);
+        return changed;
+    }
+
     // ── Settings ─────────────────────────────────────────────────────────────
 
     /// The whole-pregnancy belly, which goes on once a pregnancy is confirmed whether or not tier visuals are on.
     private void DrawBellyPicker(PregnancyState p)
     {
         ImGuiHelpers.ScaledDummy(2f);
+        var enabled = settings.BoneBellyEnabled;
+        if (ImGui.Checkbox("骨骼孕腹（试用）", ref enabled))
+        {
+            settings.BoneBellyEnabled = enabled;
+            settings.Save();
+        }
+        Theme.MutedWrapped("仅自己可见，确认怀孕后随天数增长。拍照模式暂停。与下方外观和分阶段外观会叠加。");
+        if (enabled)
+        {
+            ImGui.PushID("bellySettings");
+            var tuning = settings.BoneBellyTuning;
+            if (DrawBellySliders(ref tuning, out var finished)) settings.BoneBellyTuning = tuning;
+            if (ImGui.SmallButton("恢复默认尺寸和方向"))
+            {
+                settings.BoneBellyTuning = BellyTuning.Default;
+                finished = true;
+            }
+            if (finished) settings.Save();
+            Theme.MutedWrapped("100% 为原试用版的足月大小。自动检查皮肤与衣物，不兼容时使用脊柱，方向调整幅度较小。");
+            ImGui.PopID();
+        }
         ImGui.TextColored(Theme.Pink, "孕肚");
         var slot = new VisualSlot(p.Visuals, PregnancyVisualPlan.BellyKey, "腹部", Theme.Pink);
         p.Visuals.TryGetValue(slot.Key, out var choice);

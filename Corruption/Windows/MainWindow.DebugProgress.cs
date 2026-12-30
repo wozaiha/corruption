@@ -13,7 +13,6 @@ public sealed partial class MainWindow
 
     private void DrawDebugProgress(SceneEngine engine)
     {
-        if (!ImGui.CollapsingHeader("角色进度与计时器")) return;
         var save = engine.Save;
         var now = DateTime.UtcNow;
         ImGui.TextColored(Theme.Warning, "应用后会写入当前角色的真实存档。");

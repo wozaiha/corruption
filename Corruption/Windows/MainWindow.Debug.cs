@@ -7,7 +7,6 @@ using Corruption.Game;
 using Dalamud.Bindings.ImGui;
 // using Dalamud.Game;
 using Dalamud.Game.ClientState.Objects.SubKinds;
-using Dalamud.Interface;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Utility;
 using Lumina.Excel.Sheets;
@@ -26,20 +25,118 @@ public sealed partial class MainWindow
 
     private void DrawDebug(SceneEngine engine)
     {
-        DrawSlappyDps(engine);
-        ImGuiHelpers.ScaledDummy(4f);
-        DrawLockedProfile(engine);
-        DrawDebugProgress(engine);
-        ImGuiHelpers.ScaledDummy(4f);
-        DrawDetectionSpike();
-        ImGuiHelpers.ScaledDummy(4f);
-        DrawSimulator(engine);
-        ImGuiHelpers.ScaledDummy(4f);
-        DrawPregnancyDebug(engine);
-        ImGuiHelpers.ScaledDummy(4f);
-        DrawStatusIconBrowser();
-        ImGuiHelpers.ScaledDummy(4f);
-        DrawApiSelfTest();
+        bool? expand = null;
+        if (ImGui.SmallButton("全部展开")) expand = true;
+        ImGui.SameLine();
+        if (ImGui.SmallButton("全部收起")) expand = false;
+
+        bool Open(string title)
+        {
+            ImGuiHelpers.ScaledDummy(3f);
+            if (expand.HasValue) ImGui.SetNextItemOpen(expand.Value, ImGuiCond.Always);
+            return ImGui.CollapsingHeader(title);
+        }
+
+        if (Open("Slappy DPS###debugSlappy"))
+        {
+            scene.DebugSlappyRequested = true;
+            if (BeginLivePanel("##slappyReadings", 17)) DrawSlappyDps(engine);
+            ImGui.EndChild();
+        }
+        if (Open("修改已锁定的角色资料###debugProfile")) DrawLockedProfile(engine);
+        if (Open("角色进度与计时器###debugProgress")) DrawDebugProgress(engine);
+        if (Open("动作检测###debugDetection"))
+        {
+            scene.DebugSlappyRequested = true;
+            if (BeginLivePanel("##detectionReadings", 13)) DrawDetectionSpike();
+            ImGui.EndChild();
+        }
+        if (Open(scene.DebugPartnerActive ? "搭档模拟器 · 运行中###debugSimulator" : "搭档模拟器###debugSimulator"))
+            DrawSimulator(engine);
+        if (Open(scene.Belly.Preview.HasValue ? "骨骼孕腹（试用） · 预览中###debugBelly" : "骨骼孕腹（试用）###debugBelly"))
+            DrawBellyDebug();
+        if (Open("怀孕###debugPregnancy")) DrawPregnancyDebug(engine);
+        if (Open("状态图标###debugIcons")) DrawStatusIconBrowser();
+        if (Open("插件 API 自检###debugApi")) DrawApiSelfTest();
+    }
+
+    // A changing pair count or a long action name must not move the controls in the next section.
+    private static bool BeginLivePanel(string id, int lines)
+        => ImGui.BeginChild(id, new Vector2(0, ImGui.GetTextLineHeightWithSpacing() * lines),
+            true, ImGuiWindowFlags.AlwaysVerticalScrollbar | ImGuiWindowFlags.HorizontalScrollbar);
+
+    private static readonly string[] BellyModes = ["自动（优先腹部）", "腹部 · nf_bulge_a", "脊柱 · j_sebo_a"];
+
+    private void DrawBellyDebug()
+    {
+        var belly = scene.Belly;
+        var rig = belly.Rig;
+        var mode = (int)rig.Mode;
+        ImGui.SetNextItemWidth(220 * Scale);
+        if (ImGui.Combo("骨骼模式", ref mode, BellyModes, BellyModes.Length)) rig.Mode = (BellyMode)mode;
+        Theme.MutedWrapped("拖动即可预览，无需开启怀孕。关闭主窗口结束预览并恢复自动选择。强制模式会跳过衣物判断。");
+        if (ImGui.SmallButton("早期##belly")) belly.Preview = .25f;
+        ImGui.SameLine();
+        if (ImGui.SmallButton("中期##belly")) belly.Preview = .60f;
+        ImGui.SameLine();
+        if (ImGui.SmallButton("晚期##belly")) belly.Preview = 1;
+        ImGui.SameLine();
+        if (ImGui.SmallButton("结束预览")) belly.EndPreview();
+        var preview = (belly.Preview ?? 1) * 100;
+        ImGui.SetNextItemWidth(220 * Scale);
+        if (ImGui.SliderFloat("孕期进度", ref preview, 0, 100, "%.0f%%", ImGuiSliderFlags.AlwaysClamp))
+            belly.Preview = preview / 100;
+        var tuning = belly.PreviewTuning ?? settings.BoneBellyTuning;
+        if (DrawBellySliders(ref tuning, out _))
+        {
+            belly.PreviewTuning = tuning;
+            belly.Preview ??= 1;
+        }
+        if (ImGui.SmallButton("重置预览参数"))
+        {
+            belly.PreviewTuning = BellyTuning.Default;
+            belly.Preview = 1;
+        }
+        ImGui.SameLine();
+        if (ImGui.SmallButton("保存尺寸和方向"))
+        {
+            settings.BoneBellyTuning = (belly.PreviewTuning ?? settings.BoneBellyTuning).Clamped();
+            settings.Save();
+        }
+        ImGui.SameLine();
+        if (ImGui.SmallButton("重新检测衣物"))
+        {
+            belly.Outfit.Reset();
+            belly.Preview ??= 1;
+        }
+        if (BeginLivePanel("##bellyReadings", 10)) DrawBellyReadings(belly, rig);
+        ImGui.EndChild();
+    }
+
+    private static void DrawBellyReadings(BellyRenderer belly, BellyRig rig)
+    {
+        Theme.MutedText($"皮肤与衣物  {belly.Outfit.Status}");
+        if (belly.Outfit.Coverage is { } fit)
+            Theme.MutedText($"跟随区域 {fit.Following}    衣物不跟随 {fit.Covered}    皮肤接缝风险 {fit.Split}");
+        Theme.MutedText($"{(belly.Preview.HasValue ? "预览" : "跟随存档")}  {belly.Progress:P0}   {belly.Status}");
+        Theme.MutedText($"Hook ×{belly.Hooks}   {belly.Order}");
+        Theme.MutedText($"采用 {rig.Name}（{rig.Count} 根）   应用 {rig.Frames}   恢复 {rig.Recoveries}   跳过 {rig.Skips}");
+        if (rig.Bound)
+            Theme.MutedText($"腹部及髋骨 {(rig.HasBulge ? "有" : "无")}    脊柱 {(rig.HasSpine ? "有" : "无")}");
+        if (rig.Sample is { } sample)
+        {
+            static string V(Vector3 v) => $"{v.X:0.000} / {v.Y:0.000} / {v.Z:0.000}";
+            Theme.MutedText($"缩放 XYZ   读取 {V(rig.Current.Scale)}   恢复 {rig.Restored} 项");
+            Theme.MutedText($"基础 {V(sample.Original.Scale)}    Corr {V(sample.Applied.Scale)}");
+            Theme.MutedText($"渲染返回 {V(sample.Final.Scale)}    Corr 位移 {Vector3.Distance(sample.Applied.Position, sample.Original.Position)*1000:0.0} mm");
+        }
+    }
+
+    public override void OnClose()
+    {
+        scene.Belly.EndPreview();
+        scene.Belly.Rig.Mode = BellyMode.Auto;
+        base.OnClose();
     }
 
     private ProfileSetup? debugProfileSource;
@@ -49,7 +146,6 @@ public sealed partial class MainWindow
 
     private void DrawLockedProfile(SceneEngine engine)
     {
-        if (!ImGui.CollapsingHeader("修改已锁定的角色资料")) return;
         var save = engine.Save;
         if (save.Setup is not { } setup)
         {
@@ -125,8 +221,6 @@ public sealed partial class MainWindow
 
     private void DrawSlappyDps(SceneEngine engine)
     {
-        scene.DebugSlappyRequested = true;
-        Theme.Heading(FontAwesomeIcon.Plug, "Slappy DPS");
         var now = DateTime.UtcNow;
         var links = scene.DebugSlappyLinks;
         var dps = scene.DebugSlappyPartner;
@@ -289,7 +383,6 @@ public sealed partial class MainWindow
 
     private void DrawApiSelfTest()
     {
-        Theme.Heading(FontAwesomeIcon.Plug, "插件 API 自检");
         var c = ApiClient();
         Theme.MutedText($"API 版本 {c.ApiVersion()}，可用状态 {(c.IsAvailable ? "是" : "否")}");
         Theme.MutedWrapped(c.GetProfile().ToString());
@@ -334,7 +427,6 @@ public sealed partial class MainWindow
     /// Search by icon ID prefix. Localized names are only used for tooltips.
     private void DrawStatusIconBrowser()
     {
-        Theme.Heading(FontAwesomeIcon.Icons, "状态图标");
         // statusIcons ??= Plugin.DataManager.GetExcelSheet<Status>(ClientLanguage.English)
         // .Where(r => r.Icon != 0 && !r.Name.IsEmpty)
         // .Select(r => (r.Icon, Name: r.Name.ExtractText()))
@@ -400,7 +492,6 @@ public sealed partial class MainWindow
     /// What the in-game spike needs: raw pose state, and what Penumbra serves for the current pose.
     private void DrawDetectionSpike()
     {
-        Theme.Heading(FontAwesomeIcon.Search, "动作检测");
         var me = Plugin.ObjectTable.LocalPlayer;
         var pose = PoseReader.Read(me);
         var race = PoseReader.RaceCode(me);
@@ -459,7 +550,6 @@ public sealed partial class MainWindow
 
     private void DrawSimulator(SceneEngine engine)
     {
-        Theme.Heading(FontAwesomeIcon.Robot, "搭档模拟器");
         var active = scene.DebugPartnerActive;
         if (ImGui.Checkbox("模拟玩家在场", ref active)) scene.DebugPartnerActive = active;
         if (!active) return;

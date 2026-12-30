@@ -86,6 +86,8 @@ public sealed class SceneService : IDisposable, IEngineHost
         set => plates.Hidden = value;
     }
 
+    internal BellyRenderer Belly { get; } = new();
+
     private readonly ContactService contact = new();
 
     /// What this character and their scene partner are doing with each other right now.
@@ -134,6 +136,7 @@ public sealed class SceneService : IDisposable, IEngineHost
     public void Dispose()
     {
         Plugin.Framework.Update -= OnUpdate;
+        Belly.Dispose();
         heels.BecameAvailable -= OnHeelsAvailable;
         cummy.LickResult -= OnLickResult;
         cummy.PartChanged -= OnPartChanged;
@@ -146,6 +149,7 @@ public sealed class SceneService : IDisposable, IEngineHost
     private void OnUpdate(IFramework framework)
     {
         CheckKeys();
+        Belly.Update(Engine, settings, ScreenCleared);
 
         var now = DateTime.UtcNow;
         if (Engine is { } current)

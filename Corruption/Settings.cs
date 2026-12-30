@@ -35,6 +35,9 @@ public sealed class Settings : IPluginConfiguration
 
     public bool ShowInCutscenesAndGpose { get; set; }
 
+    public bool BoneBellyEnabled { get; set; }
+    public BellyTuning BoneBellyTuning { get; set; } = BellyTuning.Default;
+
     /// What you and your partner are doing with each other, on the scene card. It's followed either way.
     public bool ShowContact { get; set; } = true;
 

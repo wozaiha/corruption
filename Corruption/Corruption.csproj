@@ -44,6 +44,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Ape\Ape.Game\Ape.Game.csproj" AdditionalProperties="DalamudLibPath=$(DalamudLibPath)" />
+    <Content Include="..\Ape\LICENSE" Link="Ape.LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="..\Corruption.Core\Corruption.Core.csproj" />
     <!-- Built from source against the submodules, as Cummy does. -->
     <ProjectReference Include="..\Penumbra.Api\Penumbra.Api.csproj" />
