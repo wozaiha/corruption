@@ -87,14 +87,17 @@ internal sealed class BellyRenderer : IDisposable
     }
 #endif
 
-    internal void Update(SceneEngine? engine, Settings settings, bool hidden)
+    internal void Update(SceneEngine? engine, Settings settings, bool hidden, bool pregnancyApplied)
     {
 #if DEBUG
         updateNumber++;
         Trace.Tick();
         if (Trace.Running && Trace.Elapsed - lastRow >= .25) Record("no-render", false);
 #endif
-        if (!settings.BoneBellyEnabled && !rig.Pending && active == null && Peers.Count == 0
+        var nowUtc = DateTime.UtcNow;
+        var visual = engine == null ? null : PregnancyVisualPlan.Wanted(engine.Save, nowUtc,
+            settings.RemoveVisualWhilePaused, settings.TierVisualsEnabled);
+        if (visual?.Kind != VisualKind.BoneBelly && !rig.Pending && active == null && Peers.Count == 0
 #if DEBUG
             && Preview == null
 #endif
@@ -123,6 +126,8 @@ internal sealed class BellyRenderer : IDisposable
         else if (hidden || Plugin.ClientState.IsGPosing || Plugin.PluginInterface.UiBuilder.CutsceneActive)
             Status = "清屏、拍照或过场暂停";
         else if (engine.IsExcluded || PoseReader.ExclusionOf(me) != Exclusion.None) Status = "角色不可用";
+        else if (pregnancyApplied || visual is { Kind: not VisualKind.BoneBelly })
+            Status = "孕期外观优先，骨骼孕腹已暂停";
 #if DEBUG
         else if (Preview is { } preview)
         {
@@ -131,11 +136,8 @@ internal sealed class BellyRenderer : IDisposable
             if (progress == 0) Status = "预览进度为零";
         }
 #endif
-        else if (!settings.BoneBellyEnabled) Status = "未开启";
-        else if (engine.Save.Setup == null || (engine.Save.Paused && settings.RemoveVisualWhilePaused))
-            Status = "未设置或已暂停";
-        else if (!PregnancyBook.IsConfirmed(engine.Save.Pregnancy)) Status = "等待确认怀孕";
-        else progress = (float)(PregnancyBook.DaysPregnant(engine.Save.Pregnancy, DateTime.UtcNow) / PregnancyBook.DaysLong);
+        else if (visual?.Kind != VisualKind.BoneBelly) Status = "未选择骨骼孕腹或尚未确认怀孕";
+        else progress = (float)(PregnancyBook.DaysPregnant(engine.Save.Pregnancy, nowUtc) / PregnancyBook.DaysLong);
         Peers.Update(settings.ShowPeerBellies && me != null && engine != null && !engine.IsExcluded &&
             !hidden && !Plugin.ClientState.IsGPosing && !Plugin.PluginInterface.UiBuilder.CutsceneActive);
         if (progress > 0)

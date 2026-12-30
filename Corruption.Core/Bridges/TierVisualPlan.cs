@@ -1,6 +1,6 @@
 namespace Corruption.Core;
 
-public enum VisualKind { Glamourer, Penumbra }
+public enum VisualKind { Glamourer, Penumbra, BoneBelly }
 
 /// A look chosen for a tier: a Glamourer design, or a Penumbra mod with one option per group.
 public sealed class TierVisual
@@ -44,6 +44,15 @@ public static class PregnancyVisualPlan
 
     /// Where the whole-pregnancy belly from the Pregnancy settings is stored, beside the trimesters.
     public const string BellyKey = "Belly";
+
+    public static TierVisual Bone() => new() { Kind = VisualKind.BoneBelly, Name = "骨骼孕腹" };
+
+    // Older preview builds stored an independent switch for all characters.
+    public static bool MigrateBoneChoice(PregnancyState p)
+        => p.Enabled && p.CanCarry && p.Visuals.TryAdd(BellyKey, Bone());
+
+    public static bool UsesBones(CharacterSave save, DateTime now, bool removeWhilePaused, bool trimestersOn)
+        => Wanted(save, now, removeWhilePaused, trimestersOn)?.Kind == VisualKind.BoneBelly;
 
     /// While pregnant and confirmed, in the same cases tier visuals apply: the current trimester's own choice when
     /// trimester visuals are on (tier visuals are) and it has one, else the belly. Null when neither applies.

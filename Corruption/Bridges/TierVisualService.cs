@@ -22,6 +22,7 @@ public sealed class TierVisualService : IDisposable
     private TierVisual? appliedTier;
     private TierVisual? appliedPregnancy;
     private readonly List<(Guid Collection, string Mod)> appliedMods = [];
+    private (Guid Collection, string Mod)? pendingBellyRemoval;
     private bool appliedDesign;
     private bool superseded;
     private DateTime ownApplyUntil = DateTime.MinValue;
@@ -41,6 +42,7 @@ public sealed class TierVisualService : IDisposable
     }
 
     /// What's on the character from Corruption, for the Settings page.
+    public bool PregnancyApplied => appliedPregnancy != null || pendingBellyRemoval.HasValue;
     public TierVisual? Applied => appliedPregnancy ?? appliedTier;
 
     public string AppliedText => string.Join("、", new[] { appliedTier, appliedPregnancy }.OfType<TierVisual>().Select(v => v.Name));
@@ -59,10 +61,19 @@ public sealed class TierVisualService : IDisposable
     /// Run once a second with what should be on now.
     public void Update(DateTime now, TierVisual? tier, TierVisual? pregnancy)
     {
+        // Only the local renderer handles bone visuals. Remove any prior pregnancy mod first.
+        if (pregnancy?.Kind == VisualKind.BoneBelly) pregnancy = null;
+        if (tier?.Kind == VisualKind.BoneBelly) tier = null;
         var same = Same(tier, appliedTier) && Same(pregnancy, appliedPregnancy);
-        if (same || now < nextTry) return;
+        if ((same && !pendingBellyRemoval.HasValue) || now < nextTry) return;
 
         RemoveApplied();
+        if (pendingBellyRemoval.HasValue)
+        {
+            Problem = "孕肚模组移除失败，已暂停切换，稍后重试。";
+            nextTry = now + RetryInterval;
+            return;
+        }
         Problem = null;
         var ok = true;
         if (tier is not null) ok &= Apply(tier, now, ref appliedTier);
@@ -82,7 +93,15 @@ public sealed class TierVisualService : IDisposable
             else Plugin.Log.Information("Tier visual: left the Glamourer design alone, since something else changed the character after it.");
         }
         var redraw = appliedMods.Count > 0;
-        foreach (var (collection, mod) in appliedMods) penumbra.TryRemoveTemporary(collection, mod);
+        if (pendingBellyRemoval is { } pending && penumbra.TryRemoveTemporary(pending.Collection, pending.Mod))
+        {
+            pendingBellyRemoval = null;
+            redraw = true;
+        }
+        foreach (var (collection, mod) in appliedMods)
+            if (!penumbra.TryRemoveTemporary(collection, mod)
+                && appliedPregnancy is { Kind: VisualKind.Penumbra } previous && previous.ModDirectory == mod)
+                pendingBellyRemoval = (collection, mod);
         if (redraw) penumbra.TryRedrawPlayer();
 
         appliedMods.Clear();

@@ -15,6 +15,8 @@ public sealed partial class MainWindow
     private bool draftBreed;
     private int draftCycleDay = PregnancyBook.DefaultStartDay;
     private bool confirmingPregnancyOff;
+    private static readonly string[] BellyKinds = ["无", "Glamourer 设计", "Penumbra 模组", "骨骼（试用）"];
+    private PregnancyState? editingBelly;
     private int bellyKind;
     private string bellyFilter = "";
 
@@ -243,15 +245,38 @@ public sealed partial class MainWindow
     private void DrawBellyPicker(PregnancyState p)
     {
         ImGuiHelpers.ScaledDummy(2f);
-        var enabled = settings.BoneBellyEnabled;
-        if (ImGui.Checkbox("骨骼孕腹（试用）", ref enabled))
+        var slot = new VisualSlot(p.Visuals, PregnancyVisualPlan.BellyKey, "腹部", Theme.Pink);
+        p.Visuals.TryGetValue(slot.Key, out var choice);
+        if (editingBelly != p)
         {
-            settings.BoneBellyEnabled = enabled;
-            settings.Save();
+            editingBelly = p;
+            bellyKind = choice == null ? 0 : (int)choice.Kind + 1;
+            bellyFilter = "";
         }
-        Theme.MutedWrapped("默认仅自己可见，确认怀孕后随天数增长。拍照模式暂停。与下方外观和分阶段外观会叠加。");
-        if (enabled)
+        ImGui.TextColored(Theme.Pink, "孕肚");
+        ImGui.SameLine();
+        Theme.MutedWrapped(choice switch
         {
+            null => "无",
+            { Kind: VisualKind.BoneBelly } => "骨骼孕腹（试用）",
+            _ => $"{(choice.Kind == VisualKind.Glamourer ? "设计" : "模组")}：{choice.Name}{OptionsText(choice)}",
+        });
+        Theme.MutedWrapped("确认怀孕后启用，分娩时移除。孕肚只能选一种。启用阶段外观后，对应孕期的外观会优先替换孕肚。");
+        ImGui.PushID("belly");
+        if (Theme.Choice("bellyKind", BellyKinds, ref bellyKind))
+        {
+            bellyFilter = "";
+            if (bellyKind == 3 && choice?.Kind != VisualKind.BoneBelly)
+                SetVisual(slot, PregnancyVisualPlan.Bone());
+            else if (bellyKind == 0 && choice != null) SetVisual(slot, null);
+        }
+        if (bellyKind is 1 or 2 && (choice == null || bellyKind != (int)choice.Kind + 1))
+            Theme.MutedWrapped("选定具体设计或模组后替换当前孕肚。");
+        if (bellyKind == 1) DrawDesignPicker(slot, ref bellyFilter);
+        else if (bellyKind == 2) DrawModPicker(slot, ref bellyFilter);
+        else if (bellyKind == 3)
+        {
+            Theme.MutedWrapped("默认仅自己可见，随孕期增长，拍照模式暂停。");
             ImGui.PushID("bellySettings");
             var share = settings.ShareBoneBelly;
             if (ImGui.Checkbox("向同步玩家分享我的骨骼孕腹", ref share))
@@ -270,27 +295,6 @@ public sealed partial class MainWindow
             if (finished) settings.Save();
             Theme.MutedWrapped("根据皮肤与衣物选择腹骨或骨盆，配合下脊柱。普通骨架的方向变化较小，实际尺寸受腰背和臀部保护限制。识别到 Slappy 受方腹部膨起时，随孕期逐渐减弱，足月目标保留 30%。");
             ImGui.PopID();
-        }
-        ImGui.TextColored(Theme.Pink, "孕肚");
-        var slot = new VisualSlot(p.Visuals, PregnancyVisualPlan.BellyKey, "腹部", Theme.Pink);
-        p.Visuals.TryGetValue(slot.Key, out var choice);
-        ImGui.SameLine();
-        Theme.MutedWrapped(choice is null ? "无" : $"{(choice.Kind == VisualKind.Glamourer ? "设计" : "模组")}: {choice.Name}{OptionsText(choice)}");
-        Theme.MutedWrapped("确认怀孕后持续显示，分娩时移除。如开启阶段外观并设置了对应孕期外观，将优先使用该外观。同步玩家可见。");
-
-        ImGui.PushID("belly");
-        if (Theme.Choice("bellyKind", VisualKindNames, ref bellyKind)) bellyFilter = "";
-        switch (bellyKind)
-        {
-            case 0:
-                if (choice is not null && ImGui.Button("清除孕肚")) SetVisual(slot, null);
-                break;
-            case 1:
-                DrawDesignPicker(slot, ref bellyFilter);
-                break;
-            default:
-                DrawModPicker(slot, ref bellyFilter);
-                break;
         }
         ImGui.PopID();
     }

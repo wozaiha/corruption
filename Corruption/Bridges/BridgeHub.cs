@@ -91,7 +91,7 @@ public sealed class BridgeHub : IDisposable
     }
 
     /// Once a second, after the engine's sample.
-    public void Update(DateTime now, SceneEngine engine, string selfKey)
+    public void Update(DateTime now, SceneEngine engine, string selfKey, bool bonePending)
     {
         if (engine.IsExcluded)
         {
@@ -102,8 +102,8 @@ public sealed class BridgeHub : IDisposable
         var save = engine.Save;
         Visuals.Update(now,
             settings.TierVisualsEnabled ? TierVisualPlan.Wanted(save, settings.RemoveVisualWhilePaused) : null,
-            // The belly from the Pregnancy settings applies on its own; trimester visuals only while tier visuals are on.
-            PregnancyVisualPlan.Wanted(save, now, settings.RemoveVisualWhilePaused, settings.TierVisualsEnabled));
+            // Wait for the renderer to restore the previous pose before a design or mod redraws it.
+            bonePending ? null : PregnancyVisualPlan.Wanted(save, now, settings.RemoveVisualWhilePaused, settings.TierVisualsEnabled));
 
         if (!settings.MoodlesEnabled) return;
         if (!leftoversCleared && Plugin.ObjectTable.LocalPlayer is not null)

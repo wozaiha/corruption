@@ -125,6 +125,17 @@ public sealed class SceneService : IDisposable, IEngineHost
         backupDirectory = Path.Combine(configDirectory, "backups");
         progress = SaveBackups.LoadWithRecovery<ProgressFile>(progressPath, backupDirectory, out var error);
         startupError = error ?? acts.LoadError;
+        if (error == null && settings.BoneBellyEnabled)
+        {
+            bool changed = false;
+            foreach (var saved in progress.Characters.Values)
+                changed |= PregnancyVisualPlan.MigrateBoneChoice(saved.Pregnancy);
+            if (!changed || TrySaveProgress())
+            {
+                settings.BoneBellyEnabled = false;
+                settings.Save();
+            }
+        }
 
         heels.BecameAvailable += OnHeelsAvailable;
         cummy.LickResult += OnLickResult;
@@ -149,7 +160,7 @@ public sealed class SceneService : IDisposable, IEngineHost
     private void OnUpdate(IFramework framework)
     {
         CheckKeys();
-        Belly.Update(Engine, settings, ScreenCleared);
+        Belly.Update(Engine, settings, ScreenCleared, bridges.Visuals.PregnancyApplied);
 
         var now = DateTime.UtcNow;
         if (Engine is { } current)
@@ -195,7 +206,7 @@ public sealed class SceneService : IDisposable, IEngineHost
             contact.PartnerId = engine.IsVerified && engine.Status.Partner is { } partner
                 ? labelled.FirstOrDefault(l => l.Player.Player.Key == partner.Key).EntityId : 0;
             UpdatePlates(engine, me, labelled);
-            bridges.Update(now, engine, self);
+            bridges.Update(now, engine, self, Belly.Rig.Pending);
             Sampled?.Invoke(now);
         }
         else
@@ -212,7 +223,8 @@ public sealed class SceneService : IDisposable, IEngineHost
 
     private void UpdateBellyTag(SceneEngine? engine, DateTime now)
     {
-        BellyTag? wanted = engine != null && settings.BoneBellyEnabled && settings.ShareBoneBelly &&
+        BellyTag? wanted = engine != null && settings.ShareBoneBelly && !bridges.Visuals.PregnancyApplied &&
+            PregnancyVisualPlan.UsesBones(engine.Save, now, settings.RemoveVisualWhilePaused, settings.TierVisualsEnabled) &&
             engine.Save.Setup != null && !engine.Save.Hidden && !engine.Save.Paused && !engine.IsExcluded
             ? BellyTag.From(engine.Save.Pregnancy, now, settings.BoneBellyTuning) : null;
         if (!refreshBelly && publishedBelly == wanted) return;
@@ -625,16 +637,19 @@ public sealed class SceneService : IDisposable, IEngineHost
     public void Celebrate(GoalReward reward) => celebrate(reward);
 
     /// Public too, for windows that change the save directly, such as tier visual choices.
-    public void SaveProgress()
+    public void SaveProgress() => TrySaveProgress();
+
+    private bool TrySaveProgress()
     {
         try { JsonStore.Save(progressPath, progress); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Plugin.Log.Error(ex, "Couldn't save progress.json.");
-            return;
+            return false;
         }
         // Copied from the file just written, so a damaged file never becomes a backup.
         if (SaveBackups.TryDaily(progressPath, backupDirectory, DateTime.UtcNow) is { } error) Plugin.Log.Warning(error);
+        return true;
     }
 
     // ── Export and import ─────────────────────────────────────────────────────

@@ -110,6 +110,36 @@ public class PregnancyBellyTests
         Assert.NotNull(PregnancyVisualPlan.Wanted(save, T0.AddDays(7), false, false));
         Assert.Null(PregnancyVisualPlan.Wanted(save, T0.AddDays(7), true, false));
     }
+
+    [Theory]
+    [InlineData(VisualKind.Penumbra)]
+    [InlineData(VisualKind.Glamourer)]
+    public void LegacyBoneSwitchPreservesExistingChoice(VisualKind kind)
+    {
+        var save = WithBelly();
+        var current = save.Pregnancy.Visuals[PregnancyVisualPlan.BellyKey];
+        current.Kind = kind;
+        Assert.False(PregnancyVisualPlan.MigrateBoneChoice(save.Pregnancy));
+        Assert.Same(current, PregnancyVisualPlan.Wanted(save, T0.AddDays(1), false, true));
+        Assert.False(PregnancyVisualPlan.UsesBones(save, T0.AddDays(1), false, true));
+    }
+
+    [Fact]
+    public void BoneChoiceSharesTheBellySlotAndYieldsToTrimester()
+    {
+        var save = WithBelly();
+        save.Pregnancy.Visuals.Remove(PregnancyVisualPlan.BellyKey);
+        Assert.True(PregnancyVisualPlan.MigrateBoneChoice(save.Pregnancy));
+        Assert.False(PregnancyVisualPlan.MigrateBoneChoice(save.Pregnancy));
+        Assert.True(PregnancyVisualPlan.UsesBones(save, T0.AddDays(1), false, true));
+        Assert.False(PregnancyVisualPlan.UsesBones(save, T0.AddDays(7), false, true));
+        Assert.True(PregnancyVisualPlan.UsesBones(save, T0.AddDays(7), false, false));
+        Assert.True(PregnancyVisualPlan.UsesBones(save, T0.AddDays(12), false, true));
+        save.Paused = true;
+        Assert.False(PregnancyVisualPlan.UsesBones(save, T0.AddDays(12), true, true));
+        save.Pregnancy.Visuals[PregnancyVisualPlan.BellyKey] = new() { Kind = VisualKind.Penumbra };
+        Assert.False(PregnancyVisualPlan.UsesBones(save, T0.AddDays(12), false, true));
+    }
 }
 
 public class PregnancyMoodleTests

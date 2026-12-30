@@ -37,6 +37,7 @@ public sealed class Settings : IPluginConfiguration
 
     public bool ShareBoneBelly { get; set; }
     public bool ShowPeerBellies { get; set; } = true;
+    // Legacy preview setting, migrated to each character’s Belly slot.
     public bool BoneBellyEnabled { get; set; }
     public BellyTuning BoneBellyTuning { get; set; } = BellyTuning.Default;
 
