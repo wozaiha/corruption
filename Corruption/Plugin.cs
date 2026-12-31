@@ -92,6 +92,7 @@ public sealed class Plugin : IDalamudPlugin
 
         mainWindow = new MainWindow(settings, balance, scene, acts, penumbra, heels, cummy, bridges, plateRenderer, detector, popup);
         windows.AddWindow(mainWindow);
+        if (scene.Store.Error != null) mainWindow.IsOpen = true;
         var welcome = new WelcomeWindow(settings, scene, balance, cummy, bridges, acts, () => mainWindow.IsOpen = true);
         windows.AddWindow(welcome);
         tour = new TourService(mainWindow, () => !welcome.IsOpen && scene.Engine is { IsExcluded: false, Save.Setup: not null });

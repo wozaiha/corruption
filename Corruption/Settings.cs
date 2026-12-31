@@ -12,6 +12,8 @@ public sealed class Settings : IPluginConfiguration
 
     public int Version { get; set; } = CurrentVersion;
 
+    public bool ProgressSealed { get; set; }
+
     public bool PlateShowOwn { get; set; } = true;
     public bool PlateShowPartners { get; set; } = true;
     public string PlateTemplate { get; set; } = PlateComposer.DefaultTemplate;

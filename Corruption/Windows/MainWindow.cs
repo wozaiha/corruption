@@ -126,6 +126,11 @@ public sealed partial class MainWindow : Window
         fileDialog.Draw();
         HelpLinks.Draw();
         helpDrawn = true;
+        if (scene.Store.Error != null)
+        {
+            DrawRecovery(scene.Store);
+            return;
+        }
         if (scene.Engine is not { } engine)
         {
             Theme.MutedText("请先登录角色。");

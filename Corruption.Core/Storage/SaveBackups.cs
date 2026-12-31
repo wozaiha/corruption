@@ -1,6 +1,3 @@
-using System.Globalization;
-using System.Text.Json;
-
 namespace Corruption.Core;
 
 /// Copies of a save kept beside it: one a day, and one before each import, so a damaged or overwritten save can be
@@ -60,56 +57,6 @@ public static class SaveBackups
         foreach (var old in Safety(backupDir).Skip(SafetyKept)) File.Delete(old);
     }
 
-    /// Loads <paramref name="path"/>. When it's unreadable, or missing while backups exist, loads the newest backup that
-    /// reads instead. <paramref name="message"/> tells the user what happened; it's null for a normal load or a fresh
-    /// install.
-    public static T LoadWithRecovery<T>(string path, string backupDir, out string? message) where T : new()
-    {
-        var missing = !File.Exists(path);
-        var value = JsonStore.Load<T>(path, out var error);
-        message = error;
-        if (!missing && error is null) return value;
-
-        var candidates = Daily(path, backupDir).Concat(Safety(backupDir)).ToList();
-        if (candidates.Count == 0) return value;
-
-        foreach (var backup in candidates)
-        {
-            if (!TryRead<T>(backup, out var recovered)) continue;
-            var what = missing ? $"{Path.GetFileName(path)} 丢失" : $"{Path.GetFileName(path)} 无法读取";
-            message = $"{what}，已从 {Describe(backup)} 恢复进度。";
-            return recovered;
-        }
-
-        message = missing
-            ? $"{Path.GetFileName(path)} 丢失且无可用备份，将从头开始。"
-            : $"{error} 也没有可读取的备份，将从头开始。";
-        return value;
-    }
-
-    private static bool TryRead<T>(string path, out T value) where T : new()
-    {
-        try
-        {
-            value = JsonStore.Deserialize<T>(File.ReadAllText(path)) ?? new T();
-            return true;
-        }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
-        {
-            value = new T();
-            return false;
-        }
-    }
-
-    /// "the backup of 8 December 2026", or "the copy saved before an import on 8 December 2026".
-    private static string Describe(string backup)
-    {
-        var name = Path.GetFileNameWithoutExtension(backup);
-        if (name.StartsWith(SafetyPrefix, StringComparison.Ordinal)
-            && DateTime.TryParseExact(name[SafetyPrefix.Length..], "yyyyMMddHHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var at))
-            return $"{at:d MMMM yyyy} 导入前的存档";
-        return DateTime.TryParseExact(name[^8..], "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
-            ? $"{day:d MMMM yyyy} 的备份"
-            : Path.GetFileName(backup);
-    }
+    internal static IEnumerable<string> Candidates(string path, string backupDir)
+        => Daily(path, backupDir).Concat(Safety(backupDir));
 }

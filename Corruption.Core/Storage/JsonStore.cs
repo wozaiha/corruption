@@ -38,6 +38,7 @@ public static class JsonStore
     }
 
     public static void Save<T>(string path, T value) => WriteDurably(path, Serialize(value));
+    public static void SaveSealed<T>(string path, T value) where T : ISealed => WriteDurably(path, SaveSeal.Serialize(value));
 
     public static string Serialize<T>(T value) => JsonSerializer.Serialize(value, Options);
 

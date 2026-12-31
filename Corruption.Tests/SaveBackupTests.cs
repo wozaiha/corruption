@@ -22,8 +22,8 @@ public sealed class SaveBackupTests : IDisposable
     [Fact]
     public void SavingOverAFileLeavesValidJsonAndNoTemp()
     {
-        JsonStore.Save(SavePath, WithLevel(3));
-        JsonStore.Save(SavePath, WithLevel(27));
+        JsonStore.SaveSealed(SavePath, WithLevel(3));
+        JsonStore.SaveSealed(SavePath, WithLevel(27));
 
         Assert.False(File.Exists($"{SavePath}.tmp"));
         var loaded = JsonStore.Load<ProgressFile>(SavePath, out var error);
@@ -41,7 +41,7 @@ public sealed class SaveBackupTests : IDisposable
     [Fact]
     public void FirstSaveOfTheDayIsBackedUp()
     {
-        JsonStore.Save(SavePath, WithLevel(5));
+        JsonStore.SaveSealed(SavePath, WithLevel(5));
         Assert.Null(SaveBackups.TryDaily(SavePath, BackupDir, Day1));
         Assert.Equal(["progress-20261201.json"], BackupNames());
         Assert.Equal(5, JsonStore.Load<ProgressFile>(Backup("progress-20261201.json"), out _).Characters["1"].Level);
@@ -50,9 +50,9 @@ public sealed class SaveBackupTests : IDisposable
     [Fact]
     public void LaterSavesTheSameDayDontRewriteIt()
     {
-        JsonStore.Save(SavePath, WithLevel(5));
+        JsonStore.SaveSealed(SavePath, WithLevel(5));
         SaveBackups.TryDaily(SavePath, BackupDir, Day1);
-        JsonStore.Save(SavePath, WithLevel(6));
+        JsonStore.SaveSealed(SavePath, WithLevel(6));
         SaveBackups.TryDaily(SavePath, BackupDir, Day1.AddHours(5));
         Assert.Equal(5, JsonStore.Load<ProgressFile>(Backup("progress-20261201.json"), out _).Characters["1"].Level);
     }
@@ -60,7 +60,7 @@ public sealed class SaveBackupTests : IDisposable
     [Fact]
     public void OnlyTheNewestSevenDailyBackupsAreKept()
     {
-        JsonStore.Save(SavePath, WithLevel(5));
+        JsonStore.SaveSealed(SavePath, WithLevel(5));
         for (var i = 0; i < 8; i++) SaveBackups.TryDaily(SavePath, BackupDir, Day1.AddDays(i));
         var names = BackupNames();
         Assert.Equal(SaveBackups.DailyKept, names.Length);
@@ -79,7 +79,7 @@ public sealed class SaveBackupTests : IDisposable
     [Fact]
     public void SafetyCopiesAndDailyCopiesRotateApart()
     {
-        JsonStore.Save(SavePath, WithLevel(5));
+        JsonStore.SaveSealed(SavePath, WithLevel(5));
         for (var i = 0; i < 7; i++) SaveBackups.Safety(SavePath, BackupDir, Day1.AddMinutes(i));
         for (var i = 0; i < 9; i++) SaveBackups.TryDaily(SavePath, BackupDir, Day1.AddDays(i));
         var names = BackupNames();
@@ -91,95 +91,157 @@ public sealed class SaveBackupTests : IDisposable
 
     private void Damage(string path) => File.WriteAllText(path, "{ not json");
 
-    [Fact]
-    public void ADamagedSaveRecoversFromTheNewestBackup()
+    private ProgressStore Open(bool required = true)
     {
-        JsonStore.Save(SavePath, WithLevel(20));
-        SaveBackups.TryDaily(SavePath, BackupDir, Day1);
-        JsonStore.Save(SavePath, WithLevel(27));
-        SaveBackups.TryDaily(SavePath, BackupDir, Day1.AddDays(1));
-        Damage(SavePath);
-
-        var loaded = SaveBackups.LoadWithRecovery<ProgressFile>(SavePath, BackupDir, out var message);
-        Assert.Equal(27, loaded.Characters["1"].Level);
-        Assert.Contains("无法读取", message);
-        Assert.Contains("2026", message);
-        Assert.Contains(Directory.GetFiles(dir), f => Path.GetFileName(f).StartsWith("progress.json.bak-"));
+        var store = new ProgressStore(SavePath, BackupDir);
+        store.Open(required);
+        return store;
     }
 
     [Fact]
-    public void ADamagedNewestBackupFallsBackToAnOlderOne()
+    public void DamagedSaveStaysInPlaceUntilUserChoosesABackup()
     {
-        JsonStore.Save(SavePath, WithLevel(20));
+        JsonStore.SaveSealed(SavePath, WithLevel(20));
+        SaveBackups.TryDaily(SavePath, BackupDir, Day1);
+        JsonStore.SaveSealed(SavePath, WithLevel(27));
+        SaveBackups.TryDaily(SavePath, BackupDir, Day1.AddDays(1));
+        Damage(SavePath);
+        var store = Open();
+        Assert.Null(store.Current);
+        Assert.Contains("无法读取", store.Error);
+        Assert.False(store.Save());
+        Assert.Equal("{ not json", File.ReadAllText(SavePath));
+        Assert.Equal("progress-20261202.json", store.Choices[0].Name);
+        Assert.True(store.Restore(store.Choices[1]));
+        Assert.Equal(20, store.Current!.Characters["1"].Level);
+        Assert.Equal("{ not json", File.ReadAllText(store.PreservedPath!));
+        Assert.Equal(20, Open().Current!.Characters["1"].Level);
+    }
+
+    [Fact]
+    public void DamagedAndChangedBackupsAreNotOfferedOrRenamed()
+    {
+        JsonStore.SaveSealed(SavePath, WithLevel(20));
+        SaveBackups.Safety(SavePath, BackupDir, Day1);
         SaveBackups.TryDaily(SavePath, BackupDir, Day1);
         SaveBackups.TryDaily(SavePath, BackupDir, Day1.AddDays(1));
         Damage(Backup("progress-20261202.json"));
+        File.AppendAllText(Backup("progress-20261201.json"), " ");
         Damage(SavePath);
-
-        var loaded = SaveBackups.LoadWithRecovery<ProgressFile>(SavePath, BackupDir, out _);
-        Assert.Equal(20, loaded.Characters["1"].Level);
-        // A backup that won't read is left alone, not renamed.
-        Assert.True(File.Exists(Backup("progress-20261202.json")));
+        var store = Open();
+        var choice = Assert.Single(store.Choices);
+        Assert.StartsWith("pre-import-", choice.Name);
+        Assert.True(choice.Sealed);
+        Assert.True(store.Restore(choice));
+        Assert.Equal(20, store.Current!.Characters["1"].Level);
+        Assert.Equal(3, BackupNames().Length);
     }
 
     [Fact]
-    public void AMissingSaveRecoversFromABackup()
+    public void MissingSaveRequiresConfirmationIfBackupExists()
     {
-        JsonStore.Save(SavePath, WithLevel(12));
+        JsonStore.SaveSealed(SavePath, WithLevel(12));
         SaveBackups.TryDaily(SavePath, BackupDir, Day1);
         File.Delete(SavePath);
-
-        var loaded = SaveBackups.LoadWithRecovery<ProgressFile>(SavePath, BackupDir, out var message);
-        Assert.Equal(12, loaded.Characters["1"].Level);
-        Assert.Contains("丢失", message);
+        var store = Open(false);
+        Assert.Contains("未找到", store.Error);
+        Assert.False(store.Save());
+        Assert.False(File.Exists(SavePath));
+        Assert.True(store.Restore(Assert.Single(store.Choices)));
+        Assert.Equal(12, store.Current!.Characters["1"].Level);
     }
 
     [Fact]
-    public void AFreshInstallLoadsEmptyWithNoMessage()
+    public void OnlyAFreshInstallStartsEmpty()
     {
-        var loaded = SaveBackups.LoadWithRecovery<ProgressFile>(SavePath, BackupDir, out var message);
-        Assert.Empty(loaded.Characters);
-        Assert.Null(message);
+        var store = Open(false);
+        Assert.Empty(store.Current!.Characters);
+        Assert.Null(store.Error);
+        Assert.Null(Open().Current);
     }
 
     [Fact]
-    public void ANormalLoadIgnoresBackups()
+    public void NormalLoadIgnoresBackupsAndSubsequentEditsAreResealed()
     {
-        JsonStore.Save(SavePath, WithLevel(3));
+        JsonStore.SaveSealed(SavePath, WithLevel(3));
         SaveBackups.TryDaily(SavePath, BackupDir, Day1);
-        JsonStore.Save(SavePath, WithLevel(4));
-
-        var loaded = SaveBackups.LoadWithRecovery<ProgressFile>(SavePath, BackupDir, out var message);
-        Assert.Equal(4, loaded.Characters["1"].Level);
-        Assert.Null(message);
+        JsonStore.SaveSealed(SavePath, WithLevel(4));
+        var store = Open();
+        Assert.Equal(4, store.Current!.Characters["1"].Level);
+        Assert.Empty(store.Choices);
+        store.Current.Characters["1"].Level = 5;
+        Assert.True(store.Save());
+        Assert.Equal(5, Open().Current!.Characters["1"].Level);
     }
 
     [Fact]
-    public void NoUsableBackupStartsFreshAndSaysSo()
+    public void InvalidSealWithoutBackupBlocksWritesAndAllowsRetry()
     {
-        JsonStore.Save(SavePath, WithLevel(3));
+        var original = SaveSeal.Serialize(WithLevel(3));
+        File.WriteAllText(SavePath, original + " ");
+        var store = Open(false);
+        Assert.Contains("校验失败", store.Error);
+        Assert.Empty(store.Choices);
+        Assert.False(store.Save());
+        Assert.Equal(original + " ", File.ReadAllText(SavePath));
+        File.WriteAllText(SavePath, original);
+        store.Open(false);
+        Assert.Null(store.Error);
+        Assert.Equal(3, store.Current!.Characters["1"].Level);
+    }
+
+    [Fact]
+    public void RestoreKeepsOriginalBytesEvenAfterACrash()
+    {
+        JsonStore.SaveSealed(SavePath, WithLevel(27));
         SaveBackups.TryDaily(SavePath, BackupDir, Day1);
-        Damage(Backup("progress-20261201.json"));
+        byte[] bytes = [.. new byte[24576], 0xff, 0x01];
+        File.WriteAllBytes(SavePath, bytes);
+        var store = Open();
+        Assert.True(store.Restore(Assert.Single(store.Choices)));
+        Assert.Equal(bytes, File.ReadAllBytes(store.PreservedPath!));
+        Assert.Equal(27, store.Current!.Characters["1"].Level);
+    }
+
+    [Fact]
+    public void OldProgressMigratesOnceAndLegacyBackupsCanBeChosenExplicitly()
+    {
+        File.WriteAllText(SavePath, """{"Characters":{"1":{"Level":13}}}""");
+        SaveBackups.TryDaily(SavePath, BackupDir, Day1);
+        var old = Open(false);
+        Assert.Equal(13, old.Current!.Characters["1"].Level);
+        var locked = Open();
+        Assert.Null(locked.Current);
+        var backup = Assert.Single(locked.Choices);
+        Assert.False(backup.Sealed);
+        Assert.True(locked.Restore(backup));
+        Assert.Equal(13, Open().Current!.Characters["1"].Level);
+    }
+
+    [Fact]
+    public void BackupReplacedAfterSelectionCannotOverwriteTheOriginal()
+    {
+        JsonStore.SaveSealed(SavePath, WithLevel(12));
+        SaveBackups.TryDaily(SavePath, BackupDir, Day1);
         Damage(SavePath);
-
-        var loaded = SaveBackups.LoadWithRecovery<ProgressFile>(SavePath, BackupDir, out var message);
-        Assert.Empty(loaded.Characters);
-        Assert.Contains("从头开始", message);
+        var store = Open();
+        var choice = Assert.Single(store.Choices);
+        JsonStore.SaveSealed(Backup(choice.Name), WithLevel(1));
+        Assert.False(store.Restore(choice));
+        Assert.False(store.Save());
+        Assert.Equal("{ not json", File.ReadAllText(SavePath));
     }
 
     [Fact]
-    public void AZeroFilledSaveLikeTheReportedOneIsRecovered()
+    public void ExportAcceptsLineEndingChangesButRejectsChangedContent()
     {
-        JsonStore.Save(SavePath, WithLevel(27));
-        SaveBackups.TryDaily(SavePath, BackupDir, Day1);
-        // What a crash mid-save left behind: the first 24 KB zeroed, the tail still JSON.
-        var tail = System.Text.Encoding.UTF8.GetBytes(JsonStore.Serialize(WithLevel(1)));
-        File.WriteAllBytes(SavePath, [.. new byte[24576], .. tail]);
-
-        var loaded = SaveBackups.LoadWithRecovery<ProgressFile>(SavePath, BackupDir, out var message);
-        Assert.Equal(27, loaded.Characters["1"].Level);
-        Assert.NotNull(message);
+        var text = ProgressExport.Create(Rich(), "Someone@World", "0.4.5.0", Day1).Serialize();
+        Assert.Equal(SealState.Valid, SaveSeal.Check(text.ReplaceLineEndings("\r\n")));
+        Assert.Null(ProgressExport.Parse(text.Replace("Someone@World", "Other@World"), out var error));
+        Assert.Contains("校验失败", error);
+        Assert.Null(ProgressExport.Parse("""{"Seal":"","Format":1,"Save":{}}""", out _));
     }
+
     private static CharacterSave Rich() => new()
     {
         Level = 27,

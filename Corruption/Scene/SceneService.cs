@@ -47,7 +47,8 @@ public sealed class SceneService : IDisposable, IEngineHost
     private const double SeenSaveSeconds = 300;
     private readonly string progressPath;
     private readonly string backupDirectory;
-    private readonly ProgressFile progress;
+    internal ProgressStore Store { get; }
+    internal string ProgressPath => progressPath;
 
 #if DEBUG
     internal DebugLabourAudio AudioPreview { get; } = new();
@@ -182,12 +183,31 @@ public sealed class SceneService : IDisposable, IEngineHost
 
         progressPath = Path.Combine(configDirectory, "progress.json");
         backupDirectory = Path.Combine(configDirectory, "backups");
-        progress = SaveBackups.LoadWithRecovery<ProgressFile>(progressPath, backupDirectory, out var error);
+        Store = new(progressPath, backupDirectory);
         seenPath = Path.Combine(configDirectory, "seen.json");
         seen = JsonStore.Load<SeenFile>(seenPath, out var seenError);
         if (seenError is not null) Plugin.Log.Warning(seenError);
-        startupError = error ?? acts.LoadError;
-        if (error == null && settings.BoneBellyEnabled)
+        startupError = acts.LoadError;
+        LoadProgress();
+
+        heels.BecameAvailable += OnHeelsAvailable;
+        cummy.LickResult += OnLickResult;
+        cummy.PartChanged += OnPartChanged;
+        cummy.CreampieChanged += OnCreampieChanged;
+        Plugin.Framework.Update += OnUpdate;
+    }
+
+    internal void LoadProgress(ProgressStore.Backup? backup = null)
+    {
+        if (Store.Current != null) return;
+        if (backup == null) Store.Open(settings.ProgressSealed);
+        else if (Store.Restore(backup))
+        {
+            RememberSeal();
+            Notifier.Info($"已恢复 {backup.Name}。" + (Store.PreservedPath is { } original
+                ? $" 原存档已保留为 {Path.GetFileName(original)}。" : ""));
+        }
+        if (Store.Current is { } progress && settings.BoneBellyEnabled)
         {
             bool changed = false;
             foreach (var saved in progress.Characters.Values)
@@ -198,12 +218,18 @@ public sealed class SceneService : IDisposable, IEngineHost
                 settings.Save();
             }
         }
+    }
 
-        heels.BecameAvailable += OnHeelsAvailable;
-        cummy.LickResult += OnLickResult;
-        cummy.PartChanged += OnPartChanged;
-        cummy.CreampieChanged += OnCreampieChanged;
-        Plugin.Framework.Update += OnUpdate;
+    private void RememberSeal()
+    {
+        if (settings.ProgressSealed) return;
+        settings.ProgressSealed = true;
+        try { settings.Save(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            settings.ProgressSealed = false;
+            Plugin.Log.Warning(ex, "存档已写入，未能保存校验状态，下次保存时重试。");
+        }
     }
 
     public void Dispose()
@@ -450,6 +476,7 @@ public sealed class SceneService : IDisposable, IEngineHost
 
     private void UpdateSession(DateTime now)
     {
+        if (Store.Current is not { } progress) return;
         var id = Plugin.PlayerState.ContentId;
 #if DEBUG
         if (id == contentId && requestedSandbox == null) return;
@@ -1080,7 +1107,11 @@ public sealed class SceneService : IDisposable, IEngineHost
 
     private bool TrySaveProgress()
     {
-        try { JsonStore.Save(progressPath, progress); }
+        try
+        {
+            if (!Store.Save()) return false;
+            RememberSeal();
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Plugin.Log.Error(ex, "Couldn't save progress.json.");
@@ -1105,7 +1136,7 @@ public sealed class SceneService : IDisposable, IEngineHost
         if (Sandbox) return "沙盒中禁止导出进度。";
         if (Engine is not { } engine || contentId == 0) return "请先登录角色。";
         engine.Flush();
-        var save = progress.ForCharacter(contentId, now);
+        var save = Store.Current!.ForCharacter(contentId, now);
         try
         {
             JsonStore.WriteDurably(path, ProgressExport.Create(save, LocalCharacter ?? "", PluginVersion, now).Serialize());
@@ -1141,8 +1172,14 @@ public sealed class SceneService : IDisposable, IEngineHost
         }
 
         var key = contentId.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        progress.Characters[key] = ProgressExport.PrepareForImport(export.Save, now);
-        SaveProgress();
+        var characters = Store.Current!.Characters;
+        var previous = characters[key];
+        characters[key] = ProgressExport.PrepareForImport(export.Save, now);
+        if (!TrySaveProgress())
+        {
+            characters[key] = previous;
+            return "无法保存导入的进度，已保留当前角色的原进度。";
+        }
         // Next frame's UpdateSession sees a "new" character and rebuilds the engine, tags and bridges from the save.
         contentId = 0;
         return null;

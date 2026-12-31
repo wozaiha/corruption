@@ -17,6 +17,45 @@ public sealed partial class MainWindow
     /// The export picked for import, waiting on the confirmation. Null when nothing is pending.
     private ProgressExport? pendingImport;
 
+    private ProgressStore.Backup? selectedBackup;
+
+    private void DrawRecovery(ProgressStore store)
+    {
+        Theme.Heading(FontAwesomeIcon.ExclamationTriangle, "进度恢复");
+        ImGui.TextColored(Theme.Warning, store.Error ?? "");
+        Theme.MutedWrapped("已暂停所有角色的进度和自动保存。关闭窗口不会替换原存档，可用 /corr 重新打开。");
+        Theme.MutedWrapped(scene.ProgressPath);
+        if (ImGui.Button("复制存档目录")) ImGui.SetClipboardText(Path.GetDirectoryName(scene.ProgressPath)!);
+        ImGui.SameLine();
+        if (ImGui.Button("重新检查"))
+        {
+            selectedBackup = null;
+            scene.LoadProgress();
+            return;
+        }
+        ImGui.Separator();
+        if (store.Choices.Count == 0)
+        {
+            Theme.MutedWrapped("未找到可用备份。请先保留原文件，将可用的完整存档放回上述位置，再点击“重新检查”。单角色导出文件不能直接用作 progress.json。");
+            return;
+        }
+        Theme.MutedWrapped("请选择备份。日期为 UTC，pre-import 表示导入前备份。");
+        foreach (var backup in store.Choices)
+        {
+            var status = backup.Sealed ? "校验通过" : "旧版，未校验";
+            if (ImGui.Selectable($"{backup.Name}　{backup.Characters} 个角色　{status}", selectedBackup == backup))
+                selectedBackup = backup;
+        }
+        if (selectedBackup == null) return;
+        ImGui.Separator();
+        Theme.MutedWrapped($"将用 {selectedBackup.Name} 恢复所有角色。现有文件会先另存到同一目录，备份之后的进度不会合并。");
+        if (Theme.DangerButton(FontAwesomeIcon.Undo, "确认恢复所有角色"))
+        {
+            scene.LoadProgress(selectedBackup);
+            selectedBackup = null;
+        }
+    }
+
     private static string DocumentsFolder => Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
 
     /// <paramref name="beforeSetup"/>: shown under the setup screen, where only importing makes sense.
@@ -91,6 +130,8 @@ public sealed partial class MainWindow
         if (SceneService.LocalCharacter is { } me && export.Character.Length > 0
             && !string.Equals(me, export.Character, StringComparison.OrdinalIgnoreCase))
             ImGui.TextColored(Theme.Warning, $"此备份来自 {export.Character}，并非当前角色 {me}。");
+        if (string.IsNullOrEmpty(export.Seal)) ImGui.TextColored(Theme.Warning, "旧版导出文件不含校验信息，请确认文件来源。");
+        else Theme.MutedText("文件校验通过。");
         Theme.MutedText("会先备份当前进度，其他角色不受影响。");
 
         if (Theme.DangerButton(FontAwesomeIcon.FileImport, "确认导入"))
