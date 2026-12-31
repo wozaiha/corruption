@@ -143,8 +143,11 @@ public sealed class SceneService : IDisposable, IEngineHost
 
     /// What this character and their scene partner are doing with each other right now.
     public ContactState Contact => contact.State;
-    private readonly List<(uint EntityId, string Direction, SlappyTarget Target)> displayLinks = [];
-    public IReadOnlyList<(uint EntityId, string Direction, SlappyTarget Target)> DisplayLinks => displayLinks;
+    private readonly List<SlappyDisplayLink> displayLinks = [];
+    internal IReadOnlyList<SlappyDisplayLink> DisplayLinks => displayLinks;
+    internal float? DepthCm(SlappyDisplayLink link) =>
+        slappy.Available && Plugin.ObjectTable.LocalPlayer is { } me && Plugin.CommandManager.Commands.TryGetValue("/slappy", out var command)
+            ? SlappyDepthReflection.Centimetres(command.Handler.Target, me.Address, link, displayLinks) : null;
     public uint ContactPartnerId => contact.PartnerId;
 
     /// What a contact reading costs, in milliseconds, for the Debug page.
@@ -703,7 +706,7 @@ public sealed class SceneService : IDisposable, IEngineHost
         // Display links independently of Corr's tag, range and reward checks.
         if (useSlappy && links is { SelfLinked: true })
             foreach (var spot in links.SelfSpots)
-                displayLinks.Add((me.EntityId, $"自己 → 自己的{SlappyTarget.PartName(spot)}", new(true, spot)));
+                displayLinks.Add(new(me.EntityId, $"自己 → 自己的{SlappyTarget.PartName(spot)}", new(true, spot), me.Address));
         var nearby = new List<(uint EntityId, VisiblePlayer Player)>();
         foreach (var obj in Plugin.ObjectTable)
         {
@@ -712,7 +715,7 @@ public sealed class SceneService : IDisposable, IEngineHost
             var targets = links?.ForPartner(pc.ObjectIndex);
             if (useSlappy && targets != null && PoseReader.ExclusionOf(pc) == Exclusion.None)
                 foreach (var link in targets.Links)
-                    displayLinks.Add((pc.EntityId, link.Direction(pc.Name.TextValue), link));
+                    displayLinks.Add(new(pc.EntityId, link.Direction(pc.Name.TextValue), link, pc.Address));
             if (distance > TagReadRangeYalms) continue;
 #if DEBUG
             bool previewing = false;

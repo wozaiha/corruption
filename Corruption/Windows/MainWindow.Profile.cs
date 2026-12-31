@@ -127,13 +127,20 @@ public sealed partial class MainWindow
         var state = scene.Contact;
         var showBones = status.State == SceneState.Earning && !status.Solo;
         var linkedPartner = false;
-        foreach (var (id, direction, target) in scene.DisplayLinks)
+        foreach (var link in scene.DisplayLinks)
         {
+            var (id, direction, target, _) = link;
             var samePartner = showBones && id == scene.ContactPartnerId;
             linkedPartner |= samePartner;
             Theme.Pill("SLP", Theme.VioletSoft);
             Theme.SameLineOrWrap(ImGui.CalcTextSize(direction).X);
-            if (samePartner && state.Contact is { } measured && target.Matches(measured))
+            var matched = samePartner && state.Contact is { } hit && target.Matches(hit);
+            if (scene.DepthCm(link) is { } cm)
+            {
+                ImGui.TextWrapped(direction + (matched && state.Strokes >= 1 ? $"，每分钟 {state.Strokes:0} 次" : ""));
+                Theme.GradientBar(Math.Min(cm / 25f, 1f), Theme.VioletDeep, Theme.Pink, $"SLP 深度 {cm:0.0} cm");
+            }
+            else if (matched && state.Contact is { } measured)
                 DrawMeasuredContact(direction, measured, state.Strokes);
             else
                 ImGui.TextWrapped($"{direction}　深度未知");

@@ -23,9 +23,9 @@ internal sealed class GrabTits(Holds holds)
     internal void Occupy() => holds.Occupy();
 }
 
-internal sealed class SlashCommands(GrabTits grabTits, ClimaxHearts? hearts = null)
+internal sealed class SlashCommands(GrabTits grabTits, ClimaxHearts? hearts = null, DpsCommands? dps = null)
 {
-    internal Action Handler => () => { grabTits.Occupy(); hearts?.Touch(); };
+    internal Action Handler => () => { grabTits.Occupy(); hearts?.Touch(); GC.KeepAlive(dps); };
 }
 
 public class SlappyGrabTests

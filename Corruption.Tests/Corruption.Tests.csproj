@@ -15,6 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="../Corruption/Bridges/SlappyDepthReflection.cs" Link="SlappyDepthReflection.cs" />
     <Compile Include="../Corruption/Bridges/SlappyShotReflection.cs" Link="SlappyShotReflection.cs" />
     <Compile Include="../Corruption/Bridges/SlappyGrabReflection.cs" Link="SlappyGrabReflection.cs" />
     <ProjectReference Include="..\Corruption.Core\Corruption.Core.csproj" />

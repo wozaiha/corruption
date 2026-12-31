@@ -461,6 +461,10 @@ public sealed partial class MainWindow
 
     private void DrawSlappyLinks(bool showMatch)
     {
+        foreach (var link in scene.DisplayLinks)
+            if (link.Target.Opening != null)
+                Theme.MutedWrapped($"SLP 深度（只读反射）　{link.Direction}　" +
+                    (scene.DepthCm(link) is { } cm ? $"{cm:0.0} cm" : "无唯一读数，尝试骨骼检测"));
         if (scene.DebugSlappyLinks is { } links)
         {
             foreach (var spot in links.SelfSpots)

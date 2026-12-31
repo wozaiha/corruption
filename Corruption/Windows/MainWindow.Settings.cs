@@ -115,7 +115,7 @@ public sealed partial class MainWindow
                 settings.ShowContact = contact;
                 settings.Save();
             }
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip("开启 Slappy 计数或高潮联动后，连接会标注 SLP。优先测量指定部位。前后穴可借用同方向另一部位的骨骼估算深度和频率。两处均未测到时显示深度未知。未连接时沿用骨骼检测。");
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("SLP 连接优先显示 Slappy 的深度（厘米，进度条满格为 25 厘米）。读不到时按骨骼估算百分比。前后穴可借用同方向另一部位的骨骼估算深度和频率。两处均未测到时显示深度未知。未连接时沿用骨骼检测。");
             var infoBar = settings.ShowInfoBar;
             if (ImGui.Checkbox("在服务器信息栏显示兴奋度与场景状态", ref infoBar))
             {
