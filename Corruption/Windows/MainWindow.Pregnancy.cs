@@ -487,6 +487,50 @@ public sealed partial class MainWindow
         ImGui.PopID();
     }
 
+    private string newbornFilter = "";
+
+    private void DrawNewbornSettings()
+    {
+        var show = settings.ShowNewborn;
+        if (ImGui.Checkbox("分娩时显示新生儿", ref show))
+        {
+            settings.ShowNewborn = show;
+            settings.Save();
+        }
+        if (!show) return;
+        Theme.MutedWrapped("仅自己可见。完全躺下后随用力进度出现，出生后保留 4 秒。襁褓需要 Penumbra，也可直接选用游戏宠物模型。");
+        if (!settings.LieInLabour) Theme.MutedWrapped("请开启“分娩时自动躺下”，新生儿才会在分娩时显示。");
+        var newborn = scene.Belly.Newborn;
+        var current = newborn.ModelFor(settings.NewbornMinion).Name;
+        ImGui.SetNextItemWidth(260 * Scale);
+        if (ImGui.BeginCombo("新生儿模型", current.Length > 0 ? current : "未找到模型"))
+        {
+            ImGui.SetNextItemWidth(-1);
+            ImGui.InputTextWithHint("##newbornFilter", "搜索宠物", ref newbornFilter, 64);
+            if (ImGui.Selectable(Game.NewbornProp.SwaddledName, string.IsNullOrEmpty(settings.NewbornMinion)))
+            {
+                settings.NewbornMinion = "";
+                settings.Save();
+            }
+            foreach (var (name, model) in newborn.Minions)
+            {
+                if (!name.Contains(newbornFilter, StringComparison.OrdinalIgnoreCase)) continue;
+                if (!ImGui.Selectable($"{name}##{model}", name == settings.NewbornMinion)) continue;
+                settings.NewbornMinion = name;
+                settings.Save();
+            }
+            ImGui.EndCombo();
+        }
+        var size = settings.NewbornSize;
+        ImGui.SetNextItemWidth(260 * Scale);
+        if (ImGui.SliderFloat("新生儿尺寸", ref size, .2f, 3f, "%.2f 倍", ImGuiSliderFlags.AlwaysClamp))
+        {
+            settings.NewbornSize = size;
+            settings.Save();
+        }
+        if (newborn.Problem is { } problem) Theme.MutedWrapped(problem);
+    }
+
     private void DrawPregnancySettings(SceneEngine engine)
     {
         var p = engine.Save.Pregnancy;
@@ -565,6 +609,7 @@ public sealed partial class MainWindow
                     settings.Save();
                 }
                 if (ImGui.IsItemHovered()) ImGui.SetTooltip("仅改变本机看到的姿势。移动、其他动作或 DPS 互动时暂停。");
+                DrawNewbornSettings();
                 var rubHand = settings.ShowBellyRub;
                 if (ImGui.Checkbox("抚摸自己孕腹时播放右手动作", ref rubHand))
                 {

@@ -35,6 +35,8 @@ public sealed class PenumbraIpc : IDisposable
     private DateTime nextCheck = DateTime.MinValue;
 
     public bool IsAvailable { get; private set; }
+    // Temporary collections belong to the Penumbra instance that created them.
+    internal volatile int Generation;
 
     /// Bumped by any mod setting change, so detection re-checks soon. These events can come off the framework thread.
     public volatile int SettingsVersion;
@@ -45,7 +47,11 @@ public sealed class PenumbraIpc : IDisposable
     public PenumbraIpc()
     {
         initialized = Initialized.Subscriber(Plugin.PluginInterface, () => { nextCheck = DateTime.MinValue; ModsDirty = true; });
-        disposed = Disposed.Subscriber(Plugin.PluginInterface, () => IsAvailable = false);
+        disposed = Disposed.Subscriber(Plugin.PluginInterface, () =>
+        {
+            IsAvailable = false;
+            Generation++;
+        });
         settingChanged = ModSettingChanged.Subscriber(Plugin.PluginInterface,
             (ModSettingChange _, Guid _, string _, bool _) => SettingsVersion++);
         modAdded = ModAdded.Subscriber(Plugin.PluginInterface, _ => ModsDirty = true);

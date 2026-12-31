@@ -35,6 +35,9 @@ public sealed class Settings : IPluginConfiguration
 
     public bool ShowInCutscenesAndGpose { get; set; }
 
+    public bool ShowNewborn { get; set; } = true;
+    public string NewbornMinion { get; set; } = "";
+    public float NewbornSize { get; set; } = 1f;
     public bool LieInLabour { get; set; } = true;
     public bool ShowOthersLabour { get; set; } = true;
     public bool ShowBellyRub { get; set; } = true;

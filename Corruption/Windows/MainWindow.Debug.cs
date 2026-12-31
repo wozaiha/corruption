@@ -96,6 +96,23 @@ public sealed partial class MainWindow
         ImGui.SameLine();
         if (ImGui.SmallButton("测试抚摸（4.5 秒）")) poses.PreviewRub = true;
         Theme.MutedWrapped($"姿势 · {poses.Status} · 其他玩家躺下 {poses.Others} 人。仅本机预览，不计照护。");
+        if (ImGui.TreeNode("新生儿模型测试"))
+        {
+            var newborn = belly.Newborn;
+            DrawNewbornSettings();
+            ImGui.BeginDisabled(!settings.ShowNewborn || scene.Engine?.InLabour == true);
+            var amount = newborn.Preview ?? 0;
+            ImGui.SetNextItemWidth(260 * Scale);
+            if (ImGui.SliderFloat("预览进度", ref amount, 0, 1, "%.2f", ImGuiSliderFlags.AlwaysClamp))
+                newborn.Preview = amount > 0 ? amount : null;
+            if (ImGui.SmallButton("预览出生")) newborn.Preview = 1;
+            ImGui.EndDisabled();
+            ImGui.SameLine();
+            if (ImGui.SmallButton("停止并回收")) newborn.StopRequested = true;
+            Theme.MutedWrapped(newborn.Diagnostics);
+            Theme.MutedWrapped("站立时也可单独预览模型。建议先测试躺下。模型和尺寸设置会保存，预览不修改分娩进度。");
+            ImGui.TreePop();
+        }
         var mode = (int)rig.Mode;
         ImGui.SetNextItemWidth(220 * Scale);
         if (ImGui.Combo("骨骼模式", ref mode, BellyModes, BellyModes.Length)) rig.Mode = (BellyMode)mode;

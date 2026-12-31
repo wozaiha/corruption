@@ -70,6 +70,7 @@ public sealed class SceneService : IDisposable, IEngineHost
             if (currentEngine == value) return;
             FinishMilkGrab();
             Belly.Poses.Reset();
+            Belly.Newborn.Reset();
             nextPoseCheck = 0;
             if (currentEngine != null) currentEngine.Climaxed -= OnOwnClimax;
             warmup = new();
@@ -180,6 +181,11 @@ public sealed class SceneService : IDisposable, IEngineHost
     {
         Plugin.Framework.Update -= OnUpdate;
         StopAutoLink();
+        if (Belly.Newborn.IsOut || Belly.Newborn.Look.HasCollection)
+        {
+            if (Plugin.Framework.IsInFrameworkUpdateThread) Belly.Newborn.Dispose();
+            else Plugin.Framework.RunOnFrameworkThread(Belly.Newborn.Dispose).GetAwaiter().GetResult();
+        }
         Belly.Dispose();
         heels.BecameAvailable -= OnHeelsAvailable;
         cummy.LickResult -= OnLickResult;
@@ -244,6 +250,15 @@ public sealed class SceneService : IDisposable, IEngineHost
         CheckKeys();
         UpdateFamilyPoses();
         Belly.Update(Engine, settings, ScreenCleared, bridges.Visuals.PregnancyApplied);
+        var newborn = Belly.Newborn;
+        if (newborn.NeedsUpdate || Engine?.InLabour == true)
+        {
+            var blocked = !Belly.CanDrawProp || Engine == null || Engine.IsExcluded || Engine.Save.Hidden || Engine.IsPaused ||
+                ScreenCleared || Plugin.ClientState.IsGPosing || Plugin.PluginInterface.UiBuilder.CutsceneActive ||
+                BusyFlags.Any(flag => Plugin.Condition[flag]) || Plugin.PlayerState.ContentId != contentId ||
+                Plugin.ObjectTable.LocalPlayer is not { } player || PoseReader.ExclusionOf(player) != Exclusion.None;
+            newborn.Update(Engine, settings, blocked, Belly.Poses.Lying, penumbra);
+        }
 
         var now = DateTime.UtcNow;
         if (Engine is { } current)

@@ -12,7 +12,9 @@ internal sealed class FamilyPoses
     private readonly List<FamilyPose> actors = [];
     internal readonly List<(IPlayerCharacter Player, float Distance)> Candidates = [];
     private FamilyPose? own;
-    private long last, rubStart;
+    private long last, rubStart, lastLyingFrame;
+    internal bool Lying => own is { Weight: >= .99f } && lastLyingFrame != 0 &&
+        Environment.TickCount64 - lastLyingFrame < 250;
     private bool requested;
     private float elapsed;
     internal bool Active => actors.Count > 0;
@@ -32,6 +34,7 @@ internal sealed class FamilyPoses
     internal void Reset()
     {
         requested = false;
+        lastLyingFrame = 0;
         rubStart = 0;
         Status = "空闲";
         foreach (var actor in actors)
@@ -138,12 +141,15 @@ internal sealed class FamilyPoses
 
     internal void Apply(BellyRig rig, bool fitted)
     {
+        lastLyingFrame = 0;
         foreach (var a in actors)
         {
             var self = a == own;
             if (a.Weight <= 0 && (!self || rubStart == 0 || elapsed <= 0)) continue;
             var reach = self && fitted && rig.Fit is { } fit ? fit.WristReach(rig.Adjustment) : RubShape.Default.Forward;
-            if (!a.Apply(elapsed, reach) && self) Status = "骨骼暂不可用，跳过姿势";
+            var applied = a.Apply(elapsed, reach);
+            if (self && !applied) Status = "骨骼暂不可用，跳过姿势";
+            if (self && applied && a.Weight >= .99f) lastLyingFrame = Environment.TickCount64;
         }
     }
 
