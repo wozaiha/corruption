@@ -76,6 +76,7 @@ public sealed partial class MainWindow
         if (Open(scene.Belly.Preview.HasValue ? "骨骼孕腹（试用） · 预览中###debugBelly" : "骨骼孕腹（试用）###debugBelly"))
             DrawBellyDebug();
         if (Open("怀孕###debugPregnancy")) DrawPregnancyDebug(engine);
+        if (Open("分娩音效测试###debugLabourAudio")) DrawLabourAudio();
         if (Open("状态图标###debugIcons")) DrawStatusIconBrowser(engine);
         if (Open("插件 API 自检###debugApi")) DrawApiSelfTest();
     }
@@ -84,6 +85,27 @@ public sealed partial class MainWindow
     private static bool BeginLivePanel(string id, int lines)
         => ImGui.BeginChild(id, new Vector2(0, ImGui.GetTextLineHeightWithSpacing() * lines),
             true, ImGuiWindowFlags.AlwaysVerticalScrollbar | ImGuiWindowFlags.HorizontalScrollbar);
+
+    private int audioClip = 1;
+    private float audioVolume = 60;
+
+    private void DrawLabourAudio()
+    {
+        var audio = scene.AudioPreview;
+        Theme.MutedWrapped("仅本机试听，不触发分娩。建议先测直接路径，再用相同音量测试映射。两种方式都受游戏音量设置影响。");
+        ImGui.SetNextItemWidth(220 * Scale);
+        ImGui.Combo("音效", ref audioClip, DebugLabourAudio.Names, DebugLabourAudio.Names.Length);
+        ImGui.SetNextItemWidth(220 * Scale);
+        ImGui.SliderFloat("试听音量", ref audioVolume, 0, 100, "%.0f%%", ImGuiSliderFlags.AlwaysClamp);
+        ImGui.BeginDisabled(audio.Busy || audioVolume <= 0);
+        if (ImGui.Button("直接路径播放")) audio.Queue(audioClip, audioVolume / 100, false);
+        ImGui.SameLine();
+        if (ImGui.Button("Penumbra 映射播放")) audio.Queue(audioClip, audioVolume / 100, true);
+        ImGui.EndDisabled();
+        Theme.MutedWrapped($"直接路径 · {audio.DirectResult}");
+        Theme.MutedWrapped($"映射路径 · {audio.MappedResult}");
+        Theme.MutedWrapped($"临时映射 · {audio.MappingState}");
+    }
 
     private static readonly string[] BellyModes = ["自动（按骨架与衣物）", "特殊 · 腹骨＋下脊柱", "普通 · 骨盆＋下脊柱"];
 

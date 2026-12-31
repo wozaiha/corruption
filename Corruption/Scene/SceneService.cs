@@ -44,6 +44,7 @@ public sealed class SceneService : IDisposable, IEngineHost
     private readonly ProgressFile progress;
 
 #if DEBUG
+    internal DebugLabourAudio AudioPreview { get; } = new();
     internal bool Sandbox { get; private set; }
     private bool? requestedSandbox;
     internal void SwitchSandbox(bool enabled)
@@ -180,6 +181,9 @@ public sealed class SceneService : IDisposable, IEngineHost
     public void Dispose()
     {
         Plugin.Framework.Update -= OnUpdate;
+#if DEBUG
+        AudioPreview.ClearMapping();
+#endif
         StopAutoLink();
         if (Belly.Newborn.IsOut || Belly.Newborn.Look.HasCollection)
         {
@@ -242,6 +246,7 @@ public sealed class SceneService : IDisposable, IEngineHost
     private void OnUpdate(IFramework framework)
     {
 #if DEBUG
+        AudioPreview.Update();
         if (PreviewPeer is { } preview && (Plugin.TargetManager.Target?.Address != preview.Address ||
             Plugin.TargetManager.Target?.EntityId != preview.Id)) PreviewPeer = null;
 #endif
