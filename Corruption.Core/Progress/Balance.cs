@@ -5,6 +5,7 @@ namespace Corruption.Core;
 /// Every tunable constant. Ships as balance.json; these defaults apply when that file is missing or invalid.
 public sealed class Balance
 {
+    public double TwinChance { get; set; } = 0.1;
     public double TickXp { get; set; } = 6;
     public double ArousalPerTick { get; set; } = 1.5;
 

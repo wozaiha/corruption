@@ -271,7 +271,7 @@ public sealed partial class MainWindow
         }
         ImGui.EndDisabled();
         ImGui.SameLine();
-        Theme.MutedText($"时间格式 {DateFormat} · 共 {p.BirthLog.Count} 条");
+        Theme.MutedText($"时间格式 {DateFormat} · 共 {p.BirthLog.Count} 条，{p.ChildrenBorn} 名子女");
         for (int i = p.BirthLog.Count - 1; i >= 0; i--)
         {
             var entry = p.BirthLog[i];
@@ -292,7 +292,8 @@ public sealed partial class MainWindow
                 ImGui.EndPopup();
             }
             ImGui.SameLine();
-            Theme.MutedText($"{entry.FatherKey} · {entry.BornUtc:yyyy-MM-dd HH:mm} UTC");
+            Theme.MutedText($"{entry.FatherKey} · {entry.BornUtc:yyyy-MM-dd HH:mm} UTC · {entry.ChildCount} 名子女");
+            if (editingBirth == entry) DrawChildren(engine, entry.Children, "editBirth", born: true);
             ImGui.PopID();
         }
 

@@ -63,10 +63,11 @@ public sealed partial class MainWindow
             {
                 Section(FontAwesomeIcon.Baby, "家庭", Theme.Pink,
                     (p.Conceptions.ToString(), "受孕次数"),
-                    (p.Births.ToString(), p.Births == 1 ? "分娩次数" : "分娩次数"),
-                    (p.Fathered.ToString(), "作为父亲的子女数"),
+                    (p.Births.ToString(), "分娩次数"),
+                    (p.ChildrenBorn.ToString(), "生育子女数"),
+                    (p.Fathered.ToString(), "使人受孕次数"),
                     (Stat(GoalKind.CravingsSatisfied).ToString(), "满足渴求次数"));
-                DrawBirthLog(p);
+                DrawBirthLog(engine, p);
             }
 
             Section(FontAwesomeIcon.Gem, "罪币", Theme.PinkSoft,
@@ -87,19 +88,38 @@ public sealed partial class MainWindow
     }
 
     /// Every birth, newest first, with the father and how long it took.
-    private static void DrawBirthLog(PregnancyState p)
+    private static void DrawBirthLog(SceneEngine engine, PregnancyState p)
     {
         if (p.BirthLog.Count == 0) return;
-        foreach (var birth in Enumerable.Reverse(p.BirthLog))
+        for (var i = p.BirthLog.Count - 1; i >= 0; i--)
         {
+            var birth = p.BirthLog[i];
             Theme.Icon(FontAwesomeIcon.Baby, Theme.Pink);
             ImGui.SameLine();
             var father = birth.FatherKey.Length > 0 ? birth.FatherKey.Split('@')[0] : "未知";
             ImGui.TextUnformatted($"{birth.BornUtc.ToLocalTime():yyyy-MM-dd}");
             ImGui.SameLine();
-            Theme.MutedWrapped($"父亲：{father}，孕期 {(birth.BornUtc - birth.ConceivedUtc).TotalDays:0} 天");
+            Theme.MutedWrapped($"{(birth.ChildCount == 2 ? "双胞胎 · " : "")}父亲：{father}，孕期 {(birth.BornUtc - birth.ConceivedUtc).TotalDays:0} 天");
+            if (birth.Children.Count == 0 && ImGui.SmallButton($"为孩子起名##legacy{i}")) birth.Children.Add(new ChildRecord());
+            DrawChildren(engine, birth.Children, $"birth{i}", born: true);
         }
         ImGuiHelpers.ScaledDummy(4f);
+    }
+
+    private static void DrawChildren(SceneEngine engine, IReadOnlyList<ChildRecord> children, string id, bool born)
+    {
+        for (var i = 0; i < children.Count; i++)
+        {
+            var child = children[i];
+            var name = child.Name;
+            ImGui.SetNextItemWidth(170 * Scale);
+            var hint = children.Count > 1 ? $"孩子 {i + 1} 的名字" : "孩子的名字";
+            if (ImGui.InputTextWithHint($"##{id}_{i}", hint, ref name, ChildRecord.MaxNameLength * 4 + 1)) child.Name = name;
+            if (ImGui.IsItemDeactivatedAfterEdit()) engine.NameChild(child, name);
+            if (child.Traits.Count == 0) continue;
+            ImGui.SameLine();
+            Theme.MutedWrapped(born ? string.Join(" · ", child.Traits) : "出生后揭晓特征");
+        }
     }
 
     /// A heading and a row of tiles that wraps to the window.

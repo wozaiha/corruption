@@ -154,7 +154,7 @@ public sealed class HudWindow : Window
         if (ImGui.IsItemHovered()) ImGui.SetTooltip($"大小约为{BabyIllustration.SizeOn(days)}");
         ImGui.SameLine();
         ImGui.BeginGroup();
-        ImGui.TextColored(Theme.PinkSoft, "已怀孕");
+        ImGui.TextColored(Theme.PinkSoft, PregnancyBook.ExpectsTwins(p) ? "已怀孕 · 双胞胎" : "已怀孕");
         var left = Math.Ceiling((p.DueUtc!.Value - now).TotalDays);
         Theme.MutedText(left <= 1 ? "今日预产" : $"剩余 {left:0} 天");
         if (p.Craving is { } craving && !p.CravingMet) Theme.MutedText($"渴求：{CravingBook.Describe(craving).ToLowerInvariant()}");

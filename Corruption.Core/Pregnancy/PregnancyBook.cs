@@ -62,6 +62,10 @@ public static class PregnancyBook
 
     public static bool IsPregnant(PregnancyState p) => p.Enabled && p.ConceivedUtc is not null && p.DueUtc is not null;
 
+    public static int ChildrenExpected(PregnancyState p) => !IsPregnant(p) ? 0 : Math.Max(1, p.Expecting?.Count ?? 1);
+
+    public static bool ExpectsTwins(PregnancyState p) => ChildrenExpected(p) >= ChildTraits.TwinCount;
+
     /// Pregnant and known: only a confirmed pregnancy shows anywhere.
     public static bool IsConfirmed(PregnancyState p) => IsPregnant(p) && p.ConfirmedUtc is not null;
 
@@ -144,6 +148,7 @@ public static class PregnancyBook
 
     private static void EndPregnancy(PregnancyState p, DateTime restartCycleAt)
     {
+        p.Expecting = null;
         p.ConceivedUtc = null;
         p.DueUtc = null;
         p.FatherKey = null;
@@ -190,6 +195,7 @@ public static class PregnancyBook
     /// Starts a secret pregnancy. Nothing shows, and the conception isn't counted, until it's confirmed.
     public static void Conceive(PregnancyState p, DateTime now, string fatherKey, string source = "scene")
     {
+        p.Expecting = null;
         p.ConceivedUtc = now;
         p.DueUtc = now.AddDays(DaysLong);
         p.FatherKey = fatherKey;
@@ -218,6 +224,7 @@ public static class PregnancyBook
                 BornUtc = p.DueUtc!.Value < now ? p.DueUtc.Value : now,
                 ConceivedUtc = p.ConceivedUtc!.Value,
                 FatherKey = p.FatherKey ?? "",
+                Children = p.Expecting is { Count: > 0 } expecting ? expecting : [new ChildRecord()],
             });
             EndPregnancy(p, default);
             ClearCraving(p);

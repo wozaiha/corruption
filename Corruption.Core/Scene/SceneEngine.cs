@@ -1740,14 +1740,16 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             case PregnancyEvent.Birth:
                 var birthSins = (int)Math.Round(Sins.Birth * ModifierBook.For(save).BirthSins);
                 Sins.Earn(save.Wallet, birthSins);
-                var father = save.Pregnancy.BirthLog.LastOrDefault()?.FatherKey is { Length: > 0 } key ? $"{key.Split('@')[0]} 的孩子" : "";
-                host.Notify($"你已分娩{(father.Length > 0 ? "，生下了" + father : "")}。+{birthSins} 罪币。休息两天后周期重新开始。");
+                var birth = save.Pregnancy.BirthLog[^1];
+                var child = birth.ChildCount == 2 ? "双胞胎" : "孩子";
+                var father = birth.FatherKey.Length > 0 ? $"{birth.FatherKey.Split('@')[0]} 的{child}" : child;
+                host.Notify($"你已分娩，生下了{father}。+{birthSins} 罪币。休息两天后周期重新开始。");
                 host.SaveProgress();
-                var (fatherName, fatherWorld) = ApiSnapshots.Split(save.Pregnancy.BirthLog.LastOrDefault()?.FatherKey);
+                var (fatherName, fatherWorld) = ApiSnapshots.Split(birth.FatherKey);
                 Born?.Invoke(fatherName, fatherWorld);
                 break;
             case PregnancyEvent.Revealed:
-                host.Notify($"孕肚开始显现。你怀着 {FatherName()} 的孩子。");
+                host.Notify($"孕肚开始显现。你怀着 {FatherName()} 的{ChildOrTwins()}。");
                 host.SaveProgress();
                 RaiseConceived();
                 break;
@@ -1873,10 +1875,33 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
 #endif
         host.Log($"Conception roll from {peer.Key} ({source}): chance {chance:P0}, rolled {roll:0.00}, {(roll < chance ? "conceived" : "missed")}.");
         if (roll >= chance) return false;
-        PregnancyBook.Conceive(save.Pregnancy, now, peer.Key, source);
-        host.SaveProgress();
+        Conceive(now, peer, source);
         return true;
     }
+
+    public bool ForceTwins { get; set; }
+
+    public void DebugConceive(DateTime now, PeerRecord father) => Conceive(now, father, "scene");
+
+    private void Conceive(DateTime now, PeerRecord peer, string source)
+    {
+        PregnancyBook.Conceive(save.Pregnancy, now, peer.Key, source);
+        var own = PersonaTag.Of(save);
+        var mother = ChildTraits.Pool(own.Personality, own.Traits);
+        var father = PersonaOf(peer) is { } persona ? ChildTraits.Pool(persona.Personality, persona.Traits) : ChildTraits.General;
+        save.Pregnancy.Expecting = ChildTraits.Roll(random, ForceTwins ? 1 : balance.TwinChance, mother, father);
+        ForceTwins = false;
+        host.SaveProgress();
+    }
+
+    public void NameChild(ChildRecord child, string name)
+    {
+        var trimmed = name.Trim();
+        child.Name = string.Concat(trimmed.EnumerateRunes().Take(ChildRecord.MaxNameLength));
+        host.SaveProgress();
+    }
+
+    private string ChildOrTwins() => PregnancyBook.ExpectsTwins(save.Pregnancy) ? "双胞胎" : "孩子";
 
     /// The father's name, from the saved `Name@World`.
     private string FatherName() => ApiSnapshots.Split(save.Pregnancy.FatherKey).Name is { Length: > 0 } name ? name : "未知角色";
@@ -1896,7 +1921,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             case PregnancyBook.TestResult.AlreadyKnown:
                 return "已确认怀孕。";
             case PregnancyBook.TestResult.Positive:
-                host.Notify($"阳性。你怀着 {FatherName()} 的孩子。");
+                host.Notify($"阳性。你怀着 {FatherName()} 的{ChildOrTwins()}。");
                 RaiseConceived();
                 return null;
             default:

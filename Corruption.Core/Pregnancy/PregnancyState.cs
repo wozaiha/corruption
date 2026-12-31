@@ -8,6 +8,12 @@ public sealed class BirthRecord
 
     /// The father as `Name@World`.
     public string FatherKey { get; set; } = "";
+
+    /// The children born, one or two. Empty for a birth from before children were kept, which was one child.
+    public List<ChildRecord> Children { get; set; } = [];
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int ChildCount => Math.Max(1, Children.Count);
 }
 
 /// One character's opt-in pregnancy: roles, cycle and any pregnancy, all as timestamps so offline time counts.
@@ -50,6 +56,10 @@ public sealed class PregnancyState
 
     /// Every birth, oldest first.
     public List<BirthRecord> BirthLog { get; set; } = [];
+    public List<ChildRecord>? Expecting { get; set; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int ChildrenBorn => BirthLog.Sum(b => b.ChildCount);
 
     /// Times this player was told they fathered a child.
     public int Fathered { get; set; }

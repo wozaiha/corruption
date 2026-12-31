@@ -40,7 +40,7 @@ public sealed partial class MainWindow
         var now = DateTime.UtcNow;
 
         // A secret pregnancy shows nothing here; the header cycle carries on as if it weren't there.
-        if (PregnancyBook.IsConfirmed(p)) DrawPregnant(save, now);
+        if (PregnancyBook.IsConfirmed(p)) DrawPregnant(engine, now);
         else if (PregnancyBook.IsRecovering(p, now))
             Theme.CardBox("recovering", () =>
             {
@@ -57,9 +57,9 @@ public sealed partial class MainWindow
             }, stripe: Theme.Violet);
     }
 
-    private void DrawPregnant(CharacterSave save, DateTime now)
+    private void DrawPregnant(SceneEngine engine, DateTime now)
     {
-        var p = save.Pregnancy;
+        var p = engine.Save.Pregnancy;
         var days = PregnancyBook.DaysPregnant(p, now);
         var stage = PregnancyBook.StageOf(p, now);
         var left = (p.DueUtc!.Value - now).TotalDays;
@@ -70,7 +70,7 @@ public sealed partial class MainWindow
             ImGui.SameLine(0, 14 * Scale);
             ImGui.BeginGroup();
             ImGui.SetWindowFontScale(1.2f);
-            ImGui.TextColored(Theme.PinkSoft, $"{TrimesterNames[(int)stage]}");
+            ImGui.TextColored(Theme.PinkSoft, TrimesterNames[(int)stage] + (PregnancyBook.ExpectsTwins(p) ? " · 双胞胎" : ""));
             ImGui.SetWindowFontScale(1f);
             Theme.Pill(left >= 1 ? $"剩余 {Math.Ceiling(left):0} 天" : $"距离预产期 {ProfileTimers.Describe(p.DueUtc.Value - now)}", Theme.Pink);
             Theme.MutedText($"大小约为{BabyIllustration.SizeOn(days)}");
@@ -92,6 +92,7 @@ public sealed partial class MainWindow
                 _ => "兴奋度增长速度 ×1.1，场景经验 ×1.1。",
             });
             ImGui.EndGroup();
+            if (p.Expecting is { } children) DrawChildren(engine, children, "expecting", born: false);
         }, stripe: Theme.Pink);
     }
 
@@ -190,11 +191,14 @@ public sealed partial class MainWindow
             ImGui.SameLine();
             if (ImGui.Button("设置周期日")) p.CycleStartUtc = now.Date.AddDays(-(debugCycleDay - 1));
             ImGui.SameLine();
-            if (ImGui.Button("立即受孕")) PregnancyBook.Conceive(p, now, $"{SceneService.DebugName}@{SceneService.DebugWorld}");
+            if (ImGui.Button("立即受孕")) engine.DebugConceive(now, new PeerRecord { Name = SceneService.DebugName, World = SceneService.DebugWorld });
+            var force = engine.ForceTwins;
+            if (ImGui.Checkbox("下次成功受孕时强制双胞胎（仅一次）", ref force)) engine.ForceTwins = force;
         }
         if (PregnancyBook.IsPregnant(p))
         {
             var days = PregnancyBook.DaysPregnant(p, now);
+            Theme.MutedText($"本次怀孕 {PregnancyBook.ChildrenExpected(p)} 胎 · 已生育 {p.ChildrenBorn} 名子女");
             Theme.MutedText($"第 {days:0.0} 天，共 {PregnancyBook.DaysLong:0} 天，预产期 {p.DueUtc:g} UTC，父亲 {p.FatherKey}");
             Theme.MutedText($"渴求：{(p.Craving is { } desire ? CravingBook.Describe(desire) : "无")}（第 {p.CravingDay} 天），今日已满足：{(p.CravingMet ? "是" : "否")}，欲求不满：{(p.Unsatisfied ? "是" : "否")}，场景秒数 {p.CravingSeconds:0}");
             if (ImGui.Button("-1 天")) Shift(p, 1);
