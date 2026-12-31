@@ -11,6 +11,7 @@ public sealed partial class SceneEngine
     public const double RubAskSeconds = 5;
     private const double RubAskCreditSeconds = 15;
 
+    private int sessionKicks;
     private int sessionRubs;
     private BumpTag? lastBump;
     private RubTag? lastRub;
@@ -21,9 +22,41 @@ public sealed partial class SceneEngine
     private DateTime lastRubAsk = DateTime.MinValue;
     private readonly Dictionary<string, (BumpTag Tag, double Distance)> bumps = new(StringComparer.OrdinalIgnoreCase);
     private readonly SeenCounts rubAsksSeen = new();
+    private readonly SeenCounts kicksSeen = new();
     private readonly SeenCounts rubsSeen = new();
 
     public BumpTag? BumpOf(PeerRecord player) => bumps.TryGetValue(player.Key, out var bump) ? bump.Tag : null;
+
+    private void TryKick(DateTime now)
+    {
+        var p = save.Pregnancy;
+        if (save.Hidden || p.DueUtc <= now || PregnancyBook.DaysPregnant(p, now) < PregnancyBook.KickDay) return;
+        if (p.KicksToday >= balance.KicksADay) return;
+        if (p.LastKickUtc != default && (now - p.LastKickUtc).TotalSeconds < balance.KickGapSeconds) return;
+        if (balance.KickChance <= 0 || random.NextDouble() >= balance.KickChance) return;
+        Kick(now);
+    }
+
+    private void Kick(DateTime now)
+    {
+        var p = save.Pregnancy;
+        Nurture.Rollover(p, now);
+        p.Kicks++;
+        p.KicksTotal++;
+        p.KicksToday++;
+        p.LastKickUtc = now;
+        sessionKicks++;
+        Nurture.Add(p, Nurture.Kick);
+        host.Notify(PregnancyBook.ExpectsTwins(p) ? "双胞胎中有一个踢了一下。" : "宝宝踢了一下。");
+        dirty = true;
+    }
+
+#if DEBUG
+    public void DebugKick(DateTime now)
+    {
+        if (PregnancyBook.IsConfirmed(save.Pregnancy)) Kick(now);
+    }
+#endif
 
     private void SettleMorning(DateTime now)
     {
@@ -126,7 +159,7 @@ public sealed partial class SceneEngine
     {
         if (save.Hidden || save.Paused || IsExcluded || save.Setup is null) rubAskTarget = null;
         BumpTag? bump = PregnancyBook.IsConfirmed(save.Pregnancy) && !save.Hidden && save.Setup is not null && !IsExcluded
-            ? BumpTag.Of(0, sessionRubs, false) : null;
+            ? BumpTag.Of(sessionKicks, sessionRubs, false) : null;
         if ((refreshBump || lastBump != bump) && host.PublishBumpTag(bump?.Format()))
         {
             lastBump = bump;
@@ -152,6 +185,15 @@ public sealed partial class SceneEngine
                 BeRubbedBy(now, player);
             if (player.Bump is not { } bump) continue;
             bumps[key] = (bump, player.Distance);
+            var previousKicks = kicksSeen.Before(key);
+            kicksSeen.Changed(key, bump.Kicks);
+            if (previousKicks is { } kicks && bump.Kicks > kicks && player.Distance <= BellyReachYalms
+                && !save.Paused && save.Setup is not null)
+            {
+                save.Pregnancy.KicksFelt++;
+                host.Notify($"你感受到了 {player.Player.Name} 的胎动。");
+                dirty = true;
+            }
             var before = rubsSeen.Before(key);
             rubsSeen.Changed(key, bump.Rubs);
             if (before is { } rubs && bump.Rubs > rubs && !rubAskCredited && !save.Paused && !save.Hidden
@@ -165,6 +207,7 @@ public sealed partial class SceneEngine
             }
         }
         rubAsksSeen.End();
+        kicksSeen.End();
         rubsSeen.End();
     }
 }

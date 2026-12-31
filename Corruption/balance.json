@@ -1,4 +1,7 @@
 {
+  "KickChance": 0.03333333333333333,
+  "KicksADay": 4,
+  "KickGapSeconds": 600,
   "TwinChance": 0.1,
   "TickXp": 6,
   "ArousalPerTick": 1.5,

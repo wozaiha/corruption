@@ -80,6 +80,11 @@ public sealed class PregnancyState
     public string SelfRubDay { get; set; } = "";
     public int RubsToday { get; set; }
     public HashSet<string> RubbedByToday { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public int KicksToday { get; set; }
+    public int Kicks { get; set; }
+    public DateTime LastKickUtc { get; set; }
+    public int KicksTotal { get; set; }
+    public int KicksFelt { get; set; }
     public int RubsReceived { get; set; }
     public int RubsGiven { get; set; }
 

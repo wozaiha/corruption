@@ -685,6 +685,7 @@ public sealed partial class MainWindow
             scene.DebugRub = new RubTag(BondHashes.Of(self), (scene.DebugRub?.Count ?? 0) % RubTag.MaxCount + 1);
         if (scene.DebugBump is { } current)
         {
+            if (ImGui.SmallButton("模拟搭档胎动")) scene.DebugBump = current with { Kicks = current.Kicks + 1 };
             if (ImGui.SmallButton("请求抚摸模拟搭档") && engine.RubOther(DateTime.UtcNow,
                 new PeerRecord { Name = SceneService.DebugName, World = SceneService.DebugWorld }) is { } reason) Notifier.Info(reason);
             ImGui.SameLine();

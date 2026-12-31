@@ -120,6 +120,11 @@ public sealed partial class MainWindow
             DrawSelfRub(engine, now);
             ImGui.SameLine();
             Theme.MutedText($"今日接受抚摸 {p.RubsToday}/{Nurture.RubsADay}");
+            if (days >= PregnancyBook.KickDay)
+            {
+                Theme.MutedText($"今日胎动 {p.KicksToday}/{balance.KicksADay} · 本次孕期共 {p.Kicks} 次");
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip($"有效互动时可能发生胎动，每次照护 +{Nurture.Kick}。附近 {SceneEngine.BellyReachYalms} 星码内的玩家也能感受到。");
+            }
             var outcome = Nurture.Outcome(p.Nurture);
             Theme.GradientBar((float)(p.Nurture / Nurture.Max), Theme.VioletDeep, Theme.Pink,
                 $"照护 {p.Nurture:0}/{Nurture.Max} · 分娩罪币 ×{Nurture.SinsFactor(outcome):0.##}");
@@ -238,6 +243,11 @@ public sealed partial class MainWindow
             if (PregnancyBook.IsConfirmed(p))
             {
                 Theme.MutedText($"今天接受抚摸 {p.RubsToday}/{Nurture.RubsADay} · 累计接受 {p.RubsReceived} · 累计抚摸他人 {p.RubsGiven}");
+                if (ImGui.SmallButton("强制胎动")) engine.DebugKick(now);
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip("跳过天数、概率、间隔和次数限制。会增加照护和统计，并重置胎动间隔。");
+                ImGui.SameLine();
+                var gap = balance.KickGapSeconds - (now - p.LastKickUtc).TotalSeconds;
+                Theme.MutedText($"今日 {p.KicksToday}/{balance.KicksADay} · 本次孕期 {p.Kicks} · 间隔剩余 {Math.Max(0, Math.Ceiling(gap)):0} 秒");
                 var care = (int)p.Nurture;
                 if (ImGui.SliderInt("照护值", ref care, 0, (int)Nurture.Max, "%d", ImGuiSliderFlags.AlwaysClamp)) p.Nurture = care;
                 if (ImGui.IsItemDeactivatedAfterEdit()) engine.Flush();

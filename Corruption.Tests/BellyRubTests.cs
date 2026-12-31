@@ -299,6 +299,29 @@ public class BellyRubTests
     }
 
     [Fact]
+    public void AKickIsFeltStandingClose()
+    {
+        var r = Asker(distance: 5);
+        r.BobBump = new BumpTag(1, 0, false);
+        r.Run(3);
+        Assert.Equal(1, r.Save.Pregnancy.KicksFelt);
+        Assert.Contains("你感受到了 Bob B 的胎动。", r.Host.Notes);
+    }
+
+    [Fact]
+    public void AKickCountAlreadyThereOrTooFarIsNotFelt()
+    {
+        var r = new EngineRig(balance: new Balance().WithoutMoon()) { Playing = false, Distance = 3, BobBump = new BumpTag(3, 0, false) };
+        r.Run(3);
+        Assert.Equal(0, r.Save.Pregnancy.KicksFelt);
+
+        var far = Asker(distance: 5.01);
+        far.BobBump = new BumpTag(1, 0, false);
+        far.Run(1);
+        Assert.Equal(0, far.Save.Pregnancy.KicksFelt);
+    }
+
+    [Fact]
     public void AskingPutsTheTagUpForHalfAMinute()
     {
         var r = Asker();

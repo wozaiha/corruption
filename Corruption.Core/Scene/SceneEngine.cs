@@ -875,6 +875,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             {
                 Nurture.SceneTime(save.Pregnancy, now, balance.TickSeconds, partner is not null && IsCloseTo(partner.Key));
                 if (Nurture.SceneSecondsToday(save.Pregnancy, now) >= Nurture.SettleSeconds) SettleMorning(now);
+                TryKick(now);
             }
             RecordContact(contact);
             CountFullMoon(now);

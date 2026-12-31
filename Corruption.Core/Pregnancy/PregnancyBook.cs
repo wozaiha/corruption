@@ -48,6 +48,7 @@ public static class PregnancyBook
     public const double ConceptionCap = 0.9;
     public const double VirileFactor = 1.5;
     public const double FertileBondFactor = 1.5;
+    public const double KickDay = 7;
     public const double PregnantTickXp = 1.1;
     public const double SettledFactor = 1.1;
     public const double GlowTickXp = 1.1;

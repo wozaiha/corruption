@@ -8,6 +8,7 @@ public static class Nurture
 {
     public const double Max = 100;
 
+    public const double Kick = 1;
     public const double Craving = 8;
     public const double Settled = 2;
     public const double SettleSeconds = 300;
@@ -35,6 +36,7 @@ public static class Nurture
 
     private static void ResetDaily(PregnancyState p)
     {
+        p.KicksToday = 0;
         p.RubsToday = 0;
         p.RubbedByToday.Clear();
         p.SceneNurtureToday = 0;
@@ -115,6 +117,8 @@ public static class Nurture
     /// Everything a pregnancy's care kept, gone with the pregnancy. Totals and settings stay.
     public static void Clear(PregnancyState p)
     {
+        p.Kicks = 0;
+        p.LastKickUtc = default;
         p.Nurture = 0;
         p.NurtureDay = "";
         p.SettledDay = "";
