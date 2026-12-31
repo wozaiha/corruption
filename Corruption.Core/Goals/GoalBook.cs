@@ -100,6 +100,7 @@ public static class GoalCatalog
     private static bool TogetherBond(CharacterSave s) => BondBook.HighestLevel(s) >= BondLevels.TogetherLevel;
 
     /// Holding at 100 only works by hand: automatic climax fires the moment arousal reaches 100.
+    private static bool PregnancyOn(CharacterSave s) => s.Pregnancy.Enabled;
     private static bool ClimaxesByHand(CharacterSave s) => s.Setup?.AutoClimax == false;
 
     /// Licking needs Cummy's plugin API 5.
@@ -190,6 +191,25 @@ public static class GoalCatalog
         new("labour_of_love", "爱的结晶", "完成分娩", 1000, 1, s => s.Pregnancy.Births),
         new("brood_mother", "多子多福", "分娩 3 次", 2500, 3, s => s.Pregnancy.Births),
         new("sire", "初为人父", "成为孩子的父亲", 500, 1, s => s.Pregnancy.Fathered),
+        new("first_drop", "初乳", "首次排乳", 250, 1, s => s.Pregnancy.Milkings, Listed: PregnancyOn),
+        new("dairy", "乳香四溢", "累计排乳 25 次", 750, 25, s => s.Pregnancy.Milkings, Listed: PregnancyOn),
+        new("wet_nurse", "乳母", "累计排乳 100 次", 1500, 100, s => s.Pregnancy.Milkings, Series: "dairy", Listed: PregnancyOn),
+        new("milkmaid", "挤奶女仆", "协助他人排乳 10 次", 500, 10, s => s.Pregnancy.MilkingsGiven, Listed: PregnancyOn),
+        new("double_trouble", "好事成双", "生下双胞胎", 1000, 1,
+            s => s.Pregnancy.BirthLog.Any(b => b.ChildCount >= ChildTraits.TwinCount) ? 1 : 0, Listed: PregnancyOn),
+        new("big_family", "儿女成群", "生育 5 名子女", 1500, 5, s => s.Pregnancy.ChildrenBorn, Listed: PregnancyOn),
+        new("dynasty", "家族兴旺", "生育及作为父亲的子女合计达到 10 名", 2500, 10, s => s.Pregnancy.ChildrenBorn + s.Pregnancy.Fathered, Listed: PregnancyOn),
+
+        // During a pregnancy: Nurture, labour, kicks and belly rubs.
+        new("doting", "万般呵护", "以 100 点照护值完成分娩", 1000, 1,
+            s => s.Pregnancy.BirthLog.Any(b => b.Outcome == BirthOutcome.DotedOn) ? 1 : 0, Listed: PregnancyOn),
+        new("deep_breaths", "深呼吸", "通过用力完成分娩，且未错过任何一次宫缩", 500, 1,
+            s => s.Pregnancy.BirthLog.Any(b => b.PushedOut && b.Missed == 0) ? 1 : 0, Listed: PregnancyOn),
+        new("a_hand_to_hold", "有你相伴", "分娩期间有孩子的父亲或羁绊伴侣陪伴", 500, 1,
+            s => s.Pregnancy.BirthLog.Any(b => b.Companion >= Labour.Close) ? 1 : 0, Listed: PregnancyOn),
+        new("little_kicker", "活力宝宝", "感受到自己的胎动 25 次", 500, 25, s => s.Pregnancy.KicksTotal, Listed: PregnancyOn),
+        new("felt_that", "感受生命", "感受到他人的胎动 10 次", 250, 10, s => s.Pregnancy.KicksFelt, Listed: PregnancyOn),
+        new("good_hands", "温柔之手", "抚摸他人的孕腹 10 次", 250, 10, s => s.Pregnancy.RubsGiven, Listed: PregnancyOn),
         new("soulmates", "灵魂伴侣", "羁绊达到 5 级", 1500, 5, s => BondBook.HighestLevel(s)),
         new("big_spender", "一掷千金", "在商店消费 3,000 枚罪币", 500, 3000, s => s.Wallet.SpentTotal),
         new("devout", "虔诚", "连续签到 14 天", 750, 14, s => s.Wallet.CheckInStreak),
