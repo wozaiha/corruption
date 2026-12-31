@@ -148,7 +148,7 @@ public sealed partial class MainWindow
         ImGui.PushStyleColor(ImGuiCol.Text, Theme.PinkSoft);
         ImGui.TextWrapped(direction + rhythm);
         ImGui.PopStyleColor();
-        var label = contact.BorrowedFrom is null ? "深度" : "估算深度";
+        var label = contact.BorrowedFrom is null && !contact.Estimated ? "深度" : "估算深度";
         Theme.GradientBar((float)contact.Depth, Theme.VioletDeep, Theme.Pink, $"{label} {contact.Depth:P0}");
     }
 

@@ -19,6 +19,7 @@ public sealed unsafe class LiveBones
 
     private readonly Dictionary<string, Vector3> positions = new(StringComparer.Ordinal);
     private readonly List<(string Name, int Partial, int Bone, nint Rig)> places = [];
+    private Quaternion? hipsRest;
     private nint skeletonAt;
     private DateTime placedAt;
 
@@ -28,7 +29,7 @@ public sealed unsafe class LiveBones
     public LiveBones() => Lookup = names => BoneReader.Average(positions, names);
 
     /// Reads the bones where they are now. False, with nothing to look up, when the character isn't drawn as a person.
-    public bool Read(IPlayerCharacter character, DateTime now)
+    public bool Read(IPlayerCharacter character, DateTime now, bool linked)
     {
         positions.Clear();
         var native = (Character*)character.Address;
@@ -54,6 +55,10 @@ public sealed unsafe class LiveBones
             if (model == null) continue;
             var local = new Vector3(model->Translation.X, model->Translation.Y, model->Translation.Z);
             positions[name] = position + Vector3.Transform(local * scale, rotation);
+            if (!linked || name != "j_kosi" || hipsRest is not { } rest || !float.IsFinite(rest.W) || rest.LengthSquared() < .9f) continue;
+            var turn = new Quaternion(model->Rotation.X, model->Rotation.Y, model->Rotation.Z, model->Rotation.W);
+            foreach (var (spot, at) in LinkSpot.Of(local, turn, rest))
+                positions[spot] = position + Vector3.Transform(at * scale, rotation);
         }
         if (positions.ContainsKey("iv_omanko") && positions.ContainsKey("iv_koumon")) Fit.Apply(character.Address, positions);
         return positions.Count > 0;
@@ -64,6 +69,7 @@ public sealed unsafe class LiveBones
         skeletonAt = (nint)skeleton;
         placedAt = now;
         places.Clear();
+        hipsRest = null;
         var wanted = new HashSet<string>(ContactAim.Bones, StringComparer.Ordinal);
         for (var p = 0; p < skeleton->PartialSkeletonCount && wanted.Count > 0; p++)
         {
@@ -72,7 +78,11 @@ public sealed unsafe class LiveBones
             var list = pose->Skeleton->Bones;
             for (var i = 0; i < list.Length; i++)
                 if (list[i].Name.String is { } name && wanted.Remove(name))
+                {
                     places.Add((name, p, i, (nint)pose->Skeleton));
+                    if (name == "j_kosi" && pose->Skeleton->ReferencePose.Data != null && pose->Skeleton->ParentIndices.Data != null)
+                        hipsRest = BellyRig.Rest(pose->Skeleton, i);
+                }
         }
     }
 }

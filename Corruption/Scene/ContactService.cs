@@ -76,7 +76,7 @@ public sealed class ContactService
 #endif
         var started = Stopwatch.GetTimestamp();
         if (Plugin.ObjectTable.LocalPlayer is { } me && Plugin.ObjectTable.SearchByEntityId(partnerId) is IPlayerCharacter partner
-            && engine.Status.Partner is { } record && own.Read(me, now) && theirs.Read(partner, now))
+            && engine.Status.Partner is { } record && own.Read(me, now, active != null) && theirs.Read(partner, now, active != null))
         {
             var outgoing = engine.AnimationPartner?.Key == record.Key && !theirs.Fit.Pending
                 ? ContactAim.Choose(ContactAim.Readings(own.Lookup, theirs.Lookup,

@@ -97,6 +97,29 @@ public class ContactAimTests
         Assert.InRange(tracker.State.Strokes, 59, 61);
     }
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void MissingBonesCanOnlyBeEstimatedForALink(bool soft, bool hips)
+    {
+        var target = SlappyDps.Read([(0, 1, 0, false)], 0).ForPartner(1);
+        var at = LinkSpot.Of(HipsAt, Quaternion.Identity, Quaternion.Identity).Single(x => x.Name == LinkSpot.Pussy).At;
+        var point = hips ? at : PussyAt;
+        var receiver = hips ? Lookup(new() { [LinkSpot.Pussy] = at, ["j_kosi"] = HipsAt }) : Receiver;
+        var giver = soft ? Lookup(new()
+        {
+            ["iv_funyachin_phy_a"] = point - .1f * Vector3.UnitZ,
+            ["iv_funyachin_phy_d"] = point + .1f * Vector3.UnitZ,
+        }) : Into(point, HipsAt, .5f);
+        Assert.Null(ContactAim.Between(giver, Anatomy.Penis, receiver, Anatomy.Vagina).Contact);
+        Assert.Null(ContactAim.Between(giver, Anatomy.Penis, receiver, Anatomy.Penis, target).Contact);
+        var hit = Assert.IsType<Contact>(ContactAim.Between(giver, Anatomy.Penis, receiver, Anatomy.Vagina, target).Contact);
+        Assert.True(hit.Estimated);
+        Assert.True(hit.Entering);
+        Assert.Equal(.5, hit.Depth, 4);
+    }
+
     [Fact]
     public void SlappyFallbackStillRequiresValidBonesAndCompatibleAnatomy()
     {

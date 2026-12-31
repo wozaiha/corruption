@@ -61,7 +61,7 @@ public sealed class ContactTracker
             current = (c.Entering, c.Opening);
             (low, high, lowAt, highAt) = (c.Depth, c.Depth, now, now);
         }
-        else if (State.Contact?.BorrowedFrom != c.BorrowedFrom)
+        else if (State.Contact?.BorrowedFrom != c.BorrowedFrom || State.Contact?.Estimated != c.Estimated)
         {
             // A different bone shifts the depth baseline. Keep the rhythm without counting
             // the jump between two reference points as movement.

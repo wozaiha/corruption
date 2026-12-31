@@ -501,6 +501,7 @@ public sealed partial class MainWindow
             ? $"{ContactText.Describe(hit, partner)}　深度 {hit.Depth:P0}　{state.Strokes:0.#} 次/分钟"
             : (state.Readable ? "未测到接触" : "骨骼不可读") + "，深度和频率未知";
         var source = state.Contact?.BorrowedFrom is { } other ? $"SLP 纠正部位，借用{Zh.Part(other)}骨骼估算"
+            : state.Contact?.Estimated == true ? "SLP 指定部位，骨盆或备用骨骼估算"
             : filtered ? "SLP 指定部位" : "骨骼";
         Theme.MutedWrapped($"采用结果（{source}）　{reading}");
     }

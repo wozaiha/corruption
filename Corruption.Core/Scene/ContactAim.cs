@@ -8,6 +8,7 @@ public readonly record struct Entry(string Opening, float Depth, float Distance)
 /// What two scene partners' bodies are doing now. Entering is true when the local character is the one entering.
 public readonly record struct Contact(bool Entering, string Opening, double Depth)
 {
+    public bool Estimated { get; init; }
     /// The other opening used for a depth estimate. Opening stays the one linked by Slappy.
     public string? BorrowedFrom { get; init; }
 }
@@ -101,7 +102,7 @@ public static class ContactAim
         var out1 = Openings(theirAnatomy, ownAnatomy, own);
         var out2 = Openings(ownAnatomy, theirAnatomy, theirs);
         var readable = CanRead(own, theirs, out1) || CanRead(theirs, own, out2);
-        if (!readable) return (null, false);
+        if (!readable && targets is not { HasOpening: true }) return (null, false);
 
         var linked = targets is { HasOpening: true };
         var preferred1 = linked ? targets!.Filter(true, out1) : out1;
@@ -113,12 +114,47 @@ public static class ContactAim
         {
             var outgoing = Alternative(own, theirs, out1, preferred1, true);
             var incoming = Alternative(theirs, own, out2, preferred2, false);
-            return (outgoing is { } a && (incoming is null || a.Distance <= incoming.Value.Distance)
-                ? a.Contact : incoming?.Contact, true);
+            if (outgoing != null || incoming != null)
+                return (outgoing is { } a && (incoming is null || a.Distance <= incoming.Value.Distance)
+                    ? a.Contact : incoming?.Contact, true);
+            Contact? estimate = null;
+            foreach (var link in targets!.Links)
+            {
+                if (link.Opening is not { } opening) continue;
+                var depth = link.Entering
+                    ? Estimate(own, ownAnatomy, theirs, theirAnatomy, opening)
+                    : Estimate(theirs, theirAnatomy, own, ownAnatomy, opening);
+                if (depth >= MinDepth && (estimate == null || depth > estimate.Value.Depth))
+                    estimate = new Contact(link.Entering, opening, depth) { Estimated = true };
+            }
+            return (estimate, readable || estimate != null);
         }
         if (entering is { } e && (entered is null || e.Distance <= entered.Value.Distance)) return (new Contact(true, e.Opening, e.Depth), true);
         return (entered is { } r ? new Contact(false, r.Opening, r.Depth) : null, true);
     }
+
+    // Upstream linked depth, only for missing bones. Never override a negative measurement
+    // with both real bones present, or use a simulated position to initiate a link.
+    private static float Estimate(ShotAim.BoneLookup giver, Anatomy from, ShotAim.BoneLookup receiver, Anatomy to, string opening)
+    {
+        if (from == Anatomy.Vagina || (opening == CreampieAim.Pussy && to == Anatomy.Penis)) return 0;
+        var root = ShotAim.PenisBasePoint(giver);
+        var tip = ShotAim.PenisTipPoint(giver);
+        var at = PointOf(receiver, opening);
+        if (root is null || tip is null || Vector3.Distance(root.Value, tip.Value) < ShotAim.MinShaft)
+        {
+            root = giver(SoftBase);
+            tip = giver(SoftTip);
+        }
+        else if (at != null || (from == Anatomy.NotSet && !ShotAim.PenisLooksShown(giver))) return 0;
+        if (at == null && LinkSpot.NameOf(opening) is { } spot) at = receiver([spot]);
+        if (root is not { } start || tip is not { } end || at is not { } point) return 0;
+        var length = Vector3.Distance(start, end);
+        return float.IsFinite(length) && length >= ShotAim.MinShaft ? 1 - Vector3.Distance(start, point) / length : 0;
+    }
+
+    private static readonly string[] SoftTip = ["iv_funyachin_phy_d"];
+    private static readonly string[] SoftBase = ["iv_funyachin_phy_a"];
 
     private static (Contact Contact, float Distance)? Alternative(ShotAim.BoneLookup giver,
         ShotAim.BoneLookup receiver, IReadOnlyList<string> allowed, IReadOnlyList<string> preferred, bool entering)
@@ -143,5 +179,5 @@ public static class ContactAim
 
     /// Every bone any of this reads, for a reader that fetches only these.
     public static readonly IReadOnlyList<string> Bones =
-        ["iv_ochinko_f", "iv_ochinko_a", "iv_omanko", "iv_koumon", "j_kosi", "j_kao", "j_f_ulip_01_l", "j_f_ulip_01_r", "j_f_dlip_01_l", "j_f_dlip_01_r"];
+        [.. SoftBase, .. SoftTip, "iv_ochinko_f", "iv_ochinko_a", "iv_omanko", "iv_koumon", "j_kosi", "j_kao", "j_f_ulip_01_l", "j_f_ulip_01_r", "j_f_dlip_01_l", "j_f_dlip_01_r"];
 }
