@@ -92,6 +92,14 @@ public sealed partial class MainWindow
                 _ => "兴奋度增长速度 ×1.1，场景经验 ×1.1。",
             });
             ImGui.EndGroup();
+            var outcome = Nurture.Outcome(p.Nurture);
+            Theme.GradientBar((float)(p.Nurture / Nurture.Max), Theme.VioletDeep, Theme.Pink,
+                $"照护 {p.Nurture:0}/{Nurture.Max} · 分娩罪币 ×{Nurture.SinsFactor(outcome):0.##}");
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip($"满足渴求 +{Nurture.Craving}。与孩子的父亲或羁绊伴侣互动每 5 分钟 +1，其他场景（含单人）每 10 分钟 +1。\n每日场景上限 +{Nurture.SceneADay}，{DailyResetText(now)}。照护满值时每个孩子额外获得一个特征。");
+            var next = Nurture.Next(p.Nurture);
+            var milestone = next is { } n ? $"{n.From} 点达到「{Nurture.Name(n.Outcome)}」" : "万般呵护 · 每个孩子额外获得一个特征";
+            Theme.MutedWrapped($"今日场景照护 {p.SceneNurtureToday}/{Nurture.SceneADay} · {milestone}");
             if (p.Expecting is { } children) DrawChildren(engine, children, "expecting", born: false);
         }, stripe: Theme.Pink);
     }
@@ -199,6 +207,13 @@ public sealed partial class MainWindow
         if (PregnancyBook.IsPregnant(p))
         {
             var days = PregnancyBook.DaysPregnant(p, now);
+            if (PregnancyBook.IsConfirmed(p))
+            {
+                var care = (int)p.Nurture;
+                if (ImGui.SliderInt("照护值", ref care, 0, (int)Nurture.Max, "%d", ImGuiSliderFlags.AlwaysClamp)) p.Nurture = care;
+                if (ImGui.IsItemDeactivatedAfterEdit()) engine.Flush();
+                Theme.MutedWrapped($"今日场景照护 {p.SceneNurtureToday}/{Nurture.SceneADay} · 父亲或羁绊伴侣 {p.CloseSceneSecondsToday:0} 秒 · 其他 {p.OtherSceneSecondsToday:0} 秒");
+            }
             Theme.MutedText($"本次怀孕 {PregnancyBook.ChildrenExpected(p)} 胎 · 已生育 {p.ChildrenBorn} 名子女");
             Theme.MutedText($"第 {days:0.0} 天，共 {PregnancyBook.DaysLong:0} 天，预产期 {p.DueUtc:g} UTC，父亲 {p.FatherKey}");
             Theme.MutedText($"渴求：{(p.Craving is { } desire ? CravingBook.Describe(desire) : "无")}（第 {p.CravingDay} 天），今日已满足：{(p.CravingMet ? "是" : "否")}，欲求不满：{(p.Unsatisfied ? "是" : "否")}，场景秒数 {p.CravingSeconds:0}");

@@ -14,6 +14,9 @@ public sealed class BirthRecord
 
     [System.Text.Json.Serialization.JsonIgnore]
     public int ChildCount => Math.Max(1, Children.Count);
+
+    public BirthOutcome Outcome { get; set; }
+    public double Nurture { get; set; }
 }
 
 /// One character's opt-in pregnancy: roles, cycle and any pregnancy, all as timestamps so offline time counts.
@@ -63,6 +66,12 @@ public sealed class PregnancyState
 
     /// Children fathered, including both twins once the family tag arrives.
     public int Fathered { get; set; }
+
+    public double Nurture { get; set; }
+    public string NurtureDay { get; set; } = "";
+    public int SceneNurtureToday { get; set; }
+    public double CloseSceneSecondsToday { get; set; }
+    public double OtherSceneSecondsToday { get; set; }
 
     /// Today's craving while pregnant.
     public string CravingDay { get; set; } = "";

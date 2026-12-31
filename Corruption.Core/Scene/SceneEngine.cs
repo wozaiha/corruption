@@ -349,6 +349,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         if (save.Setup is not null)
         {
             UpdatePregnancy(now);
+            if (PregnancyBook.IsConfirmed(save.Pregnancy)) Nurture.Rollover(save.Pregnancy, now);
             if (CravingBook.Roll(save.Pregnancy, now, save.Goals.Seed, Bonds.HasFormedBond, save.HadCummyV6 || save.HadSlappy) is { } craving)
                 host.Notify(save.Pregnancy.Unsatisfied
                     ? $"今日渴求：{CravingBook.Describe(craving).ToLowerInvariant()}。昨天的渴求尚未满足。"
@@ -862,6 +863,8 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             lastTickXp = tickXpSoFar;
             tickXpSoFar = 0;
             RecordTick(now, act, partner);
+            if (!save.Paused && PregnancyBook.IsConfirmed(save.Pregnancy))
+                Nurture.SceneTime(save.Pregnancy, now, balance.TickSeconds, partner is not null && IsCloseTo(partner.Key));
             RecordContact(contact);
             CountFullMoon(now);
             if (partner is not null) GrowBond(partner);
@@ -1741,14 +1744,19 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
 
     // ── Pregnancy ──────────────────────────────────────────────────────────────
 
+    private bool IsCloseTo(string key)
+        => string.Equals(save.Pregnancy.FatherKey, key, StringComparison.OrdinalIgnoreCase) || Bonds.IsBondedWith(key);
+
     private void UpdatePregnancy(DateTime now)
     {
         switch (PregnancyBook.Update(save.Pregnancy, now))
         {
             case PregnancyEvent.Birth:
-                var birthSins = (int)Math.Round(Sins.Birth * ModifierBook.For(save).BirthSins);
-                Sins.Earn(save.Wallet, birthSins);
                 var birth = save.Pregnancy.BirthLog[^1];
+                var birthSins = (int)Math.Round(Sins.Birth * ModifierBook.For(save).BirthSins * Nurture.SinsFactor(birth.Outcome));
+                Sins.Earn(save.Wallet, birthSins);
+                if (birth.Outcome == BirthOutcome.DotedOn)
+                    foreach (var newborn in birth.Children) ChildTraits.AddThird(random, newborn);
                 var child = birth.ChildCount == 2 ? "双胞胎" : "孩子";
                 var father = birth.FatherKey.Length > 0 ? $"{birth.FatherKey.Split('@')[0]} 的{child}" : child;
                 host.Notify($"你已分娩，生下了{father}。+{birthSins} 罪币。休息两天后周期重新开始。");
@@ -1979,6 +1987,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     {
         var sins = (int)Math.Round(Sins.Craving * ModifierBook.For(save).CravingSins);
         Sins.Earn(save.Wallet, sins);
+        if (!save.Paused) Nurture.Add(save.Pregnancy, Nurture.Craving);
         goals.Record(GoalKind.CravingsSatisfied);
         save.Arousal = Math.Min(100, save.Arousal + CravingBook.SatisfiedArousal);
         save.ArousalAnchorUtc = now;
