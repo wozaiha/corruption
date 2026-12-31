@@ -73,6 +73,7 @@ public sealed class CharacterSave
     public double LongestVerifiedSceneSeconds { get; set; }
 
     /// The most watchers at once during a verified scene. For Crowd Pleaser.
+    public int PeakGroup { get; set; }
     public int GroupClimaxes { get; set; }
     public int SharedMoments { get; set; }
     public int PeakShared { get; set; }
@@ -164,6 +165,7 @@ public sealed class CharacterSave
         StreakDays = 0;
         LastSceneDayUtc = default;
         LongestVerifiedSceneSeconds = 0;
+        PeakGroup = 0;
         GroupClimaxes = 0;
         SharedMoments = 0;
         PeakShared = 0;

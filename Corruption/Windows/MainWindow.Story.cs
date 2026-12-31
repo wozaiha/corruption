@@ -34,6 +34,13 @@ public sealed partial class MainWindow
                 (save.SeenPartners.Count.ToString(), "遇到的伴侣"),
                 (save.SeenActs.Count.ToString(), "尝试的动画"));
 
+            if (save.PeakGroup > 0 || save.SharedMoments > 0)
+                Section(FontAwesomeIcon.Users, "多人互动", Theme.VioletSoft,
+                    (Duration(Stat(GoalKind.GroupSeconds)), "多人场景时长"),
+                    (save.PeakGroup.ToString(), "最多参与人数"),
+                    (save.SharedMoments.ToString(), "共同高潮次数"),
+                    (save.PeakShared.ToString(), "共同高潮最多同伴数"));
+
             if (save.AudienceSeconds > 0)
                 Section(FontAwesomeIcon.TheaterMasks, "舞台", Theme.VioletSoft,
                     (Duration(save.AudienceSeconds), "观看时长"),

@@ -28,6 +28,7 @@ public enum GoalKind
     MouthSeconds,
     FastSeconds,
     DeepSeconds,
+    GroupSeconds,
 }
 
 /// <param name="Eligible">Whether a character can meet this goal now; null for anyone. Checked only when goals are picked.</param>
@@ -99,8 +100,9 @@ public static class GoalCatalog
 
     private static bool TogetherBond(CharacterSave s) => BondBook.HighestLevel(s) >= BondLevels.TogetherLevel;
 
-    /// Holding at 100 only works by hand: automatic climax fires the moment arousal reaches 100.
     private static bool PregnancyOn(CharacterSave s) => s.Pregnancy.Enabled;
+
+    /// Holding at 100 only works by hand: automatic climax fires the moment arousal reaches 100.
     private static bool ClimaxesByHand(CharacterSave s) => s.Setup?.AutoClimax == false;
 
     /// Licking needs Cummy's plugin API 5.
@@ -110,6 +112,8 @@ public static class GoalCatalog
 
     /// Contact needs bodies with IVCS bones on both sides. Having had some shows this character can.
     private static bool HadContact(CharacterSave s) => Stat(s, GoalKind.ContactSeconds) > 0;
+
+    private static bool HadGroup(CharacterSave s) => Stat(s, GoalKind.GroupSeconds) > 0;
 
     /// Solo goals only for someone who has played alone, since they need a mod marked "Counts alone".
     private static bool HadSolo(CharacterSave s) => Stat(s, GoalKind.SoloSeconds) > 0;
@@ -157,6 +161,7 @@ public static class GoalCatalog
         new("w_lick", "为伴侣舔净 5 次", GoalKind.Licks, 5, 450, HasCummyV5),
         new("w_creampie", "被内射 5 次", GoalKind.Creampies, 5, 450, CanReceiveCreampies),
         new("w_contact60", "双方插入互动累计 1 小时", GoalKind.ContactSeconds, 60 * 60, 500, HadContact),
+        new("w_group20", "多人场景累计 20 分钟", GoalKind.GroupSeconds, 20 * 60, 450, HadGroup),
         new("w_fast20", "以每分钟 60 次的节奏持续 20 分钟", GoalKind.FastSeconds, 20 * 60, 450, HadContact),
     ];
 
@@ -177,6 +182,12 @@ public static class GoalCatalog
         // Was "give 50 layers": each client now layers itself, so the giver can't count layers. Same id, so anyone who
         // earned it keeps it.
         new("generous", "慷慨大方", "陪伴伴侣高潮 50 次", 750, 50, s => Stat(s, GoalKind.PartnerClimaxes)),
+        new("threes_company", "三人成行", "参与至少 3 人的场景", 250, 3, s => s.PeakGroup),
+        new("pile", "人满为患", "参与至少 5 人的场景", 750, 5, s => s.PeakGroup),
+        new("regular", "常客", "多人场景累计 2 小时", 1000, 2 * 3600, s => Stat(s, GoalKind.GroupSeconds)),
+        new("in_chorus", "异口同声", "与附近至少 2 人在前后 20 秒内共同高潮", 500, 1, s => s.SharedMoments),
+        new("crescendo", "渐入高潮", "与另外至少 4 人共同高潮", 1000, 4, s => s.PeakShared),
+        new("encore", "再来一次", "累计共同高潮 25 次", 1500, 25, s => s.SharedMoments, Series: "in_chorus"),
         new("front_row", "前排观众", "累计观看舞台表演 30 分钟", 500, 30 * 60, s => (long)s.AudienceSeconds),
         new("patron", "捧场常客", "观看 10 位不同玩家的舞台表演", 750, 10, s => s.Performers.Count),
         new("worth_the_wait", "不负等待", "带着蓄力高潮一次", 250, 1, s => s.ChargedClimaxes, Listed: ClimaxesByHand),

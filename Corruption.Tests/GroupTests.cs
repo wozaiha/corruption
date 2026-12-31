@@ -438,3 +438,145 @@ public class SharedMomentTests
         Assert.Contains(SceneSummaries.Lines(r.Save.LastScene), l => l.Contains("共同高潮 1 次"));
     }
 }
+
+public class GroupAchievementTests
+{
+    private static bool Earned(string id, CharacterSave save)
+    {
+        var def = GoalCatalog.FindAchievement(id)!;
+        return def.Progress(save) >= def.Target;
+    }
+
+    [Fact]
+    public void EachIsEarnedAtItsMark()
+    {
+        var save = new CharacterSave();
+        string[] ids = ["threes_company", "pile", "regular", "front_row", "patron", "in_chorus", "crescendo", "encore"];
+        Assert.All(ids, id => Assert.False(Earned(id, save), id));
+
+        save.PeakGroup = 3;
+        Assert.True(Earned("threes_company", save));
+        Assert.False(Earned("pile", save));
+        save.PeakGroup = 5;
+        Assert.True(Earned("pile", save));
+        save.Goals.Stats[GoalKind.GroupSeconds.ToString()] = 2 * 3600;
+        Assert.True(Earned("regular", save));
+        save.AudienceSeconds = 30 * 60;
+        Assert.True(Earned("front_row", save));
+        for (var i = 0; i < 10; i++) save.Performers.Add($"p{i}");
+        Assert.True(Earned("patron", save));
+        save.SharedMoments = 1;
+        Assert.True(Earned("in_chorus", save));
+        Assert.False(Earned("encore", save));
+        save.PeakShared = 4;
+        Assert.True(Earned("crescendo", save));
+        save.SharedMoments = 25;
+        Assert.True(Earned("encore", save));
+    }
+
+    [Fact]
+    public void AMomentThatPaidNothingStillEarnsInChorus()
+    {
+        var r = new EngineRig(balance: new Balance().WithoutMoon());
+        r.Save.Setup!.AutoClimax = false;
+        r.Save.LastSharedPaidUtc = r.Now;
+        r.Others = [Crowd.Player("Near 0", 10, inAct: false)];
+        r.Run(11);
+        r.Save.Arousal = 100;
+        Assert.Null(r.Engine.TryManualClimax(r.Now));
+        r.Run(2);
+        r.BobTag = r.BobTag with { ClimaxCount = 1 };
+        r.Others = [r.Others[0].Climaxed()];
+        r.Run(25);
+        Assert.Contains("你与另外 2 人共同高潮。", r.Host.Notes);
+        Assert.Contains("in_chorus", r.Save.Goals.Achievements);
+    }
+
+    [Fact]
+    public void TheGroupGoalIsOnlyForThoseWhoHaveBeenInOne()
+    {
+        var goal = GoalCatalog.Weekly.Single(g => g.Id == "w_group20");
+        var save = new CharacterSave();
+        Assert.False(goal.Eligible!(save));
+        save.Goals.Stats[GoalKind.GroupSeconds.ToString()] = 10;
+        Assert.True(goal.Eligible!(save));
+    }
+
+    [Fact]
+    public void WeeklyProgressResetsOnTuesdayButLifetimeTimeAndRewardsPersist()
+    {
+        var save = new CharacterSave();
+        var book = new GoalBook(save);
+        var reset = ResetClock.NextWeekly(EngineRig.T0);
+        book.Roll(reset.AddSeconds(-1));
+        save.Goals.Weekly = [new GoalState { Id = "w_group20" }];
+        book.Record(GoalKind.GroupSeconds, 1190);
+        Assert.Empty(book.TakeRewards());
+        book.Record(GoalKind.GroupSeconds, 10);
+        var reward = Assert.Single(book.TakeRewards());
+        Assert.Equal(RewardKind.Weekly, reward.Kind);
+        Assert.Equal(450, reward.Xp);
+        book.Record(GoalKind.GroupSeconds, 10);
+        Assert.Empty(book.TakeRewards());
+        book.Roll(reset);
+        Assert.All(save.Goals.Weekly, goal => Assert.Equal(0, goal.Progress));
+        Assert.Equal(1210, save.Goals.Stats[nameof(GoalKind.GroupSeconds)]);
+    }
+
+    [Fact]
+    public void GroupThresholdsUseDistinctPeopleAndOnlyUnlockOnce()
+    {
+        var r = new EngineRig();
+        var carol = Crowd.Player("Carol C", 2);
+        r.Others = [carol, carol];
+        r.Run(1);
+        Assert.Equal(3, r.Save.PeakGroup);
+        Assert.Contains("threes_company", r.Save.Goals.Achievements);
+        Assert.DoesNotContain("pile", r.Save.Goals.Achievements);
+        r.Others = [carol, Crowd.Player("Dave D", 2), Crowd.Player("Elle E", 2)];
+        r.Run(2);
+        Assert.Equal(5, r.Save.PeakGroup);
+        Assert.Contains("pile", r.Save.Goals.Achievements);
+        Assert.Single(r.Host.Notes, n => n.Contains("已解锁成就：三人成行"));
+        Assert.Single(r.Host.Notes, n => n.Contains("已解锁成就：人满为患"));
+    }
+
+    [Fact]
+    public void OldSaveKeepsSharedMomentsWithoutInventingGroupHistory()
+    {
+        var save = System.Text.Json.JsonSerializer.Deserialize<CharacterSave>("""{"SharedMoments":1,"PeakShared":2}""")!;
+        Assert.Equal(0, save.PeakGroup);
+        Assert.False(Earned("regular", save));
+        Assert.True(Earned("in_chorus", save));
+        foreach (var id in new[] { "threes_company", "pile", "regular", "in_chorus", "crescendo", "encore" })
+        {
+            var title = TitleCatalog.Find(id)!;
+            Assert.Equal(id, title.Achievement);
+            Assert.Equal(GoalCatalog.FindAchievement(id)!.Name, title.Name);
+            Assert.Equal(Modifiers.None, title.Bonus);
+            Assert.True(title.IsCosmetic);
+        }
+    }
+
+    [Fact]
+    public void TheRecordsAndTheSummary()
+    {
+        var r = Crowd.Rig();
+        r.Others = [Crowd.Player("Carol C", 2), Crowd.Player("Dave D", 2.5)];
+        r.Run(60);
+        r.Others = [r.Others[0].Climaxed(), r.Others[1]];
+        r.Run(60);
+        Assert.Equal(4, r.Save.PeakGroup);
+        // Goals count by the tick, and the twelfth lands a second later.
+        Assert.Equal(110, Crowd.Stat(r, GoalKind.GroupSeconds));
+        r.Playing = false;
+        r.Run(40);
+        var summary = r.Save.LastScene!;
+        Assert.Equal(4, summary.PeakGroup);
+        Assert.Equal(120, summary.GroupSeconds);
+        Assert.Equal(1, summary.GroupClimaxes);
+        var lines = SceneSummaries.Lines(summary);
+        Assert.Contains("多人场景 2:00 · 最多 4 人", lines);
+        Assert.Contains(lines, l => l.Contains("其他参与者高潮 1 次"));
+    }
+}

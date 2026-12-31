@@ -108,12 +108,13 @@ public sealed partial class MainWindow
         if (!earned && achievement.Target > 1)
         {
             var progress = Math.Min(achievement.Progress(save), achievement.Target);
-            Theme.GradientBar((float)progress / achievement.Target, Theme.VioletDeep, Theme.Violet, $"{progress} / {achievement.Target}", 12f * Scale);
+            Theme.GradientBar((float)progress / achievement.Target, Theme.VioletDeep, Theme.Violet,
+                achievement.Id == "regular" ? ProgressText(GoalKind.GroupSeconds, progress, achievement.Target) : $"{progress} / {achievement.Target}", 12f * Scale);
         }
     }
 
     private static string ProgressText(GoalKind kind, long progress, long target)
-        => kind is GoalKind.SceneSeconds or GoalKind.WatchedSeconds
+        => kind is GoalKind.SceneSeconds or GoalKind.WatchedSeconds or GoalKind.GroupSeconds
             ? $"{progress / 60} / {target / 60} 分钟"
             : $"{progress} / {target}";
 

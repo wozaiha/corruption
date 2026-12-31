@@ -497,10 +497,20 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             sceneVerifiedSeconds++;
             if (save.PentUpSecondsLeft > 0) save.PentUpSecondsLeft = Math.Max(0, save.PentUpSecondsLeft - 1);
             save.LongestVerifiedSceneSeconds = Math.Max(save.LongestVerifiedSceneSeconds, sceneVerifiedSeconds);
+            if (IsGroupScene && GroupSize > save.PeakGroup)
+            {
+                save.PeakGroup = GroupSize;
+                dirty = true;
+            }
             save.PeakWatchers = Math.Max(save.PeakWatchers, watchers);
             if (tally is not null)
             {
                 tally.VerifiedSeconds = sceneVerifiedSeconds;
+                if (IsGroupScene)
+                {
+                    tally.GroupSeconds++;
+                    tally.PeakGroup = Math.Max(tally.PeakGroup, GroupSize);
+                }
                 tally.PeakWatchers = Math.Max(tally.PeakWatchers, watchers);
                 if (partnerKey is not null)
                 {
@@ -1126,6 +1136,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         var seconds = (long)balance.TickSeconds;
         goals.Record(GoalKind.SceneSeconds, seconds);
         if (partner is null) goals.Record(GoalKind.SoloSeconds, seconds);
+        else if (IsGroupScene) goals.Record(GoalKind.GroupSeconds, seconds);
         if (watchers > 0) goals.Record(GoalKind.WatchedSeconds, seconds);
         if (watchers >= 3) goals.Record(GoalKind.CrowdSeconds, seconds);
         if (save.Arousal >= 100) goals.Record(GoalKind.EdgedSeconds, (long)Math.Round(seconds * ModifierBook.For(save).EdgedCount));

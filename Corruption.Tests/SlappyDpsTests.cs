@@ -246,9 +246,10 @@ public class SlappyDpsTests
         sample = sample with { OwnAct = r.Act, Visible = [.. sample.Visible, new VisiblePlayer(other, 0.5, r.BobSeenPose, r.BobTag)] };
         r.Save.SeenActs.Add(r.Act.Key);
         r.Save.SeenPartners.Add(r.Bob.Key);
-        r.Save.Goals.Achievements.Add("first_taste");
+        r.Save.Goals.Achievements.UnionWith(["first_taste", "threes_company"]);
         for (var i = 0; i <= 10; i++) r.Engine.Sample(r.Now.AddSeconds(i), sample);
         Assert.Equal(3, r.Engine.GroupSize);
+        Assert.Equal(10, Crowd.Stat(r, GoalKind.GroupSeconds));
         Assert.Equal(6 * 1.15, r.Save.Xp, 6);
         Assert.Same(r.Act, r.Engine.Status.Act);
         Assert.Equal(r.Bob.Key, r.Engine.Status.Partner!.Key);
