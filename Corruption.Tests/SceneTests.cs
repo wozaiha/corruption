@@ -261,6 +261,8 @@ public class FakeHost : IEngineHost
     public void Celebrate(GoalReward reward) => Celebrated.Add(reward);
 
     public int Pushes;
+    public int MilkShown;
+    public void SlappyMilk() => MilkShown++;
     public void SlappyPush() => Pushes++;
     public void SaveProgress() => Saves++;
 

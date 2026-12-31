@@ -34,6 +34,7 @@ public sealed class BirthRecord
 public sealed class PregnancyState
 {
     public bool LactationEnabled { get; set; } = true;
+    public bool ShowMilk { get; set; } = true;
     public bool MilkComingTold { get; set; }
 
     /// Lactation: the birth it started from, when it ends, and when the milk was last emptied, which the level counts

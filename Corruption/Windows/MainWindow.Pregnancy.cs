@@ -266,6 +266,10 @@ public sealed partial class MainWindow
         Theme.MutedWrapped(canTest
             ? "直接播放一次，其他 Slappy 玩家可见。无需怀孕或开启特效，不计入分娩进度。"
             : "需要启用 Slappy 模式并配置前穴。隐藏、沙盒和 GPose 中无法测试。");
+        ImGui.BeginDisabled(!engine.CanShowMilk || !scene.SlappyAvailable || scene.Sandbox || Plugin.ClientState.IsGPosing);
+        if (ImGui.SmallButton("测试 Slappy 排乳特效")) scene.SlappyMilk();
+        ImGui.EndDisabled();
+        Theme.MutedWrapped("仅播放一次，不消耗储量。其他 Slappy 玩家可见，会结束正在运行的泌乳循环。");
         if (ImGui.TreeNode("家庭编辑"))
         {
             DrawFamilyEditor(engine);
@@ -522,6 +526,13 @@ public sealed partial class MainWindow
                 Theme.MutedWrapped($"泌乳时兴奋增长 ×{Lactation.ArousalWhile}。北京时间 23 点结算时若满量且当日未排乳，胀痛期间改为 ×{Lactation.ArousalAching}，排乳后恢复。关闭会立即结束当前泌乳期。");
                 if (p.LactationEnabled)
                 {
+                    if (!settings.UseCummy)
+                    {
+                        var showMilk = p.ShowMilk;
+                        if (ImGui.Checkbox("排乳时播放 Slappy 特效", ref showMilk)) engine.SetShowMilk(showMilk);
+                        if (ImGui.IsItemHovered())
+                            ImGui.SetTooltip("成功排乳时执行一次 /slappy milk，需在 Slappy 开启 Cum。其他 Slappy 玩家可见。\n这会结束正在运行的泌乳循环。关闭此项不影响 Slappy 自身的自动泌乳设置。");
+                    }
                     var milkPermission = Math.Max(0, Array.IndexOf(CarePermissionValues, p.MilkedBy));
                     ImGui.SetNextItemWidth(150 * Scale);
                     if (ImGui.Combo("允许谁协助排乳", ref milkPermission, CarePermissions, CarePermissions.Length))

@@ -435,16 +435,26 @@ public sealed class SceneService : IDisposable, IEngineHost
     private readonly Dictionary<uint, SlappyTargets> slappyTargets = new();
     private SlappyWarmup warmup = new();
 
-    // Slappy exposes this standalone effect only through its chat command.
     public void SlappyPush()
     {
-        if (Sandbox || !SlappyAvailable || Plugin.ClientState.IsGPosing || Engine?.CanShowPush != true) return;
+        if (Engine?.CanShowPush == true) RunSlappyEffect("squirt");
+    }
+
+    public void SlappyMilk()
+    {
+        if (Engine?.CanShowMilk == true) RunSlappyEffect("milk");
+    }
+
+    // Slappy exposes these standalone effects only through chat commands.
+    private void RunSlappyEffect(string effect)
+    {
+        if (Sandbox || !SlappyAvailable || Plugin.ClientState.IsGPosing) return;
         try
         {
             if (Plugin.CommandManager.Commands.ContainsKey("/slappy"))
-                Plugin.CommandManager.ProcessCommand("/slappy squirt");
+                Plugin.CommandManager.ProcessCommand($"/slappy {effect}");
         }
-        catch (Exception ex) { Plugin.Log.Debug($"Slappy squirt command failed: {ex.Message}"); }
+        catch (Exception ex) { Plugin.Log.Debug($"Slappy {effect} command failed: {ex.Message}"); }
     }
 
     private void OnOwnClimax()

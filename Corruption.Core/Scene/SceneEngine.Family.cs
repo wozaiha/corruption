@@ -167,6 +167,7 @@ public sealed partial class SceneEngine
         save.Pregnancy.LastMilkedBy = partner?.Key;
         fullTold = false;
         host.Notify(partner is null ? $"已排乳，+{sins} 罪币。" : $"{partner.Name} 帮你排乳，+{sins} 罪币。");
+        if (save.Pregnancy.ShowMilk && CanShowMilk) host.SlappyMilk();
         Milked?.Invoke(amount);
         host.SaveProgress();
     }
@@ -178,6 +179,16 @@ public sealed partial class SceneEngine
         if (p.LactationEnabled == on) return;
         p.LactationEnabled = on;
         if (!on) Lactation.Clear(p);
+        host.SaveProgress();
+    }
+
+    public bool CanShowMilk => SlappyInUse && !save.Hidden && !IsExcluded;
+
+    /// Settings: whether a milking asks Slappy & Grabby to draw it.
+    public void SetShowMilk(bool on)
+    {
+        if (save.Pregnancy.ShowMilk == on) return;
+        save.Pregnancy.ShowMilk = on;
         host.SaveProgress();
     }
 

@@ -349,6 +349,37 @@ public class MilkingTests
     }
 
     [Fact]
+    public void SuccessfulMilkingShowsOnceAndCannotRepeatWithoutMilk()
+    {
+        var r = Rig(80);
+        r.Engine.SlappyOnly = true;
+        r.SlappyHeart = 0;
+        r.Run(1);
+        Assert.True(r.Save.Pregnancy.ShowMilk);
+        Assert.Null(r.Engine.MilkByHand(r.Now));
+        Assert.NotNull(r.Engine.MilkByHand(r.Now));
+        Assert.Equal(1, r.Host.MilkShown);
+    }
+
+    [Theory]
+    [InlineData(true, 0, true, 1)]
+    [InlineData(true, 0, false, 0)]
+    [InlineData(true, null, true, 0)]
+    [InlineData(false, 0, true, 0)]
+    public void ClimaxPaysIndependentlyOfMilkEffect(bool slappy, int? heart, bool show, int expected)
+    {
+        var r = Rig(80);
+        r.Engine.SlappyOnly = slappy;
+        r.SlappyHeart = heart;
+        r.Engine.SetShowMilk(show);
+        r.Run(1);
+        r.Save.Arousal = 100;
+        Assert.Equal(4, Paid(r, () => Assert.Null(r.Engine.TryManualClimax(r.Now))));
+        Assert.Equal(expected, r.Host.MilkShown);
+        Assert.Equal(1, r.Save.Pregnancy.Milkings);
+    }
+
+    [Fact]
     public void PausedTheMilkDoesNotFill()
     {
         var r = Rig(50);

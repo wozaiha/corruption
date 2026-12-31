@@ -172,6 +172,21 @@ public class MilkedByOthersTests
     }
 
     [Fact]
+    public void AssistedMilkingOnlyShowsOnAcceptedRequest()
+    {
+        var r = Full(MilkConsent.Nobody);
+        r.Engine.SlappyOnly = true;
+        r.SlappyHeart = 0;
+        r.BobMilk = Ask(r);
+        r.Run(1);
+        Assert.Equal(0, r.Host.MilkShown);
+        r.Engine.SetMilkedBy(MilkConsent.Anyone);
+        r.BobMilk = Ask(r, 2);
+        r.Run(3);
+        Assert.Equal(1, r.Host.MilkShown);
+    }
+
+    [Fact]
     public void AnyoneCloseWhenAllowed()
     {
         var r = Full(MilkConsent.Anyone);
