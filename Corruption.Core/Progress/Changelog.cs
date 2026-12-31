@@ -9,6 +9,12 @@ public static class Changelog
 {
     public static readonly IReadOnlyList<ChangelogEntry> Entries =
     [
+        new("0.4.2.15",
+        [
+            "新版 Slappy 按前后穴储量分别计算经验加成，与体表加成叠加，默认上限为 30%。",
+            "适配体液相关称号和特质，主页悬停可查看加成明细。",
+            "调整爱心、冰晶等 Moodles 特效，改善角色移动时的跟随效果。",
+        ]),
         new("0.4.2.14",
         [
             "优化前后部位判定。双人动作默认自动发起 Slappy DPS，可在设置中关闭。",
