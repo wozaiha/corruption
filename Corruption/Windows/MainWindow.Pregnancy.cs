@@ -11,6 +11,7 @@ namespace Corruption.Windows;
 /// The cycle and pregnancy on Profile, and the Pregnancy section in Settings.
 public sealed partial class MainWindow
 {
+    private static readonly string[] RubPermissions = ["禁止", "仅伴侣", "任何人"];
     private bool draftCarry = true;
     private bool draftBreed;
     private int draftCycleDay = PregnancyBook.DefaultStartDay;
@@ -31,6 +32,25 @@ public sealed partial class MainWindow
     };
 
     // ── Profile ──────────────────────────────────────────────────────────────
+
+    internal static void DrawSelfRub(SceneEngine engine, DateTime now)
+    {
+        var done = engine.Save.Pregnancy.SelfRubDay == ResetClock.DayKey(now);
+        ImGui.BeginDisabled(done || engine.Save.Paused);
+        if (ImGui.SmallButton(done ? "今日已抚摸" : "抚摸自己的孕腹") && engine.RubOwnBelly(now) is { } why)
+            Notifier.Info(why);
+        ImGui.EndDisabled();
+    }
+
+    internal static void DrawOtherRub(SceneEngine engine, SceneService scene)
+    {
+        var who = scene.TargetPeer() is { } target && engine.CanRub(target) ? target
+            : engine.Status.Partner is { } partner && engine.CanRub(partner) ? partner : null;
+        if (who == null) return;
+        if (ImGui.SmallButton($"抚摸 {who.Name} 的孕腹") && engine.RubOther(DateTime.UtcNow, who) is { } why)
+            Notifier.Info(why);
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("向对方发送请求。是否生效取决于对方的权限和今日剩余额度。");
+    }
 
     private void DrawPregnancyCard(SceneEngine engine)
     {
@@ -92,6 +112,9 @@ public sealed partial class MainWindow
                 _ => "兴奋度增长速度 ×1.1，场景经验 ×1.1。",
             });
             ImGui.EndGroup();
+            DrawSelfRub(engine, now);
+            ImGui.SameLine();
+            Theme.MutedText($"今日接受抚摸 {p.RubsToday}/{Nurture.RubsADay}");
             var outcome = Nurture.Outcome(p.Nurture);
             Theme.GradientBar((float)(p.Nurture / Nurture.Max), Theme.VioletDeep, Theme.Pink,
                 $"照护 {p.Nurture:0}/{Nurture.Max} · 分娩罪币 ×{Nurture.SinsFactor(outcome):0.##}");
@@ -209,6 +232,7 @@ public sealed partial class MainWindow
             var days = PregnancyBook.DaysPregnant(p, now);
             if (PregnancyBook.IsConfirmed(p))
             {
+                Theme.MutedText($"今天接受抚摸 {p.RubsToday}/{Nurture.RubsADay} · 累计接受 {p.RubsReceived} · 累计抚摸他人 {p.RubsGiven}");
                 var care = (int)p.Nurture;
                 if (ImGui.SliderInt("照护值", ref care, 0, (int)Nurture.Max, "%d", ImGuiSliderFlags.AlwaysClamp)) p.Nurture = care;
                 if (ImGui.IsItemDeactivatedAfterEdit()) engine.Flush();
@@ -369,6 +393,11 @@ public sealed partial class MainWindow
             Theme.MutedWrapped($"已分娩 {p.Births} 次");
             if (p.CanCarry)
             {
+                var permission = (int)p.RubbedBy;
+                ImGui.SetNextItemWidth(150 * Scale);
+                if (ImGui.Combo("允许谁抚摸孕腹", ref permission, RubPermissions, RubPermissions.Length))
+                    engine.SetRubbedBy((MilkConsent)permission);
+                Theme.MutedWrapped("仅伴侣包括孩子的父亲、已建立羁绊的玩家和当前有效场景的主搭档。距离须在 5 星码内，每人每天一次，每天最多接受三次。");
                 var factor = (float)p.ChanceFactor;
                 ImGui.SetNextItemWidth(200 * Scale);
                 if (ImGui.SliderFloat("受孕概率", ref factor, (float)PregnancyBook.MinChanceFactor, (float)PregnancyBook.MaxChanceFactor, "×%.2f",

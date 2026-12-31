@@ -9,6 +9,9 @@ public static class Nurture
     public const double Max = 100;
 
     public const double Craving = 8;
+    public const double SelfRub = 2;
+    public const double Rub = 3;
+    public const int RubsADay = 3;
 
     /// Scene time: one for every five minutes with the father or a bonded partner, one for every ten otherwise, and
     /// six a day from scene time in all.
@@ -25,6 +28,13 @@ public static class Nurture
         var today = ResetClock.DayKey(now);
         if (p.NurtureDay == today) return;
         p.NurtureDay = today;
+        ResetDaily(p);
+    }
+
+    private static void ResetDaily(PregnancyState p)
+    {
+        p.RubsToday = 0;
+        p.RubbedByToday.Clear();
         p.SceneNurtureToday = 0;
         p.CloseSceneSecondsToday = 0;
         p.OtherSceneSecondsToday = 0;
@@ -93,8 +103,7 @@ public static class Nurture
     {
         p.Nurture = 0;
         p.NurtureDay = "";
-        p.SceneNurtureToday = 0;
-        p.CloseSceneSecondsToday = 0;
-        p.OtherSceneSecondsToday = 0;
+        p.SelfRubDay = "";
+        ResetDaily(p);
     }
 }

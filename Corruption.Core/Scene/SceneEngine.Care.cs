@@ -1,0 +1,144 @@
+namespace Corruption.Core;
+
+/// Belly rubs and the pregnancy interaction tags.
+public sealed partial class SceneEngine
+{
+    /// Maximum distance for a belly rub.
+    public const double BellyReachYalms = 5;
+
+    /// How long between asks to rub someone's belly, and how long after one a rise in their rubs counts as this
+    /// character's doing.
+    public const double RubAskSeconds = 5;
+    private const double RubAskCreditSeconds = 15;
+
+    private int sessionRubs;
+    private BumpTag? lastBump;
+    private RubTag? lastRub;
+    private bool refreshBump, refreshRub;
+    private int rubAsks;
+    private string? rubAskTarget;
+    private bool rubAskCredited;
+    private DateTime lastRubAsk = DateTime.MinValue;
+    private readonly Dictionary<string, (BumpTag Tag, double Distance)> bumps = new(StringComparer.OrdinalIgnoreCase);
+    private readonly SeenCounts rubAsksSeen = new();
+    private readonly SeenCounts rubsSeen = new();
+
+    public BumpTag? BumpOf(PeerRecord player) => bumps.TryGetValue(player.Key, out var bump) ? bump.Tag : null;
+
+    public string? RubOwnBelly(DateTime now)
+    {
+        if (IsExcluded) return SceneCheck.Describe(SceneFailure.Lalafell) + ".";
+        var p = save.Pregnancy;
+        if (!PregnancyBook.IsConfirmed(p)) return PregnancyBook.NeedsConfirmed;
+        if (save.Paused) return "当前已暂停。";
+        var today = ResetClock.DayKey(now);
+        if (p.SelfRubDay == today) return "今天已抚摸过自己的孕腹。";
+        p.SelfRubDay = today;
+        Nurture.Add(p, Nurture.SelfRub);
+        host.Notify("你抚摸了自己的孕腹。");
+        host.SaveProgress();
+        return null;
+    }
+
+    public bool CanRub(PeerRecord player) => RubRefusal(player) is null;
+
+    private string? RubRefusal(PeerRecord player)
+    {
+        if (save.Setup is null) return "请先完成初始设置。";
+        if (IsExcluded) return SceneCheck.Describe(SceneFailure.Lalafell) + ".";
+        if (save.Paused) return "当前已暂停。";
+        if (save.Hidden) return "当前已隐藏。";
+        if (!bumps.TryGetValue(player.Key, out var bump)) return $"{player.Name} 尚未确认怀孕。";
+        return bump.Distance > BellyReachYalms ? $"{player.Name} 距离太远。" : null;
+    }
+
+    public string? RubOther(DateTime now, PeerRecord player)
+    {
+        if (RubRefusal(player) is { } refusal) return refusal;
+        if ((now - lastRubAsk).TotalSeconds < RubAskSeconds) return "请稍后再试。";
+        rubAsks = rubAsks % RubTag.MaxCount + 1;
+        rubAskTarget = player.Key;
+        rubAskCredited = false;
+        lastRubAsk = now;
+        return null;
+    }
+
+    /// Someone nearby asked to rub this character's belly. It happens when they're allowed and close. Each player
+    /// counts once a day, and three rubs a day in all.
+    private void BeRubbedBy(DateTime now, VisiblePlayer player)
+    {
+        var p = save.Pregnancy;
+        if (save.Setup is null || !PregnancyBook.IsConfirmed(p) || save.Paused || save.Hidden || IsExcluded) return;
+        if (player.Distance > BellyReachYalms) return;
+        var key = player.Player.Key;
+        var allowed = p.RubbedBy switch
+        {
+            MilkConsent.Anyone => true,
+            MilkConsent.Partners => IsCloseTo(key)
+                || (verified && !solo && string.Equals(Status.Partner?.Key, key, StringComparison.OrdinalIgnoreCase)),
+            _ => false,
+        };
+        if (!allowed) return;
+        Nurture.Rollover(p, now);
+        if (p.RubsToday >= Nurture.RubsADay || !p.RubbedByToday.Add(key)) return;
+        p.RubsToday++;
+        p.RubsReceived++;
+        sessionRubs++;
+        Nurture.Add(p, Nurture.Rub);
+        host.Notify($"{player.Player.Name} 抚摸了你的孕腹。");
+        host.SaveProgress();
+    }
+
+    public void SetRubbedBy(MilkConsent who)
+    {
+        if (save.Pregnancy.RubbedBy == who) return;
+        save.Pregnancy.RubbedBy = who;
+        host.SaveProgress();
+    }
+
+    private void PublishCare(DateTime now)
+    {
+        if (save.Hidden || save.Paused || IsExcluded || save.Setup is null) rubAskTarget = null;
+        BumpTag? bump = PregnancyBook.IsConfirmed(save.Pregnancy) && !save.Hidden && save.Setup is not null && !IsExcluded
+            ? BumpTag.Of(0, sessionRubs, false) : null;
+        if ((refreshBump || lastBump != bump) && host.PublishBumpTag(bump?.Format()))
+        {
+            lastBump = bump;
+            refreshBump = false;
+        }
+        RubTag? rub = rubAskTarget is not null && (now - lastRubAsk).TotalSeconds < RubTag.Seconds
+            ? new RubTag(BondHashes.Of(rubAskTarget), rubAsks) : null;
+        if ((refreshRub || lastRub != rub) && host.PublishRubTag(rub?.Format()))
+        {
+            lastRub = rub;
+            refreshRub = false;
+        }
+    }
+
+    private void ReadCare(DateTime now, IReadOnlyList<VisiblePlayer> visible)
+    {
+        bumps.Clear();
+        var mine = selfKey is null ? null : BondHashes.Of(selfKey);
+        foreach (var player in visible)
+        {
+            var key = player.Player.Key;
+            if (rubAsksSeen.Changed(key, player.Rub?.Count ?? 0) && player.Rub is { } ask && ask.Target == mine)
+                BeRubbedBy(now, player);
+            if (player.Bump is not { } bump) continue;
+            bumps[key] = (bump, player.Distance);
+            var before = rubsSeen.Before(key);
+            rubsSeen.Changed(key, bump.Rubs);
+            if (before is { } rubs && bump.Rubs > rubs && !rubAskCredited && !save.Paused && !save.Hidden
+                && string.Equals(rubAskTarget, key, StringComparison.OrdinalIgnoreCase)
+                && (now - lastRubAsk).TotalSeconds <= RubAskCreditSeconds)
+            {
+                rubAskCredited = true;
+                save.Pregnancy.RubsGiven++;
+                host.Notify($"你抚摸了 {player.Player.Name} 的孕腹。");
+                dirty = true;
+            }
+        }
+        rubAsksSeen.End();
+        rubsSeen.End();
+    }
+}

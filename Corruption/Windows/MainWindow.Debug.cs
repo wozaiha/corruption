@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using Corruption.Core;
 using Corruption.Game;
+using Corruption.Scene;
 using Dalamud.Bindings.ImGui;
 // using Dalamud.Game;
 using Dalamud.Game.ClientState.Objects.SubKinds;
@@ -678,6 +679,17 @@ public sealed partial class MainWindow
         ImGui.SameLine();
         var paused = tag.Paused;
         if (ImGui.Checkbox("已暂停", ref paused)) tag = tag with { Paused = paused };
+        var bump = scene.DebugBump.HasValue;
+        if (ImGui.Checkbox("模拟搭档已确认怀孕", ref bump)) scene.DebugBump = bump ? new BumpTag(0, 0, false) : null;
+        if (engine.SelfKey is { } self && ImGui.SmallButton("模拟搭档请求抚摸我的孕腹"))
+            scene.DebugRub = new RubTag(BondHashes.Of(self), (scene.DebugRub?.Count ?? 0) % RubTag.MaxCount + 1);
+        if (scene.DebugBump is { } current)
+        {
+            if (ImGui.SmallButton("请求抚摸模拟搭档") && engine.RubOther(DateTime.UtcNow,
+                new PeerRecord { Name = SceneService.DebugName, World = SceneService.DebugWorld }) is { } reason) Notifier.Info(reason);
+            ImGui.SameLine();
+            if (ImGui.SmallButton("模拟对方接受")) scene.DebugBump = current with { Rubs = current.Rubs + 1 };
+        }
         var staged = scene.DebugOnStage;
         if (ImGui.Checkbox("模拟观看搭档表演", ref staged)) scene.DebugOnStage = staged;
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("勾选正在播放动作，距离不超过 15 星码，本人未参与有效场景时可测试旁观收益。");

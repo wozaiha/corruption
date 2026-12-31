@@ -1,5 +1,7 @@
 namespace Corruption.Core;
 
+public enum MilkConsent { Nobody, Partners, Anyone }
+
 /// A birth, kept for the Profile's family record.
 public sealed class BirthRecord
 {
@@ -72,6 +74,12 @@ public sealed class PregnancyState
     public int SceneNurtureToday { get; set; }
     public double CloseSceneSecondsToday { get; set; }
     public double OtherSceneSecondsToday { get; set; }
+    public MilkConsent RubbedBy { get; set; } = MilkConsent.Partners;
+    public string SelfRubDay { get; set; } = "";
+    public int RubsToday { get; set; }
+    public HashSet<string> RubbedByToday { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public int RubsReceived { get; set; }
+    public int RubsGiven { get; set; }
 
     /// Today's craving while pregnant.
     public string CravingDay { get; set; } = "";

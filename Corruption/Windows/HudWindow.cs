@@ -139,6 +139,8 @@ public sealed class HudWindow : Window
         ImGui.PopTextWrapPos();
 
         DrawBaby(save, width);
+        if (PregnancyBook.IsConfirmed(save.Pregnancy)) MainWindow.DrawSelfRub(engine, DateTime.UtcNow);
+        MainWindow.DrawOtherRub(engine, scene);
         DrawEffects(save);
         SavePosition();
     }

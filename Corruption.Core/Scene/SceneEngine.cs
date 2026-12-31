@@ -25,6 +25,8 @@ public interface IEngineHost
 
     bool PublishStageTag(string? value);
     bool PublishKinTag(string? value);
+    bool PublishBumpTag(string? value);
+    bool PublishRubTag(string? value);
 
     /// Writes the bonds tag, or removes it when null. False when it couldn't be written.
     bool PublishBondsTag(string? value);
@@ -97,7 +99,8 @@ public interface IEngineHost
 /// last climax lands on someone, null for nothing.
 public readonly record struct VisiblePlayer(PeerRecord Player, double Distance, PoseKey? Pose, PresenceTag Tag, ExtraTag? Extra = null,
     BodyTag? Body = null, string? TitleId = null, PersonaTag? Persona = null, SignalTag? Signal = null,
-    LandingTag? Landing = null, BondsTag? Bonds = null, bool AnimLocked = false, bool OnStage = false, Vector3? Position = null, KinTag? Kin = null);
+    LandingTag? Landing = null, BondsTag? Bonds = null, bool AnimLocked = false, bool OnStage = false, Vector3? Position = null, KinTag? Kin = null,
+    BumpTag? Bump = null, RubTag? Rub = null);
 
 /// One second's worth of game state.
 /// <param name="LayersWorn">Cummy layer stages worn, 0 when Cummy can't say.</param>
@@ -282,7 +285,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     /// The tag has to be written again, such as when SimpleHeels has just appeared.
     public void RepublishTag()
     {
-        refreshKin = true;
+        refreshKin = refreshBump = refreshRub = true;
         publisher.Forget();
         extraPublisher.Forget();
         bodyPublisher.Forget();
@@ -553,11 +556,13 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             SkippedPartnerPose: verified && !solo && !CountingSlappyDps && input.PartnerAnimLocked && input.Observed is null);
         // The pose the game shows is what partners' clients read for this character. An act played through another
         // emote (BypassEmote) is that other emote's pose, not the act's own, so the tag carries the one they'll see.
+        ReadCare(now, sample.Visible);
         UpdateFinish(now, partner, nearest);
         if (picker.Update(now) is { Alone: true }) LayerSelfAlone(null);
         PublishTag(now, sample.OwnAct is null ? null : sample.OwnPose ?? sample.OwnAct.Pose);
         PublishStage();
         PublishKin();
+        PublishCare(now);
         PayRewards();
         SyncTitles();
         NoteApiTransitions(now);
@@ -589,6 +594,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         heldClimax = false;
         shared.Reset();
         ReadTags(now, []);
+        ReadCare(now, []);
         ClearEdge();
         if (sceneStarted is not null)
         {
@@ -603,6 +609,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         OnStage = false;
         PublishStage();
         PublishKin();
+        PublishCare(now);
     }
 
     /// The scene has ended: its summary becomes the last scene and goes to the host.

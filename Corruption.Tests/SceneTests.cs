@@ -106,6 +106,19 @@ public class FakeHost : IEngineHost
     public List<string?> LandingTags { get; } = [];
     public List<string?> BondTags { get; } = [];
 
+    public List<string?> BumpTags { get; } = [];
+    public List<string?> RubTags { get; } = [];
+    public bool PublishBumpTag(string? value)
+    {
+        if (TagsWork) BumpTags.Add(value);
+        return TagsWork;
+    }
+    public bool PublishRubTag(string? value)
+    {
+        if (TagsWork) RubTags.Add(value);
+        return TagsWork;
+    }
+
     public List<string?> KinTags { get; } = [];
     public bool PublishKinTag(string? value)
     {
@@ -330,6 +343,8 @@ public sealed class EngineRig
     public double Distance = 1;
     public bool BobVisible = true;
     public KinTag? BobKin;
+    public BumpTag? BobBump;
+    public RubTag? BobRub;
     public bool Playing = true;
     public PoseKey? BobSeenPose = BobPose;
     public PresenceTag BobTag = new(BobPose, 1, 0, 0, false);
@@ -376,7 +391,7 @@ public sealed class EngineRig
             // Move a little, as a player would.
             var position = new Vector3((Now - T0).Minutes % 2, 0, 0);
             Engine.Sample(Now, new SceneSample(Playing ? Act : null, Playing ? Act.Pose : null, position,
-                (BobVisible ? [new VisiblePlayer(Bob, Distance, BobSeenPose, BobTag, BobExtra, BobBody, BobTitle, BobPersona, BobSignal, BobLanding, BobBonds, Kin: BobKin)] : new List<VisiblePlayer>()).Concat(Others).ToList(), Watchers, LayersWorn, SelfKey, null, Stages, Blocked, PartSizes, Creampies, Exclusion, Contact, Performer: Performer));
+                (BobVisible ? [new VisiblePlayer(Bob, Distance, BobSeenPose, BobTag, BobExtra, BobBody, BobTitle, BobPersona, BobSignal, BobLanding, BobBonds, Kin: BobKin, Bump: BobBump, Rub: BobRub)] : new List<VisiblePlayer>()).Concat(Others).ToList(), Watchers, LayersWorn, SelfKey, null, Stages, Blocked, PartSizes, Creampies, Exclusion, Contact, Performer: Performer));
             Now = Now.AddSeconds(1);
         }
     }

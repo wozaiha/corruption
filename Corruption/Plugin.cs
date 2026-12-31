@@ -36,7 +36,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private const string CommandName = "/corr";
 
-    private const string Usage = "/corr, /corr hud, /corr climax, /corr close, /corr together, /corr stage, /corr plate, /corr hide, /corr clear, /corr pause, /corr resume, /corr prestige, /corr changelog, /corr tour";
+    private const string Usage = "/corr, /corr hud, /corr climax, /corr close, /corr together, /corr stage, /corr rub, /corr plate, /corr hide, /corr clear, /corr pause, /corr resume, /corr prestige, /corr changelog, /corr tour";
 
     private readonly WindowSystem windows = new("Corruption");
     private readonly Settings settings;
@@ -256,6 +256,13 @@ public sealed class Plugin : IDalamudPlugin
                 break;
             case "together":
                 Together(space < 0 ? "" : words[(space + 1)..].Trim());
+                break;
+            case "rub":
+                if (scene.Engine is { } rubbing
+                    && (scene.TargetPeer() is { } carrier && rubbing.BumpOf(carrier) is not null
+                        ? rubbing.RubOther(DateTime.UtcNow, carrier)
+                        : rubbing.RubOwnBelly(DateTime.UtcNow)) is { } whyNot)
+                    Notifier.Info(whyNot);
                 break;
             case "clear":
                 scene.ScreenCleared = !scene.ScreenCleared;
