@@ -204,7 +204,7 @@ public sealed class SceneService : IDisposable, IEngineHost
 #if DEBUG
             DebugDetectedAct = act?.DisplayName;
 #endif
-            var labelled = ReadNearby(me, engine, out var slappyPartner, out var loss);
+            var labelled = ReadNearby(me, engine, out var slappyPartner, out var loss, out var performer);
             Nearby = labelled.Select(l => l.Player).ToList();
             var self = $"{me.Name.TextValue}@{me.HomeWorld.Value.Name.ExtractText()}";
             engine.SlappyOnly = !settings.UseCummy;
@@ -217,7 +217,7 @@ public sealed class SceneService : IDisposable, IEngineHost
             engine.Sample(now, new SceneSample(act, pose, me.Position, Nearby, CountWatchers(me, engine.Status.Partner),
                 cummy.LayerCount, self, detector.Excluded,
                 cummy.HasV5 ? cummy.Stages : null, cummy.HasV5 ? cummy.Blocked : null, cummy.HasV5 ? cummy.PartSizes : null,
-                cummy.HasV6 ? cummy.Creampies : null, PoseReader.ExclusionOf(me), contact.State, acts.File.CountSlappyDps ? slappyPartner : null, loss, slappy.HeartState, slappy.Levels));
+                cummy.HasV6 ? cummy.Creampies : null, PoseReader.ExclusionOf(me), contact.State, acts.File.CountSlappyDps ? slappyPartner : null, loss, slappy.HeartState, slappy.Levels, performer));
             UpdateBellyTag(Sandbox ? null : engine, now);
             if (engine.CountingSlappyDps) DpsAnimation = detector.DpsAnimation(now);
             if (!Sandbox && !settings.UseCummy && settings.SlappyCumOnClimax && slappyPartner is { } link && engine.IsVerified
@@ -327,6 +327,7 @@ public sealed class SceneService : IDisposable, IEngineHost
         Sandbox = id != 0 && id == contentId && requestedSandbox == true;
         requestedSandbox = null;
         DebugPartnerActive = false;
+        DebugOnStage = false;
         PreviewPeer = null;
         Belly.EndPreview();
         slappy.ResetDiagnostics();
@@ -347,6 +348,7 @@ public sealed class SceneService : IDisposable, IEngineHost
         heels.PublishSignal(null);
         heels.PublishLanding(null);
         heels.PublishBonds(null);
+        heels.PublishStage(null);
         if (id == 0) return;
         cummy.ReadLayerCount();
 
@@ -418,8 +420,10 @@ public sealed class SceneService : IDisposable, IEngineHost
     /// nearby starts here, so nothing further on has to check again. Reading a tag only touches this client's SimpleHeels, so it costs no
     /// traffic. Tags are limited to what's close enough to matter.
     private List<(uint EntityId, VisiblePlayer Player)> ReadNearby(IPlayerCharacter me, SceneEngine engine,
-        out SlappyScene? slappyPartner, out SignalLoss loss)
+        out SlappyScene? slappyPartner, out SignalLoss loss, out PeerRecord? performer)
     {
+        performer = null;
+        var performerDistance = double.MaxValue;
         slappyPartner = null;
         slappyTargets.Clear();
         displayLinks.Clear();
@@ -500,6 +504,13 @@ public sealed class SceneService : IDisposable, IEngineHost
                     slappyPartner = new SlappyScene(new VisiblePlayer(player, distance, null, default), speed, Untagged: true);
                 continue;
             }
+            var onStage = heels.ReadStage(pc.ObjectIndex);
+            if (distance < performerDistance && AudienceCheck.IsPerforming(onStage, tag)
+                && AudienceCheck.IsWatching(me.Position, me.Rotation, me.TargetObjectId == pc.GameObjectId, pc.Position, balance))
+            {
+                performer = player;
+                performerDistance = distance;
+            }
             var body = heels.ReadBody(pc.ObjectIndex);
             if (settings.ShowPeerBellies &&
 #if DEBUG
@@ -511,7 +522,7 @@ public sealed class SceneService : IDisposable, IEngineHost
                     .Any(link => link.Entering && link.Spot is 0 or 1) == true);
             var observed = PoseReader.Read(pc, out var animLocked);
             nearby.Add((pc.EntityId, new VisiblePlayer(player, distance, observed, tag, heels.ReadExtra(pc.ObjectIndex),
-                body, heels.ReadTitle(pc.ObjectIndex), heels.ReadPersona(pc.ObjectIndex), heels.ReadSignal(pc.ObjectIndex), heels.ReadLanding(pc.ObjectIndex), heels.ReadBonds(pc.ObjectIndex), AnimLocked: animLocked)));
+                body, heels.ReadTitle(pc.ObjectIndex), heels.ReadPersona(pc.ObjectIndex), heels.ReadSignal(pc.ObjectIndex), heels.ReadLanding(pc.ObjectIndex), heels.ReadBonds(pc.ObjectIndex), AnimLocked: animLocked, OnStage: onStage)));
             if (!linked || tag.Paused) continue;
             if (slappyPartner?.Partner is not { } best || distance < best.Distance)
                 slappyPartner = new SlappyScene(nearby[^1].Player, speed);
@@ -527,8 +538,12 @@ public sealed class SceneService : IDisposable, IEngineHost
         DebugSlappyLinks = links;
         DebugSlappyPartner = slappyPartner;
         if (DebugPartnerActive)
+        {
             nearby.Add((0, new VisiblePlayer(new PeerRecord { Name = DebugName, World = DebugWorld }, DebugDistance,
-                DebugPartnerAnimLocked ? null : DebugTag.Pose, DebugTag, DebugExtra, DebugBody, DebugTitle, DebugPersona, DebugSignal, DebugLanding, AnimLocked: DebugPartnerAnimLocked)));
+                DebugPartnerAnimLocked ? null : DebugTag.Pose, DebugTag, DebugExtra, DebugBody, DebugTitle, DebugPersona, DebugSignal, DebugLanding, AnimLocked: DebugPartnerAnimLocked, OnStage: DebugOnStage)));
+            if (performer == null && DebugDistance <= balance.WatchRadiusYalms && AudienceCheck.IsPerforming(DebugOnStage, DebugTag))
+                performer = nearby[^1].Player.Player;
+        }
 #endif
         return nearby;
     }
@@ -608,6 +623,8 @@ public sealed class SceneService : IDisposable, IEngineHost
     public bool PublishSignalTag(string? value) => Sandbox || heels.PublishSignal(value);
 
     public bool PublishLandingTag(string? value) => Sandbox || heels.PublishLanding(value);
+
+    public bool PublishStageTag(string? value) => Sandbox || heels.PublishStage(value);
 
     public bool PublishBondsTag(string? value) => Sandbox || heels.PublishBonds(value);
 
@@ -848,6 +865,7 @@ public sealed class SceneService : IDisposable, IEngineHost
     public const string DebugWorld = "Debug";
 
     public bool DebugPartnerAnimLocked { get; set; }
+    public bool DebugOnStage { get; set; }
     public bool DebugPartnerActive { get; set; }
     public float DebugDistance { get; set; } = 1;
     public PresenceTag DebugTag { get; set; } = new(new PoseKey(50, 0), 30, 40, 0, false);

@@ -176,6 +176,8 @@ public static class GoalCatalog
         // Was "give 50 layers": each client now layers itself, so the giver can't count layers. Same id, so anyone who
         // earned it keeps it.
         new("generous", "慷慨大方", "陪伴伴侣高潮 50 次", 750, 50, s => Stat(s, GoalKind.PartnerClimaxes)),
+        new("front_row", "前排观众", "累计观看舞台表演 30 分钟", 500, 30 * 60, s => (long)s.AudienceSeconds),
+        new("patron", "捧场常客", "观看 10 位不同玩家的舞台表演", 750, 10, s => s.Performers.Count),
         new("worth_the_wait", "不负等待", "带着蓄力高潮一次", 250, 1, s => s.ChargedClimaxes, Listed: ClimaxesByHand),
         new("slow_burn", "慢火升温", "满蓄力高潮一次", 500, 1, s => s.FullChargeClimaxes, Listed: ClimaxesByHand),
         new("patience", "耐心十足", "满蓄力高潮 10 次", 1000, 10, s => s.FullChargeClimaxes, Series: "slow_burn", Listed: ClimaxesByHand),

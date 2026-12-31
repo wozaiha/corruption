@@ -106,6 +106,13 @@ public class FakeHost : IEngineHost
     public List<string?> LandingTags { get; } = [];
     public List<string?> BondTags { get; } = [];
 
+    public List<string?> StageTags { get; } = [];
+    public bool PublishStageTag(string? value)
+    {
+        if (TagsWork) StageTags.Add(value);
+        return TagsWork;
+    }
+
     public bool PublishBondsTag(string? value)
     {
         if (TagsWork) BondTags.Add(value);
@@ -310,6 +317,7 @@ public sealed class EngineRig
     public readonly FakeHost Host = new();
     public readonly SceneEngine Engine;
     public ActEntry Act = new() { ModDirectory = "m", Option = "o", EmoteMode = 50 };
+    public PeerRecord? Performer;
     public int Watchers;
     public DateTime Now = T0;
     public double Distance = 1;
@@ -360,7 +368,7 @@ public sealed class EngineRig
             // Move a little, as a player would.
             var position = new Vector3((Now - T0).Minutes % 2, 0, 0);
             Engine.Sample(Now, new SceneSample(Playing ? Act : null, Playing ? Act.Pose : null, position,
-                (BobVisible ? [new VisiblePlayer(Bob, Distance, BobSeenPose, BobTag, BobExtra, BobBody, BobTitle, BobPersona, BobSignal, BobLanding, BobBonds)] : new List<VisiblePlayer>()).Concat(Others).ToList(), Watchers, LayersWorn, SelfKey, null, Stages, Blocked, PartSizes, Creampies, Exclusion, Contact));
+                (BobVisible ? [new VisiblePlayer(Bob, Distance, BobSeenPose, BobTag, BobExtra, BobBody, BobTitle, BobPersona, BobSignal, BobLanding, BobBonds)] : new List<VisiblePlayer>()).Concat(Others).ToList(), Watchers, LayersWorn, SelfKey, null, Stages, Blocked, PartSizes, Creampies, Exclusion, Contact, Performer: Performer));
             Now = Now.AddSeconds(1);
         }
     }

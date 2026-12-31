@@ -7,7 +7,7 @@ namespace Corruption.Core;
 
 /// <param name="TitleId">The equipped title's id, or null. It may be one this version doesn't know, which shows nothing.</param>
 /// <param name="Personality">The personality's id, or null when unknown or not sent.</param>
-public readonly record struct PlateValues(int Level, double Arousal, int Prestige = 0, string? TitleId = null, string? Personality = null)
+public readonly record struct PlateValues(int Level, double Arousal, int Prestige = 0, string? TitleId = null, string? Personality = null, bool OnStage = false)
 {
     public Tier Tier => Progression.TierOf(Level);
 
@@ -89,7 +89,9 @@ public static partial class PlateComposer
     public static RenderedPlate Compose(string template, PlateValues values, bool forceGlow = false)
     {
         var t = (float)Math.Clamp(values.Arousal / 100, 0, 1);
-        return new RenderedPlate(Render(template, values), Vector3.Lerp(TierColor(values.Tier), Red, t), forceGlow || values.Arousal >= GlowFrom ? Red : null,
+        var text = Render(template, values);
+        if (values.OnStage) text = text.Length == 0 ? "表演中" : $"{text} · 表演中";
+        return new RenderedPlate(text, Vector3.Lerp(TierColor(values.Tier), Red, t), forceGlow || values.Arousal >= GlowFrom ? Red : null,
             TitleOf(values));
     }
 

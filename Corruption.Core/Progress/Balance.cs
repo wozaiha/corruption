@@ -26,6 +26,11 @@ public sealed class Balance
     public double XpPerStar { get; set; } = 0.05;
     public int StarsWithBonus { get; set; } = 10;
 
+    public double AudienceTickShare { get; set; } = 0.25;
+    public double AudienceArousalShare { get; set; } = 0.5;
+    public double AudienceArousalCap { get; set; } = 99;
+    public double AudienceDailyMinutes { get; set; } = 30;
+
     public double WatchRadiusYalms { get; set; } = 15;
     public double WatchCloseYalms { get; set; } = 8;
     public double WatchFacingDegrees { get; set; } = 60;

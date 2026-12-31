@@ -34,6 +34,11 @@ public sealed partial class MainWindow
                 (save.SeenPartners.Count.ToString(), "遇到的伴侣"),
                 (save.SeenActs.Count.ToString(), "尝试的动画"));
 
+            if (save.AudienceSeconds > 0)
+                Section(FontAwesomeIcon.TheaterMasks, "舞台", Theme.VioletSoft,
+                    (Duration(save.AudienceSeconds), "观看时长"),
+                    (save.Performers.Count.ToString(), "观看过的表演者"));
+
             Section(FontAwesomeIcon.Heart, "高潮次数", Theme.PinkSoft,
                 (Stat(GoalKind.Climaxes).ToString(), "高潮次数"),
                 (Stat(GoalKind.PartnerClimaxes).ToString(), "伴侣高潮次数"),

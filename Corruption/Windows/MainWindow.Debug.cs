@@ -673,6 +673,9 @@ public sealed partial class MainWindow
         ImGui.SameLine();
         var paused = tag.Paused;
         if (ImGui.Checkbox("已暂停", ref paused)) tag = tag with { Paused = paused };
+        var staged = scene.DebugOnStage;
+        if (ImGui.Checkbox("模拟观看搭档表演", ref staged)) scene.DebugOnStage = staged;
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("勾选正在播放动作，距离不超过 15 星码，本人未参与有效场景时可测试旁观收益。");
         var locked = scene.DebugPartnerAnimLocked;
         if (ImGui.Checkbox("本机看到搭档为 AnimLock", ref locked)) scene.DebugPartnerAnimLocked = locked;
         ImGui.SetNextItemWidth(160 * Scale);

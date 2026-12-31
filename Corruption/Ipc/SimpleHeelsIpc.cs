@@ -45,6 +45,7 @@ public sealed class SimpleHeelsIpc : IDisposable
         PublishSignal(null);
         PublishLanding(null);
         PublishBonds(null);
+        PublishStage(null);
     }
 
     private void OnPluginsChanged(IActivePluginsChangedEventArgs args) => Refresh();
@@ -92,6 +93,15 @@ public sealed class SimpleHeelsIpc : IDisposable
         catch { return null; }
     }
 
+    public bool PublishStage(string? value) => Write(StageTag.Key, value);
+
+    public bool ReadStage(int objectIndex)
+    {
+        if (!IsAvailable) return false;
+        try { return StageTag.Parse(getTag.InvokeFunc(objectIndex, StageTag.Key)); }
+        catch { return false; }
+    }
+
     /// Writes everyone the local player's bonds and requests name, or removes it when null.
     public bool PublishBonds(string? value) => Write(BondsTag.Key, value);
 
@@ -136,6 +146,7 @@ public sealed class SimpleHeelsIpc : IDisposable
         ReadTag(SignalTag.Key, SignalTag.Parse);
         ReadTag(LandingTag.Key, LandingTag.Parse);
         ReadTag(BondsTag.Key, BondsTag.Parse);
+        ReadTag<bool>(StageTag.Key, raw => StageTag.Parse(raw) ? true : null);
         return lines.ToString();
 
         void ReadTag<T>(string key, Func<string?, T?> parse) where T : struct

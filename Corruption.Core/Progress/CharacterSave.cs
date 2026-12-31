@@ -91,6 +91,11 @@ public sealed class CharacterSave
     public bool HadCummyV6 { get; set; }
     public bool HadSlappy { get; set; }
 
+    public double AudienceSeconds { get; set; }
+    public DateOnly AudienceLocalDay { get; set; }
+    public double AudienceSecondsToday { get; set; }
+    public HashSet<string> Performers { get; set; } = [];
+
     public int ChargedClimaxes { get; set; }
     public int FullChargeClimaxes { get; set; }
     public double BestCharge { get; set; }
@@ -164,6 +169,9 @@ public sealed class CharacterSave
         CaughtInTheAct = 0;
         HeadToToe = 0;
         Glazed = 0;
+        AudienceSeconds = AudienceSecondsToday = 0;
+        AudienceLocalDay = default;
+        Performers.Clear();
         ChargedClimaxes = FullChargeClimaxes = 0;
         BestCharge = 0;
         BothWays = 0;

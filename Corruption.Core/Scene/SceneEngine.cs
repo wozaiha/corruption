@@ -23,6 +23,8 @@ public interface IEngineHost
     /// Writes the signal tag, or removes it when null. False when it couldn't be written.
     bool PublishSignalTag(string? value);
 
+    bool PublishStageTag(string? value);
+
     /// Writes the bonds tag, or removes it when null. False when it couldn't be written.
     bool PublishBondsTag(string? value);
 
@@ -94,7 +96,7 @@ public interface IEngineHost
 /// last climax lands on someone, null for nothing.
 public readonly record struct VisiblePlayer(PeerRecord Player, double Distance, PoseKey? Pose, PresenceTag Tag, ExtraTag? Extra = null,
     BodyTag? Body = null, string? TitleId = null, PersonaTag? Persona = null, SignalTag? Signal = null,
-    LandingTag? Landing = null, BondsTag? Bonds = null, bool AnimLocked = false);
+    LandingTag? Landing = null, BondsTag? Bonds = null, bool AnimLocked = false, bool OnStage = false);
 
 /// One second's worth of game state.
 /// <param name="LayersWorn">Cummy layer stages worn, 0 when Cummy can't say.</param>
@@ -111,7 +113,7 @@ public readonly record struct SceneSample(ActEntry? OwnAct, PoseKey? OwnPose, Ve
     IReadOnlyCollection<string>? Blocked = null, IReadOnlyDictionary<string, int>? PartSizes = null,
     IReadOnlyDictionary<string, int>? Creampies = null, Exclusion Exclusion = Exclusion.None,
     ContactState Contact = default, SlappyScene? Slappy = null, SignalLoss Loss = SignalLoss.None, int? SlappyHeart = null,
-    SlappyLevels? Levels = null);
+    SlappyLevels? Levels = null, PeerRecord? Performer = null);
 
 public enum SceneState { Idle, Waiting, Earning, Paused }
 
@@ -260,13 +262,13 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     /// What a nearby player's tag says about them, for their nameplate. Null when no tag can be read.
     public PlateValues? PlateOf(PeerRecord player)
         => tags.TryGetValue(player.Key, out var tag)
-            ? new PlateValues(tag.Level, tag.Arousal, StarsOf(player), TitleOf(player), PersonaOf(player)?.Personality)
+            ? new PlateValues(tag.Level, tag.Arousal, StarsOf(player), TitleOf(player), PersonaOf(player)?.Personality, onStage.Contains(player.Key))
             : null;
 
     /// A nearby player's stars, from their extra tag; 0 when they have none.
     public int StarsOf(PeerRecord player) => extras.TryGetValue(player.Key, out var extra) ? extra.Stars : 0;
 
-    public PlateValues OwnPlate => new(save.Level, save.Arousal, save.Prestige, TitleBook.Equipped(save)?.Id, PersonaBook.Personality(save).Id);
+    public PlateValues OwnPlate => new(save.Level, save.Arousal, save.Prestige, TitleBook.Equipped(save)?.Id, PersonaBook.Personality(save).Id, OnStage);
 
     public PlateScene OwnPlateScene => new(Status.Act is not null && !save.Paused, lastOwnClimax);
 
@@ -522,6 +524,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         }
 
         UpdateEdge(now);
+        UpdateAudience(now, sample, holding);
 
         // Corr counts were processed by ReadTags first. Both sources share the same cooldown.
         NoteSlappyFill(now, sample.Slappy, partner);
@@ -541,6 +544,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         UpdateFinish(now, partner, nearest);
         if (picker.Update(now) is { Alone: true }) LayerSelfAlone(null);
         PublishTag(now, sample.OwnAct is null ? null : sample.OwnPose ?? sample.OwnAct.Pose);
+        PublishStage();
         PayRewards();
         SyncTitles();
         NoteApiTransitions(now);
@@ -557,6 +561,8 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         watchers = 0;
         ResetTick();
         selfKey = sample.SelfKey;
+        Audience = null;
+        audienceTick = 0;
         if (Exclusion != Exclusion.Lalafell)
         {
             // A body between draws. Its tags stay up, since taking them down and back would only make partners blink.
@@ -580,6 +586,8 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         }
         Status = SceneStatus.Empty with { Failure = SceneFailure.Lalafell };
         PublishTag(now, null);
+        OnStage = false;
+        PublishStage();
     }
 
     /// The scene has ended: its summary becomes the last scene and goes to the host.
@@ -707,6 +715,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     /// doesn't count, since the count could be from earlier.
     private void ReadTags(DateTime now, IReadOnlyList<VisiblePlayer> visible)
     {
+        onStage.Clear();
         tags.Clear();
         extras.Clear();
         bodies.Clear();
@@ -715,6 +724,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         landings.Clear();
         foreach (var player in visible)
         {
+            if (player.OnStage) onStage.Add(player.Player.Key);
             if (player.Landing is { } landing) landings[player.Player.Key] = landing;
             if (player.Persona is { } persona) personas[player.Player.Key] = persona;
             tags[player.Player.Key] = player.Tag;
@@ -2062,6 +2072,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         DebugEvent(DateTime.UtcNow, "中断 · 已暂停");
 #endif
         save.Paused = true;
+        OnStage = false;
         ClearEdge();
         ResetTick();
         verified = false;
@@ -2080,7 +2091,11 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     {
         if (save.Hidden == hidden) return;
         save.Hidden = hidden;
-        if (hidden) ClearEdge();
+        if (hidden)
+        {
+            OnStage = false;
+            ClearEdge();
+        }
         if (hidden) ResetTick();
         finish.Reset();
         picker.Reset();

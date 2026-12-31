@@ -36,7 +36,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private const string CommandName = "/corr";
 
-    private const string Usage = "/corr, /corr hud, /corr climax, /corr close, /corr together, /corr plate, /corr hide, /corr clear, /corr pause, /corr resume, /corr prestige, /corr changelog";
+    private const string Usage = "/corr, /corr hud, /corr climax, /corr close, /corr together, /corr stage, /corr plate, /corr hide, /corr clear, /corr pause, /corr resume, /corr prestige, /corr changelog";
 
     private readonly WindowSystem windows = new("Corruption");
     private readonly Settings settings;
@@ -246,6 +246,9 @@ public sealed class Plugin : IDalamudPlugin
                 break;
             case "close":
                 ToggleClose();
+                break;
+            case "stage":
+                if (scene.Engine is { } onStage) Notifier.Info(onStage.ToggleStage());
                 break;
             case "together":
                 Together(space < 0 ? "" : words[(space + 1)..].Trim());

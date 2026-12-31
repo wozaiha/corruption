@@ -130,6 +130,7 @@ public sealed class HudWindow : Window
         }
 
         FinishControls.Draw(engine, settings, width, compact: true);
+        DrawStage(engine);
 
         ImGui.PopTextWrapPos();
 
@@ -169,6 +170,21 @@ public sealed class HudWindow : Window
             Theme.Icon(ItemIcons.Of(id), Theme.PinkSoft);
             if (ImGui.IsItemHovered()) ImGui.SetTooltip($"{item.Name}：{ItemIcons.Remaining(effect, now)}\n{item.Effect}");
         }
+    }
+
+    private static void DrawStage(SceneEngine engine)
+    {
+        if (engine.Audience is { } audience)
+        {
+            var left = audience.SecondsLeft;
+            Line(FontAwesomeIcon.TheaterMasks, left > 0
+                ? $"观看 {audience.Performer.Name} · 今日剩余 {SceneSummaries.Length(left)}"
+                : $"观看 {audience.Performer.Name} · 今日旁观额度已用完，本地零点重置", left > 0 ? Theme.VioletSoft : Theme.Warning);
+        }
+        if (!engine.OnStage && engine.Status.Act is null) return;
+        if (ImGui.SmallButton(engine.OnStage ? "离开舞台" : "登台")) Notifier.Info(engine.ToggleStage());
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip("登台后，其他 Corruption 玩家观看你的已识别动作可获得收益，每天最多 30 分钟，按观众电脑的本地零点重置。\n不影响你自己的收益。也可输入 /corr stage 切换。");
     }
 
     private static void Line(FontAwesomeIcon icon, string text, Vector4 color)

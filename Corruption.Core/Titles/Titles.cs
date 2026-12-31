@@ -72,6 +72,8 @@ public static partial class TitleCatalog
         Earned("first_taste", "初尝滋味", "", Modifiers.None),
         Earned("expecting", "身怀有孕", "", Modifiers.None),
         Earned("worked_up", "兴奋不已", "兴奋度增长速度 ×1.05", new Modifiers { Arousal = 1.05 }),
+        Earned("front_row", "前排观众", "", Modifiers.None),
+        Earned("patron", "捧场常客", "", Modifiers.None),
         Earned("worth_the_wait", "不负等待", "", Modifiers.None),
         Earned("slow_burn", "慢火升温", "", Modifiers.None),
         Earned("patience", "耐心十足", "", Modifiers.None),
