@@ -53,6 +53,8 @@ public sealed class Balance
     public double RhythmArousalFactor { get; set; } = 1.3;
     public double ArousalDecayStep { get; set; } = 1;
     public double ArousalDecaySeconds { get; set; } = 30;
+    public double ArousalIdleDecaySeconds { get; set; } = 6;
+    public double ArousalIdleAfterSeconds { get; set; } = 60;
     public double ManualClimaxMinimum { get; set; } = 70;
     public double ArousalAfterClimax { get; set; } = 20;
     public double RefractorySeconds { get; set; } = 60;
@@ -96,5 +98,6 @@ public sealed class Balance
 
     private bool IsValid()
         => TickXp > 0 && ArousalPerTick > 0
-        && TickSeconds > 0 && ArousalDecaySeconds > 0 && LevelCap >= 2 && SaveIntervalSeconds > 0;
+        && TickSeconds > 0 && ArousalDecaySeconds > 0 && ArousalIdleDecaySeconds > 0 && ArousalIdleAfterSeconds >= 0
+        && LevelCap >= 2 && SaveIntervalSeconds > 0;
 }

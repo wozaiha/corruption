@@ -41,6 +41,8 @@
   "RhythmArousalFactor": 1.3,
   "ArousalDecayStep": 1,
   "ArousalDecaySeconds": 30,
+  "ArousalIdleDecaySeconds": 6,
+  "ArousalIdleAfterSeconds": 60,
   "ManualClimaxMinimum": 70,
   "ArousalAfterClimax": 20,
   "RefractorySeconds": 60,

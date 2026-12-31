@@ -87,7 +87,7 @@ public sealed partial class SceneEngine
         var copy = DebugCopy(save);
         var future = now.AddDays(Math.Clamp(days, 0, 3650));
         Progression.ApplyFading(copy, future, balance);
-        Arousal.ApplyDecay(copy, future, balance, ModifierBook.For(copy).ArousalDecay);
+        Arousal.ApplyDecay(copy, future, balance, ModifierBook.For(copy).ArousalDecay, idleSince ?? now);
         return copy;
     }
 

@@ -307,6 +307,9 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         return new BodyTag(flags, PregnancyBook.ShownStage(p, now), father);
     }
 
+    private DateTime? idleSince;
+    private double arousalAfterDecay = double.MaxValue;
+
     /// Run about once per second.
     public void Sample(DateTime now, in SceneSample sample)
     {
@@ -324,12 +327,17 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             SampleExcluded(now, sample);
             return;
         }
+        // On load the saved decay anchor is the last available activity estimate.
+        idleSince ??= save.ArousalAnchorUtc == default ? now : save.ArousalAnchorUtc;
+        if (Status.State != SceneState.Idle || save.Arousal > arousalAfterDecay + 1e-9)
+            idleSince = now;
         // Don't lose eligibility during a shared countdown or decay a full bar while waiting.
         if (finish.Continuous && (finish.Phase == FinishPhase.Counting ||
             finish.Phase == FinishPhase.Waiting && save.Arousal >= 100))
             save.ArousalAnchorUtc = now;
         else
-            Arousal.ApplyDecay(save, now, balance, ModifierBook.For(save).ArousalDecay);
+            Arousal.ApplyDecay(save, now, balance, ModifierBook.For(save).ArousalDecay, idleSince);
+        arousalAfterDecay = save.Arousal;
         ApplyFading(now);
         PregnancyBook.Migrate(save.Pregnancy);
         if (save.Setup is not null)

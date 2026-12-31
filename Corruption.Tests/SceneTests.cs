@@ -231,6 +231,73 @@ public class FakeHost : IEngineHost
     public PresenceTag? LastTag => Tags.Count > 0 ? PresenceTag.Parse(Tags[^1]) : null;
 }
 
+public class IdleDecayTests
+{
+    [Fact]
+    public void FirstMinuteIsSlowThenEachSixSecondsCostsOne()
+    {
+        var r = new EngineRig { Playing = false };
+        r.Save.Arousal = 100;
+        r.Run(66); // Samples 0 through 65.
+        Assert.Equal(98, r.Save.Arousal);
+        r.Run(1);
+        Assert.Equal(97, r.Save.Arousal);
+        r.Run(582);
+        Assert.Equal(0, r.Save.Arousal);
+    }
+
+    [Fact]
+    public void AnActiveSceneWithoutGainsStillGetsTheFullMinuteAfterItEnds()
+    {
+        var r = new EngineRig();
+        r.Balance.ArousalPerTick = 0;
+        r.Save.Arousal = 80;
+        r.Run(90);
+        Assert.Equal(SceneState.Earning, r.Engine.Status.State);
+        r.Playing = false;
+        r.Run(60);
+        Assert.Equal(78, r.Save.Arousal);
+        r.Run(7);
+        Assert.Equal(77, r.Save.Arousal);
+    }
+
+    [Fact]
+    public void ANewGainRestartsTheMinuteEvenOutsideAScene()
+    {
+        var r = new EngineRig { Playing = false };
+        r.Run(90);
+        r.Save.Arousal = 80;
+        r.Save.ArousalAnchorUtc = r.Now;
+        r.Run(60);
+        Assert.Equal(79, r.Save.Arousal);
+        r.Run(7);
+        Assert.Equal(77, r.Save.Arousal);
+    }
+
+    [Fact]
+    public void TheSwitchDoesNotRepriceAnUnfinishedSlowStep()
+    {
+        var r = new EngineRig { Playing = false };
+        r.Save.Arousal = 80;
+        r.Run(10);
+        r.Save.ArousalAnchorUtc = r.Now;
+        r.Run(51);
+        Assert.Equal(79, r.Save.Arousal);
+        r.Run(6);
+        Assert.Equal(78, r.Save.Arousal);
+    }
+
+    [Fact]
+    public void AGapAcrossTheThresholdUsesBothRates()
+    {
+        var r = new EngineRig { Playing = false };
+        r.Save.Arousal = 80;
+        r.Now = r.Now.AddSeconds(120);
+        r.Run(1);
+        Assert.Equal(68, r.Save.Arousal);
+    }
+}
+
 /// Drives a real engine through its public surface, one simulated second at a time.
 public sealed class EngineRig
 {

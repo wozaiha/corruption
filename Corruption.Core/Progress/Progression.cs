@@ -216,17 +216,34 @@ public static class Arousal
     }
 
     /// Takes off the decay owed since the anchor, keeping any part-finished step. <paramref name="factor"/> scales each step.
-    public static void ApplyDecay(CharacterSave save, DateTime now, Balance b, double factor = 1)
+    public static void ApplyDecay(CharacterSave save, DateTime now, Balance b, double factor = 1, DateTime? idleSince = null)
     {
         if (save.ArousalAnchorUtc == default)
         {
             save.ArousalAnchorUtc = now;
             return;
         }
-        var steps = Math.Floor((now - save.ArousalAnchorUtc).TotalSeconds / b.ArousalDecaySeconds);
-        if (steps <= 0) return;
-        save.Arousal = Math.Max(0, save.Arousal - steps * b.ArousalDecayStep * factor);
-        save.ArousalAnchorUtc = save.ArousalAnchorUtc.AddSeconds(steps * b.ArousalDecaySeconds);
+        if (idleSince is { } start && (now - start).TotalSeconds >= b.ArousalIdleAfterSeconds
+            && b.ArousalIdleDecaySeconds < b.ArousalDecaySeconds)
+        {
+            // A partial slow step must not turn into several fast ones at the switch.
+            var boundary = start.AddSeconds(b.ArousalIdleAfterSeconds);
+            if (save.ArousalAnchorUtc < boundary)
+            {
+                DecayUntil(boundary, b.ArousalDecaySeconds);
+                save.ArousalAnchorUtc = boundary;
+            }
+            DecayUntil(now, b.ArousalIdleDecaySeconds);
+        }
+        else DecayUntil(now, b.ArousalDecaySeconds);
+
+        void DecayUntil(DateTime until, double interval)
+        {
+            var steps = Math.Floor((until - save.ArousalAnchorUtc).TotalSeconds / interval);
+            if (steps <= 0) return;
+            save.Arousal = Math.Max(0, save.Arousal - steps * b.ArousalDecayStep * factor);
+            save.ArousalAnchorUtc = save.ArousalAnchorUtc.AddSeconds(steps * interval);
+        }
     }
 
     public static bool InRefractory(CharacterSave save, DateTime now) => now < save.RefractoryUntilUtc;
