@@ -186,7 +186,7 @@ public sealed partial class SceneEngine
         host.SaveProgress();
     }
 
-    public bool CanGropeOnMilk => SlappyOnly && save.Pregnancy.GropeOnMilk && !save.Hidden && !save.Paused && !IsExcluded;
+    public bool CanGropeOnMilk => (SlappyOnly || SlappyEffectsOnly) && save.Pregnancy.GropeOnMilk && !save.Hidden && !save.Paused && !IsExcluded;
 
     public void SetGropeOnMilk(bool on)
     {
@@ -195,7 +195,7 @@ public sealed partial class SceneEngine
         host.SaveProgress();
     }
 
-    public bool CanShowMilk => SlappyInUse && !save.Hidden && !IsExcluded;
+    public bool CanShowMilk => CanPlaySlappy && !save.Hidden && !IsExcluded;
 
     /// Settings: whether a milking asks Slappy & Grabby to draw it.
     public void SetShowMilk(bool on)

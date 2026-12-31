@@ -418,27 +418,31 @@ public sealed partial class MainWindow
         Theme.CardBox("cummy", () =>
         {
             Theme.Heading(FontAwesomeIcon.Tint, "高潮效果与联动");
-            var integration = settings.UseCummy ? 1 : 0;
-            if (Theme.Choice("integration", ["Slappy", "Cummy"], ref integration))
+            var integration = settings.Integration;
+            if (Theme.Choice("integration", Settings.Integrations, ref integration))
             {
-                settings.UseCummy = integration == 1;
+                settings.Integration = integration;
                 settings.Save();
+            }
+            if (settings.UseSlappy)
+            {
+                if (settings.UseCummy) Theme.MutedWrapped(Settings.BothHint);
+                else Theme.MutedWrapped("Slappy 体表覆盖 +9%，前后穴各按储量 +9%～18%，合计默认上限 +30%。称号和特质可提高加成。无法读取分部位储量时固定 +9%，不叠加。");
+                if (!scene.SlappyAvailable) ImGui.TextColored(Theme.Warning, settings.UseCummy ? "Slappy 尚未连接，DPS 和演出不可用。" : "Slappy 尚未连接，无法判定内射。");
+                var start = settings.StartSlappyLinks;
+                if (ImGui.Checkbox("在双人动作中自动发起 DPS", ref start)) { settings.StartSlappyLinks = start; settings.Save(); }
+                Theme.MutedWrapped("攻方连续 2 秒确认部位后请求连接，遵循搭档的 Slappy 权限。手动连接优先。");
             }
             if (!settings.UseCummy)
             {
-                Theme.MutedWrapped("Slappy 体表覆盖 +9%，前后穴各按储量 +9%～18%，合计默认上限 +30%。称号和特质可提高加成。无法读取分部位储量时固定 +9%，不叠加。");
-                if (!scene.SlappyAvailable) ImGui.TextColored(Theme.Warning, "Slappy 尚未连接，无法判定内射。");
-                var start = settings.StartSlappyLinks;
                 var front = settings.TakePussyCreampies;
                 var rear = settings.TakeAssCreampies;
                 var pick = settings.ChooseClimaxLanding;
-                if (ImGui.Checkbox("在双人动作中自动发起 DPS", ref start)) { settings.StartSlappyLinks = start; settings.Save(); }
-                Theme.MutedWrapped("攻方连续 2 秒确认部位后请求连接，遵循搭档的 Slappy 权限。手动连接优先。");
                 if (ImGui.Checkbox("允许前穴内射", ref front)) { settings.TakePussyCreampies = front; settings.Save(); }
                 if (ImGui.Checkbox("允许后穴内射", ref rear)) { settings.TakeAssCreampies = rear; settings.Save(); }
                 if (ImGui.Checkbox("选择体内落点", ref pick)) { settings.ChooseClimaxLanding = pick; settings.Save(); }
             }
-            else DrawCummyOptions();
+            if (settings.UseCummy) DrawCummyOptions();
 
             ImGuiHelpers.ScaledDummy(2f);
             ImGui.AlignTextToFramePadding();

@@ -75,6 +75,31 @@ public class SlappyIntegrationTests
     }
 
     [Theory]
+    [InlineData(0, 1.0)]
+    [InlineData(5, 1.15)]
+    public void DualModeKeepsDpsAndEffectsButOnlyCountsCummy(int layers, double marked)
+    {
+        var r = new EngineRig();
+        r.Engine.SlappyEffectsOnly = true;
+        var bob = new VisiblePlayer(r.Bob, 1, null, r.BobTag with { Pose = null });
+        var sample = new SceneSample(null, null, default, [bob], LayersWorn: layers,
+            Slappy: new(bob, 1, Heart: 15, Incoming: [(r.Bob, CreampieAim.Pussy)]),
+            Levels: new((100, 300, true), (100, 500, true)));
+        for (int i = 0; i <= 10; i++) r.Engine.Sample(r.Now.AddSeconds(i), sample);
+        Assert.True(r.Engine.CountingSlappyDps);
+        Assert.True(r.Engine.CanShowMilk);
+        Assert.Equal(marked, r.Engine.Status.Factors.Marked, 6);
+        Assert.False(r.Engine.SlappyMarked);
+        Assert.Empty(r.Engine.DrippingHoles);
+        Assert.False(r.Save.HadSlappy);
+        r.Engine.SlappyEffectsOnly = false;
+        r.LayersWorn = layers;
+        r.Run(1);
+        Assert.False(r.Engine.CanShowMilk);
+        Assert.Equal(layers, r.Engine.LayersWorn);
+    }
+
+    [Theory]
     [InlineData(3, 1)]
     [InlineData(4, 1.09)]
     [InlineData(8, 1.09)]

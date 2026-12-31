@@ -277,7 +277,7 @@ internal static class TourCatalog
             TourAnchors.Nav("Nameplate"), "Nameplate"),
         new("常规 · 安全词", "设置一个方便使用的暂停快捷键。也可输入 /corr pause 暂停，输入 /corr resume 继续。",
             TourAnchors.Card("safeword"), "Settings"),
-        new("插件联动", "在这里选择使用 Slappy 或 Cummy，检查联动选项和其他插件的控制权限。",
+        new("插件联动", "在这里选择 Slappy、Cummy 或双联动，检查联动选项和其他插件的控制权限。",
             TourAnchors.Card("cummy"), "Settings"),
         new("HUD", "小窗口可以单独显示等级、兴奋度和场景状态。在“设置 → 显示”中调整位置锁定和大小。",
             TourAnchors.Hud, MissingText: "HUD 当前未显示。输入 /corr hud 可切换显示。"),

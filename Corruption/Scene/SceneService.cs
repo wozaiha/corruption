@@ -62,7 +62,7 @@ public sealed class SceneService : IDisposable, IEngineHost
 #else
     internal bool Sandbox => false;
 #endif
-    internal bool SlappyAvailable => !settings.UseCummy && slappy.Available;
+    internal bool SlappyAvailable => settings.UseSlappy && slappy.Available;
     private ulong contentId;
     private DateTime nextSample = DateTime.MinValue;
     private readonly KeyWatcher keys = new();
@@ -272,7 +272,7 @@ public sealed class SceneService : IDisposable, IEngineHost
             Plugin.TargetManager.Target?.EntityId != preview.Id)) PreviewPeer = null;
 #endif
         if (milkGrab != null && (Environment.TickCount64 >= milkGrabUntil || Engine?.CanGropeOnMilk != true
-            || Sandbox || settings.UseCummy || Plugin.ClientState.IsGPosing)) FinishMilkGrab();
+            || Sandbox || !settings.UseSlappy || Plugin.ClientState.IsGPosing)) FinishMilkGrab();
         CheckKeys();
         UpdateFamilyPoses();
         Belly.Update(Engine, settings, ScreenCleared, bridges.Visuals.PregnancyApplied);
@@ -315,6 +315,7 @@ public sealed class SceneService : IDisposable, IEngineHost
             Nearby = labelled.Select(l => l.Player).ToList();
             var self = $"{me.Name.TextValue}@{me.HomeWorld.Value.Name.ExtractText()}";
             engine.SlappyOnly = !settings.UseCummy;
+            engine.SlappyEffectsOnly = settings.UseCummy && SlappyAvailable;
             engine.TakePussyCreampies = settings.TakePussyCreampies;
             engine.TakeAssCreampies = settings.TakeAssCreampies;
             engine.LayerOnPartnerClimax = settings.LayerOnPartnerClimax;
@@ -328,7 +329,7 @@ public sealed class SceneService : IDisposable, IEngineHost
                 partner => CountWatchers(me, partner, engine));
             UpdateBellyTag(Sandbox ? null : engine, now);
             if (engine.CountingSlappyDps) DpsAnimation = detector.DpsAnimation(now);
-            if (!Sandbox && !settings.UseCummy && settings.SlappyCumOnClimax && slappyPartner is { } link && engine.IsVerified
+            if (!Sandbox && settings.UseSlappy && settings.SlappyCumOnClimax && slappyPartner is { } link && engine.IsVerified
                 && (engine.IsSolo ? link.Partner is null : link.Partner is { } target && target.Player.Key == engine.Status.Partner?.Key && !target.Tag.Paused))
             {
                 warmup.TryStart(now, engine.SlappySecondsLeft(now), engine.IsSolo,
@@ -509,7 +510,7 @@ public sealed class SceneService : IDisposable, IEngineHost
     private void UpdateAutoLink(DateTime now, IPlayerCharacter me, SceneEngine engine)
     {
         var peer = engine.AnimationPartner;
-        if (Sandbox || settings.UseCummy || !settings.StartSlappyLinks || Plugin.ClientState.IsGPosing
+        if (Sandbox || !settings.UseSlappy || !settings.StartSlappyLinks || Plugin.ClientState.IsGPosing
             || engine.IsPaused || engine.Save.Hidden)
         {
             StopAutoLink();
@@ -547,7 +548,7 @@ public sealed class SceneService : IDisposable, IEngineHost
     public void SlappyGrope(PeerRecord? target)
     {
         var owner = Engine;
-        if (owner?.CanGropeOnMilk != true || Sandbox || settings.UseCummy) return;
+        if (owner?.CanGropeOnMilk != true || Sandbox || !settings.UseSlappy) return;
         if (Plugin.Framework.IsInFrameworkUpdateThread) StartMilkGrab(target);
         else Plugin.Framework.RunOnFrameworkThread(() =>
         {
@@ -557,7 +558,7 @@ public sealed class SceneService : IDisposable, IEngineHost
 
     private void StartMilkGrab(PeerRecord? target)
     {
-        if (Sandbox || settings.UseCummy || Plugin.ClientState.IsGPosing || Engine?.CanGropeOnMilk != true) return;
+        if (Sandbox || !settings.UseSlappy || Plugin.ClientState.IsGPosing || Engine?.CanGropeOnMilk != true) return;
 
         void Skip(string reason)
         {
@@ -652,7 +653,7 @@ public sealed class SceneService : IDisposable, IEngineHost
     private void OnOwnClimax()
     {
         if (warmup.Consume(DateTime.UtcNow)) return;
-        if (!Sandbox && !settings.UseCummy && settings.SlappyCumOnClimax && !Plugin.ClientState.IsGPosing && Plugin.ObjectTable.LocalPlayer is { } me)
+        if (!Sandbox && settings.UseSlappy && settings.SlappyCumOnClimax && !Plugin.ClientState.IsGPosing && Plugin.ObjectTable.LocalPlayer is { } me)
             slappy.TryPress(me.ObjectIndex, warmup: false, soloSequence: true);
     }
 
@@ -669,7 +670,7 @@ public sealed class SceneService : IDisposable, IEngineHost
         displayLinks.Clear();
         var linkedPlayers = new List<PeerRecord>();
         var incoming = new List<(PeerRecord Giver, string Hole)>();
-        var useSlappy = !settings.UseCummy;
+        var useSlappy = settings.UseSlappy;
 #if DEBUG
         DebugSlappyMatches.Clear();
         contact.CompareBones = DebugSlappyRequested;

@@ -66,6 +66,9 @@ public sealed partial class SceneEngine
 {
     private const int Filled = 8;
     public bool SlappyOnly { get; set; }
+    // In dual mode Heart/Fill must never enter the fluid reward or conception path.
+    public bool SlappyEffectsOnly { get; set; }
+    private bool CanPlaySlappy => SlappyInUse || SlappyEffectsOnly;
     public bool TakePussyCreampies { get; set; } = true;
     public bool TakeAssCreampies { get; set; } = true;
     private readonly SlappyFill slappyFill = new();

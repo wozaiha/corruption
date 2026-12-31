@@ -378,7 +378,7 @@ public sealed partial class MainWindow
         var links = scene.DebugSlappyLinks;
         var dps = scene.DebugSlappyPartner;
         var counting = engine.CountingSlappyDps;
-        var result = settings.UseCummy ? "当前使用 Cummy" : !acts.File.CountSlappyDps ? "DPS 计数关闭"
+        var result = !settings.UseSlappy ? "当前使用 Cummy" : !acts.File.CountSlappyDps ? "DPS 计数关闭"
             : links is null ? "无 DPS 连接"
             : dps is null ? "未匹配搭档"
             : counting ? engine.IsSolo ? "单人 DPS · 50%" : dps.Value.PositiveSpeed ? "双人 DPS · 100%" : "双人 DPS · 50%"
@@ -386,7 +386,7 @@ public sealed partial class MainWindow
             : dps is { Partner: null, PositiveSpeed: false } ? "单人速度无效或为零"
             : SceneCheck.Describe(engine.Status.Failure);
         Theme.Pill(result, counting ? Theme.Good : Theme.Warning);
-        Theme.NextPill(!settings.UseCummy && settings.SlappyCumOnClimax ? "高潮联动开启" : "高潮联动关闭", Theme.VioletSoft);
+        Theme.NextPill(settings.UseSlappy && settings.SlappyCumOnClimax ? "高潮联动开启" : "高潮联动关闭", Theme.VioletSoft);
         var retryReason = engine.Retrying switch
         {
             SignalLoss.EmptyPairs => "Live.Pairs 为空",
@@ -411,8 +411,9 @@ public sealed partial class MainWindow
         DrawSlappyLinks(showMatch: true);
         if (dps?.Partner is { } peer)
             Theme.MutedWrapped($"DPS 匹配　{peer.Player.Key}　" + (dps.Value.Untagged ? "无 Corr 标签" : $"等级 {peer.Tag.Level}"));
-        Theme.MutedWrapped("自动 DPS　" + (settings.UseCummy || !settings.StartSlappyLinks ? "关闭" : scene.AutoLinkStatus));
+        Theme.MutedWrapped("自动 DPS　" + (!settings.UseSlappy || !settings.StartSlappyLinks ? "关闭" : scene.AutoLinkStatus));
         Theme.MutedWrapped($"SLP 搭档高潮　{engine.SlappyFillStatus}");
+        if (settings.Integration == 2) Theme.MutedWrapped($"双联动 · Cummy {engine.LayersWorn} 层，体液加成 +{engine.Status.Factors.Marked - 1:0.##%}。Slappy 不参与体液结算。");
         if (engine.SlappyOnly)
         {
             Theme.MutedWrapped($"体液状态　{engine.SlappyFluidStatus}　经验加成 +{engine.FluidBonus.Factor - 1:0.##%}");
