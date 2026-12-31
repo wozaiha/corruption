@@ -36,7 +36,7 @@ public static class CycleClock
     }
 }
 
-public enum PregnancyEvent { None, Birth, RecoveryEnded, Revealed }
+public enum PregnancyEvent { None, Birth, RecoveryEnded, Revealed, LabourStarted }
 
 /// Pregnancy rules for one character. Everything is derived from the stored timestamps.
 public static class PregnancyBook
@@ -211,7 +211,7 @@ public static class PregnancyBook
     }
 
     /// Births when due, an untested pregnancy showing at day 5, and the cycle starting again when recovery ends.
-    public static PregnancyEvent Update(PregnancyState p, DateTime now)
+    public static PregnancyEvent Update(PregnancyState p, DateTime now, double labourSeconds = 0, bool busy = false)
     {
         if (!p.Enabled) return PregnancyEvent.None;
         // Showing comes first, so a birth that came due while offline is still confirmed before it's born.
@@ -223,14 +223,27 @@ public static class PregnancyBook
         if (IsPregnant(p) && now >= p.DueUtc)
         {
             Confirm(p, now);
+            var laboured = Labour.IsOn(p);
+            if (!laboured && labourSeconds > 0)
+            {
+                // Labour waits for a free moment: it never starts in a duty, a fight, a cutscene or mid-animation.
+                if (busy) return PregnancyEvent.None;
+                Labour.Start(p, labourSeconds);
+                return PregnancyEvent.LabourStarted;
+            }
+            if (laboured && p.LabourSecondsLeft > 0) return PregnancyEvent.None;
             p.Births++;
             p.BirthLog.Add(new BirthRecord
             {
-                // Due while offline still counts as born on the due date.
-                BornUtc = p.DueUtc!.Value < now ? p.DueUtc.Value : now,
+                // After labour it's born when labour ended. Without it, due while offline counts as born on the due date.
+                BornUtc = laboured || p.DueUtc!.Value >= now ? now : p.DueUtc.Value,
                 ConceivedUtc = p.ConceivedUtc!.Value,
                 FatherKey = p.FatherKey ?? "",
                 Nurture = p.Nurture,
+                Pushes = p.LabourPushes,
+                Missed = p.LabourMissed,
+                PushedOut = p.LabourPushedOut,
+                Companion = p.LabourCompanion,
                 Outcome = Nurture.Outcome(p.Nurture),
                 Children = p.Expecting is { Count: > 0 } expecting ? expecting : [new ChildRecord()],
             });
@@ -295,6 +308,7 @@ public static class PregnancyBook
     public static string? SwiftLabour(PregnancyState p)
     {
         if (!IsConfirmed(p)) return NeedsConfirmed;
+        if (Labour.IsOn(p)) return "你已经在分娩了。";
         p.DueUtc = p.DueUtc!.Value.AddDays(-SwiftLabourDays);
         return null;
     }

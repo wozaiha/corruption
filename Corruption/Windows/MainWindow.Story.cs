@@ -102,6 +102,8 @@ public sealed partial class MainWindow
             ImGui.TextUnformatted($"{birth.BornUtc.ToLocalTime():yyyy-MM-dd}");
             ImGui.SameLine();
             Theme.MutedWrapped($"{(birth.ChildCount == 2 ? "双胞胎 · " : "")}父亲：{father}，孕期 {(birth.BornUtc - birth.ConceivedUtc).TotalDays:0} 天");
+            if (birth.Pushes > 0 || birth.Missed > 0)
+                Theme.MutedText($"用力 {birth.Pushes} 次 · 错过 {birth.Missed} 次宫缩 · {(birth.PushedOut ? "主动完成" : "自动完成")}");
             if (birth.Nurture > 0)
                 Theme.MutedText($"照护 {birth.Nurture:0} · 分娩罪币 ×{Nurture.SinsFactor(birth.Outcome):0.##} {Nurture.Name(birth.Outcome)}");
             if (birth.Children.Count == 0 && ImGui.SmallButton($"为孩子起名##legacy{i}")) birth.Children.Add(new ChildRecord());

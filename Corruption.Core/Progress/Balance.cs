@@ -8,6 +8,7 @@ public sealed class Balance
     public double KickChance { get; set; } = 1.0 / 30;
     public int KicksADay { get; set; } = 4;
     public double KickGapSeconds { get; set; } = 600;
+    public double LabourSeconds { get; set; } = 300;
     public double TwinChance { get; set; } = 0.1;
     public double TickXp { get; set; } = 6;
     public double ArousalPerTick { get; set; } = 1.5;

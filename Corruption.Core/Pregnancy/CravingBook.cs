@@ -24,7 +24,7 @@ public static class CravingBook
     /// A creampie is only craved by a character who has had Cummy version 6 connected.
     public static CravingKind? Roll(PregnancyState p, DateTime now, int seed, bool bonded, bool creampies = false)
     {
-        if (!PregnancyBook.IsConfirmed(p)) return null;
+        if (!PregnancyBook.IsConfirmed(p) || Labour.IsOn(p)) return null;
         var day = ResetClock.DayKey(now);
         if (p.CravingDay == day) return null;
         if (p.Craving is not null && !p.CravingMet) p.Unsatisfied = true;

@@ -6,7 +6,7 @@ namespace Corruption.Tests;
 /// A confirmed carrier, <c>days</c> into a pregnancy by Bob, with the shipped balance.
 public static class Expecting
 {
-    public static EngineRig Rig(double days, double roll = 0.99, bool confirmed = true, string father = "Bob B@W")
+    public static EngineRig Rig(double days, double roll = 0.99, bool confirmed = true, string father = "Bob B@W", bool started = true)
     {
         var r = new EngineRig(new FixedRandom(roll), new Balance().WithoutMoon());
         r.Save.SeenActs.Add(r.Act.Key);
@@ -18,6 +18,7 @@ public static class Expecting
         // Today's craving already rolled and none picked, so it can't be met by chance.
         p.CravingDay = ResetClock.DayKey(r.Now);
         p.Expecting = [new ChildRecord { Traits = ["Quiet", "Bossy"] }];
+        if (started && days >= PregnancyBook.DaysLong) Labour.Start(p, r.Balance.LabourSeconds);
         return r;
     }
 
@@ -137,6 +138,7 @@ public class NurtureTests
         var p = r.Save.Pregnancy;
         p.Expecting!.Add(new ChildRecord { Traits = ["随和", "聪慧"] });
         p.Nurture = care;
+        r.Save.Pregnancy.LabourEnabled = false;
         p.DueUtc = r.Now;
         var before = r.Save.Wallet.Sins;
         r.Run(2);

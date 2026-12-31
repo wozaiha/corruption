@@ -328,6 +328,7 @@ public class TitleBonusTests
     public void LabourOfLovePaysMoreForABirth()
     {
         var r = Pregnant("labour_of_love");
+        r.Save.Pregnancy.LabourEnabled = false;
         r.Save.Pregnancy.DueUtc = r.Now.AddSeconds(-1);
         r.Run(1);
         Assert.Contains(r.Host.Notes, n => n.Contains("你已分娩") && n.Contains("+225 罪币。"));

@@ -402,6 +402,7 @@ public class EngineEventTests
         r.Run(1);
         r.Now = r.Now.AddDays(6);
         r.Run(1);
+        r.Save.Pregnancy.LabourEnabled = false;
         r.Now = r.Now.AddDays(9);
         r.Run(1);
         r.Now = r.Now.AddDays(3);

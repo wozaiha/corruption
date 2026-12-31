@@ -139,6 +139,7 @@ public sealed class HudWindow : Window
         ImGui.PopTextWrapPos();
 
         DrawBaby(save, width);
+        MainWindow.DrawLabour(engine);
         if (PregnancyBook.IsConfirmed(save.Pregnancy)) MainWindow.DrawSelfRub(engine, DateTime.UtcNow);
         MainWindow.DrawOtherRub(engine, scene);
         DrawEffects(save);
@@ -158,7 +159,7 @@ public sealed class HudWindow : Window
         ImGui.BeginGroup();
         ImGui.TextColored(Theme.PinkSoft, PregnancyBook.ExpectsTwins(p) ? "已怀孕 · 双胞胎" : "已怀孕");
         var left = Math.Ceiling((p.DueUtc!.Value - now).TotalDays);
-        Theme.MutedText(left <= 1 ? "今日预产" : $"剩余 {left:0} 天");
+        Theme.MutedText(left <= 0 ? "已到预产期" : left <= 1 ? "今日预产" : $"剩余 {left:0} 天");
         if (p.Craving is { } craving && !p.CravingMet) Theme.MutedText($"渴求：{CravingBook.Describe(craving).ToLowerInvariant()}");
         ImGui.EndGroup();
     }

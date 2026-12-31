@@ -79,6 +79,39 @@ public sealed partial class MainWindow
             }, stripe: Theme.Violet);
     }
 
+    internal static void DrawLabour(SceneEngine engine)
+    {
+        if (engine.LabourDue)
+        {
+            if (ImGui.SmallButton("开始分娩") && engine.StartLabour(DateTime.UtcNow) is { } reason)
+                Notifier.Info(reason);
+            if (engine.Busy) Theme.MutedWrapped("请离开副本和战斗，停止动作并站好。");
+            return;
+        }
+        if (!engine.InLabour) return;
+        var p = engine.Save.Pregnancy;
+        var elapsed = Labour.Elapsed(p);
+        var pushed = p.LabourPushedContraction == Labour.ContractionAt(elapsed);
+        var open = Labour.IsOpenAt(elapsed);
+        var remaining = Labour.Every - elapsed % Labour.Every;
+        var seconds = Math.Ceiling(!open ? Labour.UntilOpen(elapsed)
+            : pushed ? remaining + Labour.Every - Labour.Open : remaining);
+        var company = engine.LabourCompany switch
+        {
+            Labour.Close => "亲密陪伴",
+            Labour.Someone => "有人陪伴",
+            _ => "独自分娩",
+        };
+        Theme.MutedWrapped($"{company} · {p.LabourPushes}/{engine.PushesNeeded} 次 · 剩余 {Math.Ceiling(p.LabourSecondsLeft ?? 0):0} 秒");
+        ImGui.BeginDisabled(!open || pushed);
+        var push = ImGui.SmallButton("用力");
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        ImGui.TextColored(open && !pushed ? Theme.Good : Theme.Muted,
+            open && !pushed ? $"宫缩中 · 剩 {seconds:0} 秒" : $"下次宫缩 {seconds:0} 秒");
+        if (push && engine.Push(DateTime.UtcNow) is { } reasonPush) Notifier.Info(reasonPush);
+    }
+
     private void DrawPregnant(SceneEngine engine, DateTime now)
     {
         var p = engine.Save.Pregnancy;
@@ -94,7 +127,7 @@ public sealed partial class MainWindow
             ImGui.SetWindowFontScale(1.2f);
             ImGui.TextColored(Theme.PinkSoft, TrimesterNames[(int)stage] + (PregnancyBook.ExpectsTwins(p) ? " · 双胞胎" : ""));
             ImGui.SetWindowFontScale(1f);
-            Theme.Pill(left >= 1 ? $"剩余 {Math.Ceiling(left):0} 天" : $"距离预产期 {ProfileTimers.Describe(p.DueUtc.Value - now)}", Theme.Pink);
+            Theme.Pill(engine.InLabour ? "分娩中" : left <= 0 ? "已到预产期" : left >= 1 ? $"剩余 {Math.Ceiling(left):0} 天" : $"距离预产期 {ProfileTimers.Describe(p.DueUtc.Value - now)}", Theme.Pink);
             Theme.MutedText($"大小约为{BabyIllustration.SizeOn(days)}");
             if (p.FatherKey is { } father) Theme.MutedText($"父亲：{NameOf(father)}");
 
@@ -109,6 +142,8 @@ public sealed partial class MainWindow
             if (p.Unsatisfied) ImGui.TextColored(Theme.Warning, "渴求未满足：在满足之前，兴奋度增长减慢。");
             Theme.MutedText($"兴奋度增长 ×{PregnancyBook.ArousalFactor(p, now):0.####} · 场景经验 ×{PregnancyBook.PregnantTickXp}");
             ImGui.EndGroup();
+            DrawLabour(engine);
+            if (!PregnancyBook.IsConfirmed(p)) return;
             Theme.MutedWrapped(stage switch
             {
                 PregnancyStage.First when Nurture.IsQueasy(p, now) =>
@@ -262,13 +297,23 @@ public sealed partial class MainWindow
             Theme.MutedText($"本次怀孕 {PregnancyBook.ChildrenExpected(p)} 胎 · 已生育 {p.ChildrenBorn} 名子女");
             Theme.MutedText($"第 {days:0.0} 天，共 {PregnancyBook.DaysLong:0} 天，预产期 {p.DueUtc:g} UTC，父亲 {p.FatherKey}");
             Theme.MutedText($"渴求：{(p.Craving is { } desire ? CravingBook.Describe(desire) : "无")}（第 {p.CravingDay} 天），今日已满足：{(p.CravingMet ? "是" : "否")}，欲求不满：{(p.Unsatisfied ? "是" : "否")}，场景秒数 {p.CravingSeconds:0}");
+            ImGui.BeginDisabled(engine.InLabour);
             if (ImGui.Button("-1 天")) Shift(p, 1);
             ImGui.SameLine();
             if (ImGui.Button("+1 天")) Shift(p, -1);
             ImGui.SameLine();
             if (ImGui.Button("下一孕期")) Shift(p, -(stage == PregnancyStage.First ? 5 - days : stage == PregnancyStage.Second ? 10 - days : 0));
             ImGui.SameLine();
-            if (ImGui.Button("立即分娩")) p.DueUtc = now;
+            if (ImGui.Button("模拟临产")) Shift(p, (now - p.DueUtc!.Value).TotalDays);
+            ImGui.EndDisabled();
+            ImGui.SameLine();
+            if (ImGui.Button("立即分娩"))
+            {
+                p.DueUtc = now;
+                Labour.Finish(p, false);
+            }
+            if (engine.InLabour)
+                Theme.MutedText($"已用力 {p.LabourPushes}/{engine.PushesNeeded} · 错过 {p.LabourMissed} 次 · 剩余 {p.LabourSecondsLeft:0.#} 秒");
             if (ImGui.Button("更换渴求")) p.CravingDay = "";
             ImGui.SameLine();
             if (ImGui.Button("设为未满足")) p.Unsatisfied = true;
@@ -414,6 +459,9 @@ public sealed partial class MainWindow
             Theme.MutedWrapped($"已分娩 {p.Births} 次");
             if (p.CanCarry)
             {
+                var labour = p.LabourEnabled;
+                if (ImGui.Checkbox("互动分娩", ref labour)) engine.SetLabour(labour);
+                Theme.MutedWrapped($"到期后在主页、HUD 或用 /corr labour 开始。每 {Labour.Every} 秒宫缩一次，后 {Labour.Open} 秒可点击用力或输入 /corr push，每次照护 +{Nurture.Push}。独自需 {Labour.Pushes} 次，{Labour.ReachYalms} 星码内有玩家陪伴时需 {Labour.PushesWithCompany} 次。陪伴照护 +{Nurture.Companion}，父亲或羁绊伴侣共 +{Nurture.CloseCompanion}。在线 {balance.LabourSeconds / 60:0.#} 分钟后自动完成，离线暂停。关闭后到期自动分娩，进行中的分娩会立即完成。");
                 var permission = Math.Max(0, Array.IndexOf(RubPermissionValues, p.RubbedBy));
                 ImGui.SetNextItemWidth(150 * Scale);
                 if (ImGui.Combo("允许谁抚摸孕腹", ref permission, RubPermissions, RubPermissions.Length))

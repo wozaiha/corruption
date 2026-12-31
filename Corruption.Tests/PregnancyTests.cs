@@ -380,6 +380,7 @@ public class PregnancyTests
         var r = Pair(0.1);
         r.BobClimaxes();
         var sins = r.Save.Wallet.Sins;
+        r.Save.Pregnancy.LabourEnabled = false;
         r.Now = r.Now.AddDays(15);
         r.Run(1);
         Assert.Contains(r.Host.Notes, n => n.Contains("分娩"));
@@ -586,6 +587,7 @@ public class StoryTests
         var r = new EngineRig { Playing = false };
         PregnancyBook.Enable(r.Save.Pregnancy, true, false, 4, r.Now);
         KnownPregnancy.Conceive(r.Save.Pregnancy, r.Now, "Bob B@W");
+        r.Save.Pregnancy.LabourEnabled = false;
         r.Now = r.Now.AddDays(15);
         r.Run(1);
         Assert.Contains(r.Host.Notes, n => n.Contains("分娩，生下了Bob B 的孩子"));

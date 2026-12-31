@@ -9,6 +9,9 @@ public static class Nurture
     public const double Max = 100;
 
     public const double CheckUp = 5;
+    public const double Push = 2;
+    public const double Companion = 3;
+    public const double CloseCompanion = 5;
     public const double Kick = 1;
     public const double Craving = 8;
     public const double Settled = 2;
@@ -118,6 +121,7 @@ public static class Nurture
     /// Everything a pregnancy's care kept, gone with the pregnancy. Totals and settings stay.
     public static void Clear(PregnancyState p)
     {
+        Labour.Clear(p);
         p.Kicks = 0;
         p.LastKickUtc = default;
         p.CheckUps.Clear();
@@ -126,5 +130,97 @@ public static class Nurture
         p.SettledDay = "";
         p.SelfRubDay = "";
         ResetDaily(p);
+    }
+}
+
+/// Labour: the birth as a short run of contractions the carrier pushes through. A contraction comes every twelve
+/// seconds and is open for the last six. Time is counted in seconds the character was logged in.
+public static class Labour
+{
+    public const double Every = 12;
+    public const double Open = 6;
+    public const int Pushes = 5;
+    public const int PushesWithCompany = 4;
+
+    /// How close someone has to stand to be with the carrier.
+    public const double ReachYalms = 5;
+
+    /// Nobody, someone, and the father or a bonded partner.
+    public const int Alone = 0;
+    public const int Someone = 1;
+    public const int Close = 2;
+
+    public static bool IsOn(PregnancyState p) => PregnancyBook.IsPregnant(p) && p.LabourSecondsLeft is not null;
+
+    public static void Start(PregnancyState p, double seconds)
+    {
+        p.LabourSecondsLeft = seconds;
+        p.LabourSeconds = seconds;
+        p.LabourPushes = 0;
+        p.LabourMissed = 0;
+        p.LabourContraction = 0;
+        p.LabourPushedContraction = -1;
+        p.LabourCompanion = Alone;
+        p.LabourPushedOut = false;
+    }
+
+    public static void Clear(PregnancyState p)
+    {
+        p.LabourSecondsLeft = null;
+        p.LabourSeconds = 0;
+        p.LabourPushes = 0;
+        p.LabourMissed = 0;
+        p.LabourContraction = 0;
+        p.LabourPushedContraction = -1;
+        p.LabourCompanion = Alone;
+        p.LabourPushedOut = false;
+    }
+
+    /// Seconds of labour so far.
+    public static double Elapsed(PregnancyState p) => Math.Max(0, p.LabourSeconds - (p.LabourSecondsLeft ?? 0));
+
+    public static int ContractionAt(double elapsed) => (int)Math.Floor(elapsed / Every);
+
+    public static bool IsOpenAt(double elapsed) => elapsed % Every >= Every - Open;
+
+    /// Seconds until the next contraction opens, 0 while one is open.
+    public static double UntilOpen(double elapsed) => IsOpenAt(elapsed) ? 0 : Every - Open - elapsed % Every;
+
+    public static int Needed(bool company) => company ? PushesWithCompany : Pushes;
+
+    /// Logged-in time passing. Counts a contraction that closed with no push as missed. True when time ran out.
+    public static bool Advance(PregnancyState p, double seconds)
+    {
+        if (!IsOn(p) || p.LabourSecondsLeft <= 0) return IsOn(p);
+        p.LabourSecondsLeft = Math.Max(0, p.LabourSecondsLeft.GetValueOrDefault() - Math.Max(0, seconds));
+        var now = ContractionAt(Elapsed(p));
+        while (p.LabourContraction < now)
+        {
+            if (p.LabourPushedContraction != p.LabourContraction) p.LabourMissed++;
+            p.LabourContraction++;
+        }
+        return p.LabourSecondsLeft <= 0;
+    }
+
+    public enum PushResult { NotInLabour, NotYet, Already, Counted }
+
+    /// A push: counted once per contraction, while it's open.
+    public static PushResult Push(PregnancyState p)
+    {
+        if (!IsOn(p) || p.LabourSecondsLeft <= 0) return PushResult.NotInLabour;
+        var elapsed = Elapsed(p);
+        if (!IsOpenAt(elapsed)) return PushResult.NotYet;
+        var contraction = ContractionAt(elapsed);
+        if (p.LabourPushedContraction == contraction) return PushResult.Already;
+        p.LabourPushedContraction = contraction;
+        p.LabourPushes++;
+        return PushResult.Counted;
+    }
+
+    /// Labour is over: by the last push, or by time.
+    public static void Finish(PregnancyState p, bool pushedOut)
+    {
+        p.LabourSecondsLeft = 0;
+        p.LabourPushedOut = pushedOut;
     }
 }

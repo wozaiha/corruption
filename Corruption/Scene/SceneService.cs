@@ -104,6 +104,21 @@ public sealed class SceneService : IDisposable, IEngineHost
     private readonly ContactService contact = new();
 
     internal string FitStatus => contact.FitStatus;
+    /// What labour never starts in the middle of.
+    private static readonly Dalamud.Game.ClientState.Conditions.ConditionFlag[] BusyFlags =
+    [
+        Dalamud.Game.ClientState.Conditions.ConditionFlag.BoundByDuty, Dalamud.Game.ClientState.Conditions.ConditionFlag.BoundByDuty56,
+        Dalamud.Game.ClientState.Conditions.ConditionFlag.BoundByDuty95, Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat,
+        Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas, Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas51,
+        Dalamud.Game.ClientState.Conditions.ConditionFlag.OccupiedInCutSceneEvent, Dalamud.Game.ClientState.Conditions.ConditionFlag.WatchingCutscene,
+        Dalamud.Game.ClientState.Conditions.ConditionFlag.WatchingCutscene78, Dalamud.Game.ClientState.Conditions.ConditionFlag.Occupied,
+        Dalamud.Game.ClientState.Conditions.ConditionFlag.OccupiedInQuestEvent, Dalamud.Game.ClientState.Conditions.ConditionFlag.OccupiedInEvent,
+        Dalamud.Game.ClientState.Conditions.ConditionFlag.Crafting, Dalamud.Game.ClientState.Conditions.ConditionFlag.Gathering,
+        Dalamud.Game.ClientState.Conditions.ConditionFlag.Fishing, Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted,
+        Dalamud.Game.ClientState.Conditions.ConditionFlag.Casting, Dalamud.Game.ClientState.Conditions.ConditionFlag.Performing,
+        Dalamud.Game.ClientState.Conditions.ConditionFlag.Unconscious,
+    ];
+
     /// What this character and their scene partner are doing with each other right now.
     public ContactState Contact => contact.State;
     private readonly List<(uint EntityId, string Direction, SlappyTarget Target)> displayLinks = [];
@@ -205,6 +220,8 @@ public sealed class SceneService : IDisposable, IEngineHost
             DebugDetectedAct = act?.DisplayName;
 #endif
             var labelled = ReadNearby(me, engine, out var slappyPartner, out var loss, out var performer);
+            engine.Busy = act is not null || slappyPartner is not null || !PoseReader.IsPlain(me)
+                || BusyFlags.Any(flag => Plugin.Condition[flag]);
             Nearby = labelled.Select(l => l.Player).ToList();
             var self = $"{me.Name.TextValue}@{me.HomeWorld.Value.Name.ExtractText()}";
             engine.SlappyOnly = !settings.UseCummy;

@@ -351,6 +351,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         PregnancyBook.Migrate(save.Pregnancy);
         if (save.Setup is not null)
         {
+            UpdateCare(now, sample.Visible);
             UpdatePregnancy(now);
             if (PregnancyBook.IsConfirmed(save.Pregnancy)) Nurture.Rollover(save.Pregnancy, now);
             if (CravingBook.Roll(save.Pregnancy, now, save.Goals.Seed, Bonds.HasFormedBond, save.HadCummyV6 || save.HadSlappy) is { } craving)
@@ -1760,9 +1761,43 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
 
     private bool IsCloseTo(string key) => IsFather(key) || Bonds.IsBondedWith(key);
 
+    public bool Busy { get; set; }
+
+    /// Whether the baby is due and labour is waiting for the player to start it. It never starts by itself.
+    public bool LabourDue => LabourLength > 0 && PregnancyBook.IsPregnant(save.Pregnancy)
+        && !Labour.IsOn(save.Pregnancy) && lastTickOrNow >= save.Pregnancy.DueUtc;
+
+    private DateTime lastTickOrNow;
+    private bool labourDueTold;
+
+    /// "Start labour" and `/corr labour`. Null when it started, otherwise why not. Works while paused.
+    public string? StartLabour(DateTime now)
+    {
+        if (IsExcluded) return SceneCheck.Describe(SceneFailure.Lalafell) + ".";
+        var p = save.Pregnancy;
+        if (Labour.IsOn(p)) return "你已经在分娩了。";
+        if (LabourLength <= 0 || !PregnancyBook.IsPregnant(p) || now < p.DueUtc) return "还没到预产期。";
+        if (Busy) return "请在空闲时开始分娩，先离开副本和战斗，停止动作并站好。";
+        PregnancyBook.Confirm(p, now);
+        Labour.Start(p, LabourLength);
+        lastCareSample = now;
+        host.Notify("分娩开始。宫缩时点击「用力」或输入 /corr push。"
+            + "即使不用力，计时结束后也会自动分娩。");
+        host.SaveProgress();
+        return null;
+    }
+
     private void UpdatePregnancy(DateTime now)
     {
-        switch (PregnancyBook.Update(save.Pregnancy, now))
+        lastTickOrNow = now;
+        if (!LabourDue) labourDueTold = false;
+        else if (!labourDueTold)
+        {
+            labourDueTold = true;
+            host.Notify("已到预产期。准备好后，请在主页、HUD 或用 /corr labour 开始分娩。");
+        }
+        // Labour is held until the player starts it, so a due pregnancy only waits here.
+        switch (PregnancyBook.Update(save.Pregnancy, now, LabourLength, true))
         {
             case PregnancyEvent.Birth:
                 var birth = save.Pregnancy.BirthLog[^1];

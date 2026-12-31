@@ -20,12 +20,32 @@ public sealed class BirthRecord
 
     public BirthOutcome Outcome { get; set; }
     public double Nurture { get; set; }
+
+    /// Labour: pushes counted, contractions that closed with no push, whether the last push ended it rather than time,
+    /// and who was close (<see cref="Labour.Alone"/>, Someone or Close).
+    public int Pushes { get; set; }
+    public int Missed { get; set; }
+    public bool PushedOut { get; set; }
+    public int Companion { get; set; }
 }
 
 /// One character's opt-in pregnancy: roles, cycle and any pregnancy, all as timestamps so offline time counts.
 /// Stored in the save.
 public sealed class PregnancyState
 {
+    /// Whether a birth comes with labour. Off, the baby is simply born when it's due, as before labour existed.
+    public bool LabourEnabled { get; set; } = true;
+
+    /// Labour. Seconds left is null when not in labour, and counts only time logged in.
+    public double? LabourSecondsLeft { get; set; }
+    public double LabourSeconds { get; set; }
+    public int LabourPushes { get; set; }
+    public int LabourMissed { get; set; }
+    public int LabourContraction { get; set; }
+    public int LabourPushedContraction { get; set; } = -1;
+    public int LabourCompanion { get; set; }
+    public bool LabourPushedOut { get; set; }
+
     public bool Enabled { get; set; }
     public bool CanCarry { get; set; }
     public bool CanBreed { get; set; }

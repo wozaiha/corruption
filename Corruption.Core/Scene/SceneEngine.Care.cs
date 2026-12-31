@@ -4,12 +4,96 @@ namespace Corruption.Core;
 public sealed partial class SceneEngine
 {
     /// Maximum distance for a belly rub.
-    public const double BellyReachYalms = 5;
+    public const double BellyReachYalms = Labour.ReachYalms;
 
     /// How long between asks to rub someone's belly, and how long after one a rise in their rubs counts as this
     /// character's doing.
     public const double RubAskSeconds = 5;
     private const double RubAskCreditSeconds = 15;
+
+    /// How long after a carrier's labour ends her birth can still turn up in her family tag.
+    private const double BirthNewsSeconds = 15;
+
+    private DateTime lastCareSample = DateTime.MinValue;
+    private int labourCompany;
+    /// Carriers this character was told are in labour: the children they had then, and when their labour was seen over.
+    private readonly Dictionary<string, (int Born, DateTime? Ended)> labourWatch = new(StringComparer.OrdinalIgnoreCase);
+
+    public bool InLabour => Labour.IsOn(save.Pregnancy);
+
+    /// Pushes labour needs now: one fewer with someone close.
+    public int PushesNeeded => Labour.Needed(labourCompany > Labour.Alone);
+
+    /// Who is close during labour: <see cref="Labour.Alone"/>, Someone or Close.
+    public int LabourCompany => labourCompany;
+
+    private void UpdateCare(DateTime now, IReadOnlyList<VisiblePlayer> visible)
+    {
+        var p = save.Pregnancy;
+        // Only time logged in counts: a gap longer than a hitch is time away.
+        var gap = lastCareSample == DateTime.MinValue ? 0 : (now - lastCareSample).TotalSeconds;
+        var elapsed = gap is > 0 and <= 5 ? gap : 0;
+        lastCareSample = now;
+        labourCompany = Labour.Alone;
+        if (!Labour.IsOn(p) || p.LabourSecondsLeft <= 0) return;
+
+        foreach (var player in visible)
+        {
+            if (player.Distance > BellyReachYalms) continue;
+            labourCompany = Math.Max(labourCompany, IsCloseTo(player.Player.Key) ? Labour.Close : Labour.Someone);
+        }
+        if (labourCompany > p.LabourCompanion)
+        {
+            // Once a labour: someone's being there, topped up when it turns out to be the father or a bonded partner.
+            if (!save.Paused) Nurture.Add(p, CompanionNurture(labourCompany) - CompanionNurture(p.LabourCompanion));
+            p.LabourCompanion = labourCompany;
+            host.Notify("有人陪伴，分娩所需的用力次数减少一次。");
+            dirty = true;
+        }
+        if (elapsed <= 0) return;
+        Labour.Advance(p, elapsed);
+        dirty = true;
+    }
+
+    private static double CompanionNurture(int rank)
+        => rank >= Labour.Close ? Nurture.CloseCompanion : rank == Labour.Someone ? Nurture.Companion : 0;
+
+    /// "Push" and `/corr push`. Null when it counted, otherwise why not. Works while paused.
+    public string? Push(DateTime now)
+    {
+        if (IsExcluded) return SceneCheck.Describe(SceneFailure.Lalafell) + ".";
+        var p = save.Pregnancy;
+        switch (Labour.Push(p))
+        {
+            case Labour.PushResult.NotInLabour: return "你目前没有在分娩。";
+            case Labour.PushResult.NotYet: return "请等待宫缩。";
+            case Labour.PushResult.Already: return "本次已用力，请等待下一次宫缩。";
+        }
+        Nurture.Add(p, Nurture.Push);
+        var needed = PushesNeeded;
+        if (p.LabourPushes >= needed)
+        {
+            Labour.Finish(p, true);
+            UpdatePregnancy(now);
+        }
+        else host.Notify($"已用力 {p.LabourPushes}/{needed} 次。");
+        host.SaveProgress();
+        return null;
+    }
+
+    /// How long labour runs for this character: nothing when they've turned labour off, which makes a due baby simply
+    /// be born.
+    private double LabourLength => save.Pregnancy.LabourEnabled ? balance.LabourSeconds : 0;
+
+    /// Labour on or off. Turned off in the middle of one, the birth comes at once.
+    public void SetLabour(bool on)
+    {
+        var p = save.Pregnancy;
+        if (p.LabourEnabled == on) return;
+        p.LabourEnabled = on;
+        if (!on && Labour.IsOn(p)) Labour.Finish(p, false);
+        host.SaveProgress();
+    }
 
     private int sessionKicks;
     private int sessionRubs;
@@ -180,7 +264,7 @@ public sealed partial class SceneEngine
     {
         if (save.Hidden || save.Paused || IsExcluded || save.Setup is null) rubAskTarget = null;
         BumpTag? bump = PregnancyBook.IsConfirmed(save.Pregnancy) && !save.Hidden && save.Setup is not null && !IsExcluded
-            ? BumpTag.Of(sessionKicks, sessionRubs, false) : null;
+            ? BumpTag.Of(sessionKicks, sessionRubs, InLabour) : null;
         if ((refreshBump || lastBump != bump) && host.PublishBumpTag(bump?.Format()))
         {
             lastBump = bump;
@@ -226,9 +310,46 @@ public sealed partial class SceneEngine
                 host.Notify($"你抚摸了 {player.Player.Name} 的孕腹。");
                 dirty = true;
             }
+            if (bump.Labour && player.Distance <= BellyReachYalms && !labourWatch.ContainsKey(key) && save.Setup is not null)
+            {
+                labourWatch[key] = (player.Kin?.Born ?? 0, null);
+                host.Notify($"{player.Player.Name} 正在分娩，靠近可以陪伴对方。");
+            }
         }
         rubAsksSeen.End();
         kicksSeen.End();
         rubsSeen.End();
+        if (labourWatch.Count > 0) WatchLabours(now, visible);
+    }
+
+    /// The carriers this character was told are in labour: told again when their family tag shows the birth.
+    private void WatchLabours(DateTime now, IReadOnlyList<VisiblePlayer> visible)
+    {
+        foreach (var (key, watch) in labourWatch.ToList())
+        {
+            var index = -1;
+            for (var i = 0; i < visible.Count && index < 0; i++)
+                if (string.Equals(visible[i].Player.Key, key, StringComparison.OrdinalIgnoreCase)) index = i;
+            if (index < 0)
+            {
+                labourWatch.Remove(key);
+                continue;
+            }
+            var player = visible[index];
+            if (player.Bump is { Labour: true })
+            {
+                if (watch.Ended is not null) labourWatch[key] = (watch.Born, null);
+                continue;
+            }
+            if ((player.Kin?.Born ?? 0) > watch.Born)
+            {
+                labourWatch.Remove(key);
+                host.Notify($"{player.Player.Name} 已分娩。");
+                continue;
+            }
+            // The family tag can be a moment behind the bump tag. After that, the labour ended some other way.
+            if (watch.Ended is not { } ended) labourWatch[key] = (watch.Born, now);
+            else if ((now - ended).TotalSeconds > BirthNewsSeconds) labourWatch.Remove(key);
+        }
     }
 }

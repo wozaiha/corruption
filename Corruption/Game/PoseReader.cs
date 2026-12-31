@@ -9,6 +9,13 @@ namespace Corruption.Game;
 /// Reads a character's looping pose from its emote state, adapted from PoseKit's PoseIdentifier.
 public static unsafe class PoseReader
 {
+    /// Whether the character is in the plain standing or walking state: no emote, no sitting, no mount, nothing playing.
+    public static bool IsPlain(IPlayerCharacter? player)
+    {
+        if (player is null || player.Address == nint.Zero) return false;
+        return ((Character*)player.Address)->Mode == CharacterModes.Normal;
+    }
+
     /// Null unless the character is in a looping emote.
     public static PoseKey? Read(IPlayerCharacter? player) => Read(player, out _);
 

@@ -288,6 +288,22 @@ public class BellyRubTests
     }
 
     /// Bob is the confirmed carrier here, and the character asks to rub his belly.
+    [Fact]
+    public void SomeoneCloseIsToldOfTheLabourAndTheBirth()
+    {
+        var r = Asker();
+        r.BobKin = KinTag.Of(0, 0, 0, 1, 0);
+        r.Run(1);
+        r.BobBump = new BumpTag(0, 0, true);
+        r.Run(3);
+        Assert.Single(r.Host.Notes, n => n == "Bob B 正在分娩，靠近可以陪伴对方。");
+        r.BobBump = null;
+        r.Run(2);
+        r.BobKin = KinTag.Of(1, 0, 0, 0, 1);
+        r.Run(1);
+        Assert.Single(r.Host.Notes, n => n == "Bob B 已分娩。");
+    }
+
     private static EngineRig Asker(double distance = 2, bool bump = true)
     {
         var r = new EngineRig(balance: new Balance().WithoutMoon());
