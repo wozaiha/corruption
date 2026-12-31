@@ -91,7 +91,8 @@ public sealed class SlappyTargets
     }
 }
 
-public readonly record struct SlappyScene(VisiblePlayer? Partner, float Speed)
+public readonly record struct SlappyScene(VisiblePlayer? Partner, float Speed,
+    bool Untagged = false, int? Heart = null, IReadOnlyList<(PeerRecord Giver, string Hole)>? Incoming = null)
 {
     public bool PositiveSpeed => float.IsFinite(Speed) && Speed > 0;
 }

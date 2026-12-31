@@ -78,7 +78,7 @@ public sealed class Plugin : IDalamudPlugin
         var acts = new ActsService(penumbra, new ModScanner(emotes), configDirectory);
         var detector = new ActDetector(penumbra, acts, emotes);
         heels = new SimpleHeelsIpc();
-        cummy = new CummyBridge();
+        cummy = new CummyBridge(settings.UseCummy);
         bridges = new BridgeHub(settings, penumbra);
         var plates = new PlateLabels();
         plateRenderer = new PlateRenderer(settings, plates);
@@ -97,7 +97,7 @@ public sealed class Plugin : IDalamudPlugin
         changelog = new ChangelogWindow(settings);
         windows.AddWindow(changelog);
         mainWindow.OpenChangelog = changelog.ShowAll;
-        windows.AddWindow(new HudWindow(settings, scene, balance, () => mainWindow.IsOpen = true));
+        windows.AddWindow(new HudWindow(settings, scene, balance, ToggleMainWindow));
         windows.AddWindow(new ClimaxPickerWindow(scene, cummy));
         infoBar = new InfoBar(settings, scene, ToggleMainWindow, ToggleHud);
 

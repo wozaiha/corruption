@@ -113,7 +113,7 @@ public sealed class BridgeHub : IDisposable
         var input = MoodlesPlan.WithPregnancy(new MoodlesInput(
             Visible: true,
             save.Arousal,
-            engine.LayersWorn,
+            engine.IsMarked ? 1 : engine.LayersWorn,
             engine.IsVerified,
             engine.Status.Watchers,
             partner is not null && engine.Bonds.PaysWith(partner.Key),

@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
-#if DEBUG
 using System.Linq;
-#endif
 using Corruption.Core;
 using Dalamud.Plugin.Ipc;
 
@@ -17,12 +15,40 @@ internal sealed class SlappyIpc
         Plugin.PluginInterface.GetIpcSubscriber<bool>("GrabbySlappy.Dps.IsOn");
     private readonly ICallGateSubscriber<List<(int Giver, int Receiver, int Spot, bool Mine)>> pairs =
         Plugin.PluginInterface.GetIpcSubscriber<List<(int, int, int, bool)>>("GrabbySlappy.Dps.Live.Pairs");
+    private readonly ICallGateSubscriber<int, int, bool, bool, string> start =
+        Plugin.PluginInterface.GetIpcSubscriber<int, int, bool, bool, string>("GrabbySlappy.Dps.Live.Start");
+    private readonly ICallGateSubscriber<int, int, bool, bool> end =
+        Plugin.PluginInterface.GetIpcSubscriber<int, int, bool, bool>("GrabbySlappy.Dps.Live.End");
     private readonly ICallGateSubscriber<float> speed =
         Plugin.PluginInterface.GetIpcSubscriber<float>("GrabbySlappy.Dps.Speed");
     private readonly ICallGateSubscriber<int> heart =
         Plugin.PluginInterface.GetIpcSubscriber<int>("GrabbySlappy.Heart.State");
     private readonly ICallGateSubscriber<int, bool> press =
         Plugin.PluginInterface.GetIpcSubscriber<int, bool>("GrabbySlappy.Heart.Press");
+
+    internal List<(int Giver, int Receiver, int Spot, bool Mine)>? Live { get; private set; }
+
+    internal string Start(int self, int partner, int spot)
+    {
+        try
+        {
+            if (!start.HasFunction || !end.HasFunction) return "缺少 Slappy 连接接口";
+            // Recheck on the framework thread. Slappy also returns success for an existing manual link.
+            if (pairs.InvokeFunc().Any(p => p.Giver == self || p.Receiver == self)) return "已有连接";
+            return start.InvokeFunc(partner, spot, false, false) ?? "Slappy 未响应";
+        }
+        catch (Exception ex) { Plugin.Log.Warning(ex, "Slappy link start failed"); return "请求失败"; }
+    }
+
+    internal bool End(int self, int partner, int spot)
+    {
+        try
+        {
+            return end.HasFunction && pairs.HasFunction
+                && pairs.InvokeFunc().Contains((self, partner, spot, true)) && end.InvokeFunc(partner, spot, false);
+        }
+        catch (Exception ex) { Plugin.Log.Warning(ex, "Slappy link end failed"); return false; }
+    }
 
     internal bool Available { get; private set; }
     public SignalLoss ReadLoss { get; private set; }
@@ -74,6 +100,7 @@ internal sealed class SlappyIpc
 
     public SlappyDps? Read(int self, bool detect, bool syncClimax, out float rate, out string status)
     {
+        Live = null;
         ReadLoss = SignalLoss.None;
         HeartState = null;
         rate = 0;
@@ -114,6 +141,7 @@ internal sealed class SlappyIpc
                 return null;
             }
             if (raw.Count == 0) ReadLoss = SignalLoss.EmptyPairs;
+            Live = raw;
             links = SlappyDps.Read(raw, self);
             status = raw.Count == 0 ? "Slappy 返回空连接列表" : $"有 {raw.Count} 条记录，但没有匹配本机的有效连接";
             if (!links.SelfLinked && links.Partners.Count == 0) return null;

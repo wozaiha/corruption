@@ -58,10 +58,10 @@ public sealed partial class MainWindow
             var report = new StringBuilder();
             Check("Penumbra", () => penumbra.TryGetModDirectory() != null);
             Check("SimpleHeels", () => pi.GetIpcSubscriber<(int, int)>("SimpleHeels.ApiVersion").InvokeFunc().Item1 == 2);
-            Check("Cummy", () => pi.GetIpcSubscriber<int>("Cummy.ApiVersion").InvokeFunc() > 0, cummy.Status);
+            if (settings.UseCummy) Check("Cummy", () => pi.GetIpcSubscriber<int>("Cummy.ApiVersion").InvokeFunc() > 0, cummy.Status);
             Check("Glamourer", () => bridges.Glamourer.IsAvailable);
             Check("Moodles", () => bridges.Moodles.IsAvailable);
-            Check("Slappy", () => scene.SlappyAvailable, scene.DebugSlappyStatus, scene.SlappyMs);
+            if (!settings.UseCummy) Check("Slappy", () => scene.SlappyAvailable, scene.DebugSlappyStatus, scene.SlappyMs);
             pluginSnapshot = report.ToString();
             void Check(string name, Func<bool> probe, string detail = "", double? cost = null)
             {

@@ -17,10 +17,13 @@ public sealed class ActsService
     private readonly PenumbraIpc penumbra;
     private readonly ModScanner scanner;
     private readonly string path;
-    private readonly HashSet<string> folderBaseline = new(StringComparer.OrdinalIgnoreCase);
+    private readonly FolderBaseline folderBaseline = new();
 
     private Task<List<ActCandidate>>? scanning;
     private bool rescanWanted;
+
+    /// The ticked folders <see cref="Mods"/> was read for.
+    private readonly ScannedFolders scannedFolders = new();
 
     public ActsFile File { get; }
 
@@ -38,12 +41,18 @@ public sealed class ActsService
 
     public bool IsScanning => scanning is not null;
 
+    /// <see cref="Mods"/> shows what the ticked folders hold now: no scan is waiting or running, and the last one started
+    /// got through, for the folders ticked now. After a folder change or a change in Penumbra it isn't until the scan for
+    /// it is in; after a failed one it takes a Refresh.
+    public bool IsListCurrent => scanning is null && !rescanWanted && !penumbra.ModsDirty && scannedFolders.IsFor(File);
+
     public ActsService(PenumbraIpc penumbra, ModScanner scanner, string configDirectory)
     {
         this.penumbra = penumbra;
         this.scanner = scanner;
         path = Path.Combine(configDirectory, "acts.json");
         File = JsonStore.Load<ActsFile>(path, out var error);
+        if (!System.IO.File.Exists(path)) File.CountSlappyDps = true;
         LoadError = error;
         if (File.Migrate()) Save();
     }
@@ -78,13 +87,18 @@ public sealed class ActsService
     private void StartScan()
     {
         rescanWanted = false;
+        // Out of date from here, even if this scan never gets going: what's listed may have moved.
+        scannedFolders.Started(File.Folders);
         var root = penumbra.TryGetModDirectory();
         var list = penumbra.TryGetModList();
         if (string.IsNullOrEmpty(root) || list is null) return;
 
         var folders = new Dictionary<string, (string Name, string Folder)>();
+        // A mod whose place Penumbra can't give right now is left out until a later scan, rather than listed in a folder
+        // it isn't in, where Tick all or Untick all there would change it.
         foreach (var (directory, name) in list)
-            folders[directory] = (name, ActsFile.FolderOf(penumbra.TryGetModPath(directory, name) ?? name));
+            if (penumbra.TryGetModPath(directory, name) is { } modPath)
+                folders[directory] = (name, ActsFile.FolderOf(modPath));
 
         var all = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (_, folder) in folders.Values)
@@ -96,6 +110,7 @@ public sealed class ActsService
 
         var wanted = folders.Where(m => File.IsInTickedFolder(m.Value.Folder))
             .Select(m => (m.Key, m.Value.Name, m.Value.Folder)).ToList();
+        folderBaseline.ScanStarted(File.Folders);
         scanning = Task.Run(() => scanner.Scan(root, wanted));
     }
 
@@ -105,32 +120,25 @@ public sealed class ActsService
         Mods = found.GroupBy(c => c.ModDirectory, StringComparer.OrdinalIgnoreCase)
             .Select(g => new ModRow(g.Key, g.First().ModName, g.First().Folder, g.Count(c => c.Pose is not null), g.Count(c => c.Pose is null)))
             .ToList();
+        scannedFolders.Applied();
 
-        // Everything in a folder the user just ticked is what they're looking at, not "new".
-        if (folderBaseline.Count > 0)
-        {
-            foreach (var mod in Mods)
-                if (folderBaseline.Any(f => InFolder(mod.Folder, f))) File.KnownMods.Add(mod.Directory);
-            folderBaseline.Clear();
-            Save();
-        }
+        // What this scan found in a folder the user just ticked is what they're looking at, not "new". A folder ticked or
+        // ticked again while this scan ran waits for the next one, which reads it. One unticked since is dropped.
+        if (folderBaseline.Applied(Mods.Select(m => (m.Directory, m.Folder)), File.KnownMods)) Save();
         Version++;
     }
-
-    private static bool InFolder(string folder, string ticked)
-        => folder.Equals(ticked, StringComparison.OrdinalIgnoreCase)
-        || (ticked.Length > 0 && folder.StartsWith(ticked + "/", StringComparison.OrdinalIgnoreCase));
 
     public void SetFolderTicked(string folder, bool ticked)
     {
         if (ticked)
         {
             if (!File.Folders.Contains(folder, StringComparer.OrdinalIgnoreCase)) File.Folders.Add(folder);
-            folderBaseline.Add(folder);
+            folderBaseline.Ticked(folder);
         }
         else
         {
             File.Folders.RemoveAll(f => f.Equals(folder, StringComparison.OrdinalIgnoreCase));
+            folderBaseline.Unticked(folder);
         }
         Save();
         rescanWanted = true;
@@ -149,6 +157,18 @@ public sealed class ActsService
         File.Mods.Add(new ModPick { ModDirectory = mod.Directory, ModName = mod.Name });
         File.KnownMods.Add(mod.Directory);
         Save();
+    }
+
+    /// Picks every mod listed that can count, saving once.
+    public void PickAll(IEnumerable<ModRow> mods)
+    {
+        if (File.PickAll(mods.Where(m => m.Countable > 0).Select(m => (m.Directory, m.Name))) > 0) Save();
+    }
+
+    /// Unpicks these mods, saving once.
+    public void UnpickAll(IEnumerable<string> modDirectories)
+    {
+        if (File.UnpickAll(modDirectories) > 0) Save();
     }
 
     /// Excludes or includes animations of a mod, saving and redetecting when anything changed.

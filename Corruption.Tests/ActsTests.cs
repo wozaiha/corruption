@@ -197,10 +197,101 @@ public class ActsFileTests
     }
 
     [Fact]
+    public void PickAllPicksOnlyWhatIsntPickedYet()
+    {
+        var file = new ActsFile { Mods = [new ModPick { ModDirectory = "a", ModName = "A", Solo = true }] };
+        Assert.Equal(2, file.PickAll([("A", "A again"), ("b", "B"), ("c", "C")]));
+        Assert.Equal(3, file.Mods.Count);
+        Assert.True(file.Find("a")!.Solo);
+        Assert.Equal("A", file.Find("a")!.ModName);
+        Assert.Equal("B", file.Find("b")!.ModName);
+        Assert.Contains("c", file.KnownMods);
+    }
+
+    [Fact]
+    public void PickAllWithNothingNewChangesNothing()
+    {
+        var file = new ActsFile { Mods = [new ModPick { ModDirectory = "a" }] };
+        Assert.Equal(0, file.PickAll([("a", "A")]));
+        Assert.Equal(0, file.PickAll([]));
+        Assert.Single(file.Mods);
+    }
+
+    [Fact]
+    public void PickAllPicksAModListedTwiceOnce()
+    {
+        var file = new ActsFile();
+        Assert.Equal(1, file.PickAll([("d", "D"), ("D", "D again")]));
+        Assert.Equal("D", Assert.Single(file.Mods).ModName);
+    }
+
+    [Fact]
+    public void AListIsCurrentOnlyForTheFoldersTickedNow()
+    {
+        var file = new ActsFile { Folders = ["Animations/Couples", ""] };
+        Assert.True(file.HasFolders(["", "animations/couples"]));
+        Assert.False(file.HasFolders(["Animations/Couples"]));
+        Assert.False(file.HasFolders(["Animations/Couples", "", "Animations/Dances"]));
+        Assert.False(new ActsFile { Folders = ["B"] }.HasFolders(["A"]));
+    }
+
+    [Fact]
+    public void UnpickAllLeavesOtherPicksAndExclusions()
+    {
+        var file = new ActsFile
+        {
+            Mods = [new ModPick { ModDirectory = "a" }, new ModPick { ModDirectory = "b" }, new ModPick { ModDirectory = "c" }],
+        };
+        file.SetExcluded("a", ["g|o|50.0"], true);
+        Assert.Equal(2, file.UnpickAll(["A", "b", "missing"]));
+        Assert.Equal("c", Assert.Single(file.Mods).ModDirectory);
+        Assert.True(file.IsExcluded("a", "g|o|50.0"));
+        Assert.Equal(0, file.UnpickAll(["a"]));
+    }
+
+    [Fact]
     public void OnlySitEmotesKeepTheirVariant()
     {
         Assert.Equal(new PoseKey(2, 3), PoseKey.Normalized(2, 3));
         Assert.Equal(new PoseKey(50, 0), PoseKey.Normalized(50, 3));
+    }
+}
+
+public class ScannedFoldersTests
+{
+    [Fact]
+    public void NoListIsCurrentBeforeTheFirstScan()
+        => Assert.False(new ScannedFolders().IsFor(new ActsFile { Folders = ["A"] }));
+
+    [Fact]
+    public void AScanIsCurrentOnceInAndOnlyForTheFoldersItRead()
+    {
+        var file = new ActsFile { Folders = ["A"] };
+        var scanned = new ScannedFolders();
+        scanned.Started(file.Folders);
+        Assert.False(scanned.IsFor(file));
+        scanned.Applied();
+        Assert.True(scanned.IsFor(file));
+        file.Folders = ["B"];
+        Assert.False(scanned.IsFor(file));
+    }
+
+    [Fact]
+    public void AScanThatFailsLeavesTheListOutOfDateForTheSameFolders()
+    {
+        var file = new ActsFile { Folders = ["A"] };
+        var scanned = new ScannedFolders();
+        scanned.Started(file.Folders);
+        scanned.Applied();
+
+        // A mod moved in Penumbra; the scan for it fails or never gets going.
+        scanned.Started(file.Folders);
+        Assert.False(scanned.IsFor(file));
+
+        // Refresh, and this time it gets through.
+        scanned.Started(file.Folders);
+        scanned.Applied();
+        Assert.True(scanned.IsFor(file));
     }
 }
 

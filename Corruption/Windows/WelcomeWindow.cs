@@ -50,6 +50,8 @@ public sealed class WelcomeWindow : Window
     private bool breed;
     private int cycleDay = PregnancyBook.DefaultStartDay;
     private float chance = 1f;
+    private bool useCummy;
+    private bool startLinks;
     private bool layered = true;
     private bool hud = true;
     private bool hudInScenes = true;
@@ -120,6 +122,8 @@ public sealed class WelcomeWindow : Window
         carry = !p.Enabled || p.CanCarry;
         breed = p.Enabled && p.CanBreed;
         chance = (float)p.ChanceFactor;
+        useCummy = settings.UseCummy;
+        startLinks = settings.StartSlappyLinks;
         layered = settings.LayerOnPartnerClimax;
         hud = settings.ShowHud;
         hudInScenes = settings.HudDuringScenes;
@@ -233,6 +237,8 @@ public sealed class WelcomeWindow : Window
             return;
         }
 
+        settings.UseCummy = useCummy;
+        settings.StartSlappyLinks = startLinks;
         settings.LayerOnPartnerClimax = layered;
         settings.ShowHud = hud;
         settings.HudDuringScenes = hudInScenes;
@@ -260,7 +266,7 @@ public sealed class WelcomeWindow : Window
             ImGui.TextColored(Theme.PinkSoft, engine.Save.Setup is null ? "欢迎使用 Corruption" : "有几项新设置");
             ImGui.SetWindowFontScale(1f);
             Theme.MutedWrapped(engine.Save.Setup is null
-                ? "两名使用 Corruption 的玩家靠近并播放各自选定的模组动画时，会获得经验和兴奋度。升级可提升堕落阶段，高潮时可通过 Cummy 为伴侣添加覆盖效果。所有计算均在本机进行。"
+                ? "两名使用 Corruption 的玩家靠近并播放各自选定的模组动画时，会获得经验和兴奋度。升级可提升堕落阶段，高潮效果可选 Slappy 或 Cummy。所有计算均在本机进行。"
                 : Welcome.NeedsPersona(engine.Save)
                     ? "你已完成个人资料设置。现在新增了性格和特质，选定后将和其他资料一起锁定。"
                     : "你已完成个人资料设置。请补充身体特征、怀孕和显示设置。");
@@ -382,7 +388,7 @@ public sealed class WelcomeWindow : Window
         {
             Theme.Heading(FontAwesomeIcon.Seedling, "怀孕");
             ImGui.Checkbox("开启怀孕功能", ref pregnancy);
-            Theme.MutedWrapped("周期为 7 天，仅阴道内射时可能受孕（需 Cummy API 6）。孕期为 14 天，期间会出现渴求，个人资料中可查看发育情况。可随时在设置中开关。");
+            Theme.MutedWrapped("周期为 7 天，默认仅前穴内射可能受孕，可在设置中允许后穴受孕。孕期为 14 天，期间会出现渴求，个人资料中可查看发育情况。可随时在设置中开关。");
             if (!pregnancy) return;
 
             var pregnant = PregnancyBook.IsConfirmed(engine.Save.Pregnancy);
@@ -416,7 +422,15 @@ public sealed class WelcomeWindow : Window
     {
         Theme.CardBox("cummy", () =>
         {
-            Theme.Heading(FontAwesomeIcon.Tint, "Cummy");
+            Theme.Heading(FontAwesomeIcon.Tint, "高潮效果与联动");
+            var mode = useCummy ? 1 : 0;
+            if (Theme.Choice("welcomeIntegration", ["Slappy", "Cummy"], ref mode)) useCummy = mode == 1;
+            if (!useCummy)
+            {
+                ImGui.Checkbox("在双人动作中自动发起 DPS", ref startLinks);
+                Theme.MutedWrapped("连续 2 秒确认部位后由攻方发起，遵循搭档权限。可在设置中选择允许内射的部位。");
+                return;
+            }
             ImGui.Checkbox("伴侣高潮时为我添加覆盖效果", ref layered);
             Theme.MutedWrapped("伴侣高潮生效时，本机 Cummy 会为离对方生殖器最近的身体部位添加覆盖效果。无需配对，已屏蔽的部位会跳过。怀孕功能需要开启此项。使用 Cummy API 5 时，高潮后还可为伴侣舔净。");
             ImGui.TextColored(cummy.CanLayerSelf ? Theme.Good : Theme.Warning, $"Cummy: {cummy.Status}");
@@ -454,11 +468,11 @@ public sealed class WelcomeWindow : Window
                     ? "还会显示道具（包括助孕和避孕）、赦免和疲劳，可在设置中单独关闭。"
                     : "已关闭道具、赦免和疲劳的显示。");
         });
-        Theme.CardBox("slappy", () =>
+        if (!useCummy) Theme.CardBox("slappy", () =>
         {
             Theme.Heading(FontAwesomeIcon.Plug, "Slappy 联动（可选）");
             ImGui.Checkbox("将 Slappy DPS 互动计入进度", ref countSlappyDps);
-            Theme.MutedWrapped($"与 {balance.SceneRangeYalms:0.#} 星码内使用 Corruption 的搭档建立 DPS 连接后，本机 DPS 速度大于 0 时获得全额周期经验，速度为 0 时获得一半。普通双人动作不重复计数。");
+            Theme.MutedWrapped($"与 {balance.SceneRangeYalms:0.#} 星码内的搭档建立 DPS 连接后，无需对方安装 Corr。本机 DPS 速度大于 0 时获得全额周期经验，速度为 0 时获得一半。普通双人动作不重复计数。");
             Theme.MutedWrapped(MainWindow.PlappySoloHint);
             Theme.MutedWrapped("在 Slappy 的 DPS 菜单中选择对自己操作时，速度大于 0 可获得一半周期经验，与普通单人动作共用每日额度。速度为 0 时不计时，也没有 DPS 收益。");
             ImGui.Checkbox("自身高潮时同步触发 Slappy 高潮", ref slappyCumOnClimax);
@@ -487,10 +501,11 @@ public sealed class WelcomeWindow : Window
             }
             Line("身体特征", AnatomyNames[anatomy]);
             Line("怀孕", !pregnancy ? "关闭" : carry && breed ? "可怀孕和使人受孕" : carry ? "可怀孕" : "可使人受孕");
-            Line("伴侣添加覆盖效果", layered ? "开启" : "关闭");
+            Line("高潮效果", useCummy ? "Cummy" : "Slappy");
+            if (useCummy) Line("伴侣添加覆盖效果", layered ? "开启" : "关闭");
             Line("HUD 与名牌", $"{(hud ? "HUD" : "不显示 HUD")}, {(plateOwn ? "个人文字开启" : "个人文字关闭")}");
             Line("Moodles", moodles ? "开启" : "关闭");
-            Line("Slappy 联动", $"DPS 计数{(countSlappyDps ? "开启" : "关闭")}，高潮同步{(slappyCumOnClimax ? "开启" : "关闭")}");
+            if (!useCummy) Line("Slappy 联动", $"DPS 计数{(countSlappyDps ? "开启" : "关闭")}，高潮同步{(slappyCumOnClimax ? "开启" : "关闭")}");
         }, stripe: Theme.Good);
         Theme.MutedWrapped("下一步：在“动作”页勾选要计入的文件夹与模组，然后在使用 Corruption 的玩家附近播放动画。");
     }

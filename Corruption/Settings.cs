@@ -82,6 +82,10 @@ public sealed class Settings : IPluginConfiguration
     // Bridges: all off until the player turns them on.
 
     public bool SlappyCumOnClimax { get; set; }
+    public bool UseCummy { get; set; }
+    public bool StartSlappyLinks { get; set; } = true;
+    public bool TakePussyCreampies { get; set; } = true;
+    public bool TakeAssCreampies { get; set; } = true;
     public bool TierVisualsEnabled { get; set; }
     public bool RemoveVisualWhilePaused { get; set; }
 

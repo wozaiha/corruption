@@ -22,6 +22,7 @@ public sealed unsafe class LiveBones
     private nint skeletonAt;
     private DateTime placedAt;
 
+    internal OpeningFit Fit { get; } = new();
     public ShotAim.BoneLookup Lookup { get; }
 
     public LiveBones() => Lookup = names => BoneReader.Average(positions, names);
@@ -54,6 +55,7 @@ public sealed unsafe class LiveBones
             var local = new Vector3(model->Translation.X, model->Translation.Y, model->Translation.Z);
             positions[name] = position + Vector3.Transform(local * scale, rotation);
         }
+        if (positions.ContainsKey("iv_omanko") && positions.ContainsKey("iv_koumon")) Fit.Apply(character.Address, positions);
         return positions.Count > 0;
     }
 

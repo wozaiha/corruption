@@ -25,16 +25,20 @@ public static class CreampieAim
     /// The hole the giver's climax is inside, or null when it's outside or the bones can't tell. The tip near a hole
     /// counts, and so does a shaft through it however deep the tip has gone. With both holes in reach, the nearer one to
     /// the shaft wins, or to the tip without a shaft to measure.
-    public static string? Inside(ShotAim.BoneLookup giverBones, ShotAim.BoneLookup receiverBones, Anatomy giver, Anatomy receiver)
+    public static string? Inside(ShotAim.BoneLookup giverBones, ShotAim.BoneLookup receiverBones, Anatomy giver, Anatomy receiver, string? previous = null, bool requireClear = false)
     {
         var tip = ShotAim.PenisTipPoint(giverBones);
         var holes = Holes(receiver, giver, tip is not null);
         if (tip is not { } at || holes.Count == 0) return null;
-        var shaft = ContactAim.Readings(giverBones, receiverBones, holes).ToDictionary(r => r.Opening);
+        var readings = ContactAim.Readings(giverBones, receiverBones, holes);
+        var measured = ContactAim.Choose(readings, previous, requireClear);
+        if (requireClear) return measured?.Opening;
+        var shaft = readings.ToDictionary(r => r.Opening);
         return ShotAim.HolePoints(receiverBones, holes)
             .Select(h => (h.Key, FromTip: System.Numerics.Vector3.Distance(h.Value, at), Shaft: shaft.TryGetValue(h.Key, out var r) ? r : (ContactAim.Reading?)null))
-            .Where(h => h.FromTip <= ShotAim.InsideRadius || h.Shaft is { IsInside: true })
-            .OrderBy(h => h.Shaft?.Distance ?? h.FromTip)
+            .Where(h => h.FromTip <= ShotAim.InsideRadius || h.Shaft is { IsInside: true } || h.Key == measured?.Opening)
+            .OrderBy(h => (h.Shaft?.Distance ?? h.FromTip) -
+                (previous == h.Key && measured?.Opening == h.Key ? ContactAim.TieDistance : 0))
             .Select(h => h.Key)
             .FirstOrDefault();
     }

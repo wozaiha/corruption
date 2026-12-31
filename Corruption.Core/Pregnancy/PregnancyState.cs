@@ -17,6 +17,8 @@ public sealed class PregnancyState
     public bool Enabled { get; set; }
     public bool CanCarry { get; set; }
     public bool CanBreed { get; set; }
+    public bool AllowUntaggedBreeders { get; set; }
+    public bool AnalCanConceive { get; set; }
 
     /// The player's own conception chance multiplier from Settings, 0.1 to 5. 1 is the normal chance.
     public double ChanceFactor { get; set; } = 1;

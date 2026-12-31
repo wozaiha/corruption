@@ -192,7 +192,7 @@ public class SlappyDpsTests
     }
 
     [Fact]
-    public void DpsRequiresTheActualPartnerToHaveACorruptionTag()
+    public void TaggedDpsRequiresTheActualPartnerInVisible()
     {
         var r = new EngineRig();
         var other = new PeerRecord { Name = "Other", World = "W" };
@@ -254,5 +254,69 @@ public class SlappyDpsTests
         r.Save.Hidden = true;
         r.Engine.Sample(r.Now.AddSeconds(3), sample);
         Assert.Equal(SceneFailure.Hidden, r.Engine.Status.Failure);
+    }
+
+    [Theory]
+    [InlineData(0, false, false, false)]
+    [InlineData(0, true, false, true)]
+    [InlineData(1, true, false, false)]
+    [InlineData(1, true, true, true)]
+    public void UntaggedFillRewardsOnceAndHonorsPregnancySettings(int spot, bool allow, bool anal, bool conceived)
+    {
+        var r = new EngineRig(new FixedRandom(0.01), new Balance().WithoutMoon());
+        PregnancyBook.Enable(r.Save.Pregnancy, true, false, 5, r.Now);
+        r.Save.Pregnancy.AllowUntaggedBreeders = allow;
+        r.Save.Pregnancy.AnalCanConceive = anal;
+        var hole = spot == 0 ? CreampieAim.Pussy : CreampieAim.Ass;
+        r.Engine.SlappyOnly = true;
+        var link = new SlappyScene(new VisiblePlayer(r.Bob, 1, null, default), 1, true, 8, [(r.Bob, hole)]);
+        for (var i = 0; i <= 19; i++)
+        {
+            var heart = i is >= 11 and <= 13 or >= 15 and <= 17 ? 0 : 8;
+            r.Engine.Sample(r.Now.AddSeconds(i), new SceneSample(null, null, default, [], Slappy: link with { Heart = heart }));
+            if (i == 10) Assert.Empty(r.Save.CreampiePartners);
+        }
+        Assert.True(r.Engine.IsVerified);
+        Assert.Equal(1, r.Save.Goals.Stats["PartnerClimaxes"]);
+        Assert.Equal(1, r.Save.Goals.Stats["Creampies"]);
+        Assert.Equal(conceived, PregnancyBook.IsPregnant(r.Save.Pregnancy));
+        Assert.Empty(r.Host.Creampies);
+    }
+
+    [Fact]
+    public void AmbiguousOrInterruptedLinksCannotInheritEmptySamples()
+    {
+        var r = new EngineRig();
+        var sample = Dps(r);
+        r.Engine.SlappyOnly = true;
+        var pair = sample.Slappy!.Value with { Heart = 0, Incoming = [(r.Bob, CreampieAim.Pussy)] };
+        for (var i = 0; i <= 18; i++)
+        {
+            var state = i switch
+            {
+                11 => pair with { Heart = 8, Incoming = [(r.Bob, CreampieAim.Pussy), (r.Bob, CreampieAim.Ass)] },
+                15 => pair with { Heart = null },
+                18 => pair with { Heart = 8 },
+                _ => pair,
+            };
+            r.Engine.Sample(r.Now.AddSeconds(i), sample with { Slappy = state });
+        }
+        Assert.Empty(r.Save.CreampiePartners);
+        Assert.Equal(0, r.Save.Goals.Stats.GetValueOrDefault("PartnerClimaxes"));
+    }
+
+    [Fact]
+    public void CorrCountWinsOverSimultaneousFill()
+    {
+        var r = new EngineRig();
+        var sample = Dps(r);
+        for (var i = 0; i <= 12; i++)
+        {
+            var bob = sample.Visible[0] with { Tag = r.BobTag with { ClimaxCount = i >= 11 ? 1 : 0 } };
+            var pair = new SlappyScene(bob, 1, Heart: i >= 11 ? 8 : 0, Incoming: [(r.Bob, CreampieAim.Pussy)]);
+            r.Engine.Sample(r.Now.AddSeconds(i), sample with { Visible = [bob], Slappy = pair });
+        }
+        Assert.Equal(1, r.Save.Goals.Stats["PartnerClimaxes"]);
+        Assert.Empty(r.Save.CreampiePartners);
     }
 }

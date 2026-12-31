@@ -51,6 +51,8 @@ public interface IEngineHost
     /// the giver has no penis, or either skeleton can't be read.
     string? InsideOf(PeerRecord giver, Anatomy giverAnatomy, Anatomy own);
 
+    string? InsideByBones(PeerRecord giver, Anatomy giverAnatomy, Anatomy own) => null;
+
     /// The hole the local character's penis tip is inside on a partner, by bones. Null as for <see cref="InsideOf"/>.
     string? InsideOnto(PeerRecord partner, Anatomy own, Anatomy theirs);
 
@@ -108,7 +110,7 @@ public readonly record struct SceneSample(ActEntry? OwnAct, PoseKey? OwnPose, Ve
     int LayersWorn = 0, string? SelfKey = null, ActEntry? Excluded = null, IReadOnlyDictionary<string, int>? Stages = null,
     IReadOnlyCollection<string>? Blocked = null, IReadOnlyDictionary<string, int>? PartSizes = null,
     IReadOnlyDictionary<string, int>? Creampies = null, Exclusion Exclusion = Exclusion.None,
-    ContactState Contact = default, SlappyScene? Slappy = null, SignalLoss Loss = SignalLoss.None);
+    ContactState Contact = default, SlappyScene? Slappy = null, SignalLoss Loss = SignalLoss.None, int? SlappyHeart = null);
 
 public enum SceneState { Idle, Waiting, Earning, Paused }
 
@@ -192,7 +194,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     private IReadOnlyDictionary<string, int>? creampies;
 
     /// The holes dripping now, by Cummy version 6. Empty below it.
-    public IReadOnlyCollection<string> DrippingHoles => creampies?.Where(c => c.Value > 0).Select(c => c.Key).ToList() ?? [];
+    public IReadOnlyCollection<string> DrippingHoles => SlappyOnly ? slappyFill.Holes : creampies?.Where(c => c.Value > 0).Select(c => c.Key).ToList() ?? [];
 
     private readonly Dictionary<string, DateTime> lastClimaxCredit = new(StringComparer.OrdinalIgnoreCase);
 
@@ -220,6 +222,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
 
     /// The verified scene this second is solo: no partner, a solo-marked act.
     private bool solo;
+    public PeerRecord? AnimationPartner { get; private set; }
     public bool CountingSlappyDps { get; private set; }
     private readonly ActEntry slappySoloAct = new() { ModName = "Slappy DPS（单人）", Group = "slappy-dps-solo", Solo = true };
     private readonly ActEntry slappyAct = new() { ModName = "Slappy DPS", Group = "slappy-dps" };
@@ -307,6 +310,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     public void Sample(DateTime now, in SceneSample sample)
     {
         CountingSlappyDps = false;
+        AnimationPartner = null;
 #if DEBUG
         if (sample.Exclusion != Exclusion.None && Exclusion != sample.Exclusion)
             DebugEvent(now, $"中断 · 角色不可用 {sample.Exclusion}");
@@ -314,6 +318,8 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         Exclusion = sample.Exclusion;
         if (Exclusion != Exclusion.None)
         {
+            ObserveHeart(now, null);
+            ResetFill("角色不可用");
             SampleExcluded(now, sample);
             return;
         }
@@ -328,7 +334,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         if (save.Setup is not null)
         {
             UpdatePregnancy(now);
-            if (CravingBook.Roll(save.Pregnancy, now, save.Goals.Seed, Bonds.HasFormedBond, save.HadCummyV6) is { } craving)
+            if (CravingBook.Roll(save.Pregnancy, now, save.Goals.Seed, Bonds.HasFormedBond, save.HadCummyV6 || save.HadSlappy) is { } craving)
                 host.Notify(save.Pregnancy.Unsatisfied
                     ? $"今日渴求：{CravingBook.Describe(craving).ToLowerInvariant()}。昨天的渴求尚未满足。"
                     : $"今日渴求：{CravingBook.Describe(craving).ToLowerInvariant()}。");
@@ -364,6 +370,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         NoteCreampies();
         ItemBook.Expire(save, now);
 
+        ObserveHeart(now, sample.SlappyHeart ?? sample.Slappy?.Heart);
         ReadTags(now, sample.Visible);
         LandWaiting(now);
         NoticeFatherhood(sample.SelfKey, sample.Visible);
@@ -392,10 +399,14 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             PartnerAnimLocked: nearest is { AnimLocked: true, Tag.Paused: false });
         var (failure, isSolo) = SceneCheck.Check(input, balance.SceneRangeYalms);
 
+        // An automatic link must not keep its own source animation alive.
+        if (failure == SceneFailure.None && !isSolo && nearest is { Tag.Paused: false } animated)
+            AnimationPartner = animated.Player;
+
         // A full-rate DPS pair takes priority. Half-rate DPS only replaces a failed or solo check.
         var halfDps = false;
         if (sample.Slappy is { Partner: { } peer } dps && (dps.PositiveSpeed || failure != SceneFailure.None || isSolo)
-            && peer.Distance <= balance.SceneRangeYalms && sample.Visible.Contains(peer))
+            && !peer.Tag.Paused && peer.Distance <= balance.SceneRangeYalms && (dps.Untagged || sample.Visible.Contains(peer)))
         {
             nearest = peer;
             act ??= slappyAct;
@@ -500,6 +511,9 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             if (ticker.RewardSeconds > 0 || fullTick)
                 AwardProgress(now, act!, partner, fatigue, halfDps, fullTick);
         }
+
+        // Corr counts were processed by ReadTags first. Both sources share the same cooldown.
+        NoteSlappyFill(now, sample.Slappy, partner);
 
         if (dirty && (now - lastSave).TotalSeconds >= balance.SaveIntervalSeconds)
         {
@@ -780,7 +794,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
                 Pregnancy = PregnancyBook.TickXpFactor(save.Pregnancy),
                 Persona = PersonaTickFactor(partner, title),
                 // Cummy version 5 knows each part, so the marked factor can weigh the face and a full coat.
-                Marked = stages is not null
+                Marked = SlappyMarked ? 1.09 : stages is not null
                     ? Progression.WeightedMarkedFactor(stages, blocked ?? [], balance, title, DrippingHoles.Count)
                     : Progression.MarkedFactor(layersWorn, balance, title.MarkedCap, title.MarkedPerLayer),
                 Solo = partner is null ? SoloRules.TickXp * title.SoloTickXp : 1,
@@ -792,7 +806,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         if (fullTick)
         {
             if (partner is not null && save.SeenPartners.Add(partner.Key)) xp += balance.FirstPartnerXp * title.FirstPartnerXp;
-            if (save.SeenActs.Add(act.Key)) xp += balance.FirstActXp * title.FirstActXp;
+            if (!IsDpsOnly(act) && save.SeenActs.Add(act.Key)) xp += balance.FirstActXp * title.FirstActXp;
         }
 #if DEBUG
         DebugReward(now, xp, fullTick);
@@ -1042,6 +1056,8 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         host.Notify($"你与 {partner.Name} 同时高潮。+{sins} 罪币。");
     }
 
+    private bool IsDpsOnly(ActEntry act) => act == slappyAct || act == slappySoloAct;
+
     private void RecordTick(DateTime now, ActEntry act, PeerRecord? partner)
     {
         CravingsFromTick(now, act, partner);
@@ -1051,7 +1067,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         if (watchers > 0) goals.Record(GoalKind.WatchedSeconds, seconds);
         if (watchers >= 3) goals.Record(GoalKind.CrowdSeconds, seconds);
         if (save.Arousal >= 100) goals.Record(GoalKind.EdgedSeconds, (long)Math.Round(seconds * ModifierBook.For(save).EdgedCount));
-        goals.RecordOnce(GoalKind.DistinctAnimations, act.Key);
+        if (!IsDpsOnly(act)) goals.RecordOnce(GoalKind.DistinctAnimations, act.Key);
         if (partner is not null) goals.RecordOnce(GoalKind.DistinctPartners, partner.Key);
         goals.RecordOnce(GoalKind.ActiveDays, now.Date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
     }
@@ -1445,7 +1461,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
 
     // ── Partner's climax and layers ────────────────────────────────────────────
 
-    private void CreditPartnerClimax(DateTime now, PeerRecord peer)
+    private void CreditPartnerClimax(DateTime now, PeerRecord peer, string? slappyHole = null)
     {
         if (save.Paused) return;
         if (!string.Equals(lastTickPartner, peer.Key, StringComparison.OrdinalIgnoreCase)
@@ -1465,7 +1481,9 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             CheckTogether(now, peer);
         }
         // Inside, the climax is a creampie; it only lands outside when the hole is blocked (or it isn't inside at all).
-        ExpectLanding(now, peer);
+        if (slappyHole is null) ExpectLanding(now, peer);
+        else if (SlappyInUse && LandingSpots.CanTake(slappyHole, BodyOf(peer)?.Anatomy ?? Anatomy.NotSet, save.Anatomy))
+            CreampieFor(now, peer, slappyHole, []);
     }
 
     // ── Where climaxes land ────────────────────────────────────────────────────
@@ -1498,6 +1516,11 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     /// After this character's own climax: the picker, or the partner told at once that it lands by itself.
     private void OpenPicker(DateTime now, PeerRecord? partner)
     {
+        if (SlappyOnly && partner is null)
+        {
+            picker.Reset();
+            return;
+        }
         if (partner is null)
         {
             soloAim = SelfAimOrder(save.Anatomy, host.AimSelf(save.Anatomy));
@@ -1514,6 +1537,11 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             return;
         }
         var spots = partner is null ? CummyParts.All : LandingSpots.Offered(save.Anatomy, host.HasPenisBones(), BodyOf(partner));
+        if (SlappyOnly)
+        {
+            spots = spots.Where(LandingSpots.IsHole).ToArray();
+            if (spots.Count == 0) { picker.Skip(now, partner!, ownClimaxCount); return; }
+        }
         picker.Start(now, new LandingPick(partner, ownClimaxCount, spots, now + ClimaxPicker.OpenFor));
     }
 
@@ -1522,7 +1550,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     private void ExpectLanding(DateTime now, PeerRecord peer)
     {
         var body = BodyOf(peer);
-        var hole = body is not null && creampies is not null ? host.InsideOf(peer, body.Value.Anatomy, save.Anatomy) ?? ForcedHole(body.Value) : null;
+        var hole = body is not null && (SlappyInUse || creampies is not null) ? host.InsideOf(peer, body.Value.Anatomy, save.Anatomy) ?? ForcedHole(body.Value) : null;
         var parts = host.AimParts(peer, body?.Anatomy ?? Anatomy.NotSet) is { Count: > 0 } aimed ? aimed : null;
         var count = tags.TryGetValue(peer.Key, out var tag) ? tag.ClimaxCount : 0;
         if (landingWait.Expect(now, peer, count, new Landing(hole, parts, FullBodyDue(now), body)) is { } older) Land(now, older);
@@ -1540,7 +1568,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     private void Land(DateTime now, LandingDue due)
     {
         var (peer, fallback) = (due.Giver, due.Fallback);
-        if (!LayerOnPartnerClimax || fallback.Body is not { } body) return;
+        if ((!SlappyOnly && !LayerOnPartnerClimax) || fallback.Body is not { } body) return;
         var aimed = fallback.Parts ?? Shuffled();
         var (hole, parts) = due.Spot switch
         {
@@ -1549,7 +1577,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             _ => (fallback.Hole, aimed),
         };
         if (hole is not null && CreampieFor(now, peer, hole, parts)) return;
-        LayerSelfFor(peer, parts, fallback.FullBody);
+        if (!SlappyOnly) LayerSelfFor(peer, parts, fallback.FullBody);
     }
 
     private IReadOnlyList<string> Shuffled()
@@ -1561,10 +1589,17 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
 
     /// A credited partner's climax with their penis tip inside this character: a creampie through its own Cummy, which
     /// steps Groin or Butt itself. True when that settles the climax; false when it should land outside instead, because
-    /// it wasn't inside, Cummy is older than version 6, or the hole is blocked. Only a pussy creampie can lead to
+    /// it wasn't inside, Cummy is older than version 6, or the hole is blocked. An optional setting also permits anal
     /// conception. Full Body never applies to an inside climax, and its window keeps its climaxes.
     private bool CreampieFor(DateTime now, PeerRecord peer, string hole, IReadOnlyList<string> parts)
     {
+        if (SlappyOnly)
+        {
+            if (!SlappyInUse || !(hole == CreampieAim.Pussy ? TakePussyCreampies : TakeAssCreampies)) return false;
+            RewardCreampie(now, peer, hole, slappyFill.Creampie(now, hole) == "refreshed");
+            if (slappyFill.Holes.Count >= 2) save.BothWays = 1;
+            return true;
+        }
         if (creampies is null) return false;
         sentCreampies[(peer.Key, hole)] = now;
         var outcome = host.CreampieSelf(peer, hole);
@@ -1572,11 +1607,20 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         // Blacklisted, an unknown hole, no character, or Cummy unusable: nothing lands, and the credit still stands.
         if (outcome is not ("creampied" or "refreshed")) return true;
 
+        RewardCreampie(now, peer, hole, outcome == "refreshed");
+        // Only a Cummy landing can add an extra Cummy layer.
+        if (ItemBook.IsActive(save, ItemIds.CumMagnet, DateTime.MaxValue) && LayerOutside(peer, parts, except: [CummyParts.Groin, CummyParts.Butt]))
+            ItemBook.TrySpendUse(save, ItemIds.CumMagnet);
+        return true;
+    }
+
+    private void RewardCreampie(DateTime now, PeerRecord peer, string hole, bool refreshed)
+    {
         var mods = ModifierBook.For(save);
         GiveXp(CreampieRules.Xp * mods.CreampieXp);
         goals.Record(GoalKind.Creampies);
         save.CreampiePartners.Add(BondHashes.Of(peer.Key));
-        if (outcome == "refreshed")
+        if (refreshed)
         {
             save.CreampieRefreshes++;
             if (mods.RefreshArousal > 0) save.Arousal = Math.Min(100, save.Arousal + mods.RefreshArousal);
@@ -1584,12 +1628,8 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         Crave(lastTickUtc, CravingKind.Creampie);
         Crave(lastTickUtc, CravingKind.Layer);
         host.Notify(hole == CreampieAim.Pussy ? $"{peer.Name} 在你的阴道内射精。" : $"{peer.Name} 在你的肛门内射精。");
-        // Cum Magnet: one more layer outside, on the nearest part the creampie doesn't already step.
-        if (ItemBook.IsActive(save, ItemIds.CumMagnet, DateTime.MaxValue) && LayerOutside(peer, parts, except: [CummyParts.Groin, CummyParts.Butt]))
-            ItemBook.TrySpendUse(save, ItemIds.CumMagnet);
-        if (hole == CreampieAim.Pussy) RollConception(now, peer);
+        if (CanConceiveIn(hole)) RollConception(now, peer);
         dirty = true;
-        return true;
     }
 
     /// One aimed outside layer from a partner, leaving out <paramref name="except"/>. True when one landed.
@@ -1712,11 +1752,11 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     public static readonly TimeSpan CummyRollGap = TimeSpan.FromSeconds(60);
 
     /// Cummy says a creampie started or restarted on this character. One made directly in Cummy (its menu, or another
-    /// plugin through it) into the pussy rolls for conception, at most once a minute per partner. A partner whose body
-    /// tag is seen needs "can breed"; one without Corruption rolls with no virility factor, as a plugin's Breed does.
+    /// plugin through it) into an eligible opening rolls for conception, at most once a minute per partner. A partner whose body
+    /// tag is seen needs "can breed". Untagged partners require a separate opt-in.
     public void CreampieFromCummy(PeerRecord source, string hole, DateTime now)
     {
-        if (save.Setup is null || hole != CreampieAim.Pussy || source.Name.Length == 0) return;
+        if (SlappyOnly || save.Setup is null || !CanConceiveIn(hole) || source.Name.Length == 0) return;
         if (Exclusion != Exclusion.None || host.IsExcluded(source)) return;
         if (sentCreampies.TryGetValue((source.Key, hole), out var sent) && now - sent < OwnCreampieWindow) return;
         if (lastCummyRoll.TryGetValue(source.Key, out var last) && now - last < CummyRollGap)
@@ -1725,6 +1765,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             return;
         }
         var body = BodyOf(source);
+        if (body is null && (!save.Pregnancy.AllowUntaggedBreeders || tags.ContainsKey(source.Key))) return;
         if (body is { CanBreed: false })
         {
             host.Log($"来自 {source.Key} 的内射未判定：对方没有开启“我可以使人受孕”。");
@@ -1739,8 +1780,15 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         TryConceive(now, source, ConceptionChanceFor(now, source, body), ApiOutcomes.CummySource);
     }
 
+    private bool CanConceiveIn(string hole) => hole == CreampieAim.Pussy || (hole == CreampieAim.Ass && save.Pregnancy.AnalCanConceive);
+
     private void RollConception(DateTime now, PeerRecord peer)
     {
+        if (BodyOf(peer) is null && !tags.ContainsKey(peer.Key) && save.Pregnancy.AllowUntaggedBreeders)
+        {
+            TryConceive(now, peer, ConceptionChanceFor(now, peer, null), ApiOutcomes.SceneSource);
+            return;
+        }
         if (BodyOf(peer) is not { CanBreed: true } body)
         {
             host.Log($"来自 {peer.Key} 的内射未判定：对方没有开启“我可以使人受孕”。");
@@ -1822,7 +1870,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         var p = save.Pregnancy;
         if (!PregnancyBook.IsConfirmed(p) || p.Craving is not { } craving || p.CravingMet) return;
         p.CravingSeconds += balance.TickSeconds;
-        var newToday = !save.Goals.DaySeen.Contains($"{GoalKind.DistinctAnimations}:{act.Key}");
+        var newToday = !IsDpsOnly(act) && !save.Goals.DaySeen.Contains($"{GoalKind.DistinctAnimations}:{act.Key}");
         var met = craving switch
         {
             CravingKind.BondedScene => partner is not null && Bonds.PaysWith(partner.Key),

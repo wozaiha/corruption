@@ -2,7 +2,8 @@ namespace Corruption.Core;
 
 public enum VisualKind { Glamourer, Penumbra, BoneBelly }
 
-/// A look chosen for a tier: a Glamourer design, or a Penumbra mod with one option per group.
+/// A look chosen for a tier or a pregnancy: a Glamourer design, or a Penumbra mod with one option per group. A slot
+/// can hold several at once, one design and any number of mods: the first is this one and the rest are in More.
 public sealed class TierVisual
 {
     public VisualKind Kind { get; set; }
@@ -17,11 +18,80 @@ public sealed class TierVisual
     /// Group name to option name.
     public Dictionary<string, string> Options { get; set; } = [];
 
-    /// Two choices that apply the same look.
+    /// The others applied with this one. Only the first of a slot has any; empty in saves from before sets.
+    public List<TierVisual> More { get; set; } = [];
+
+    /// Two choices that apply the same look: the same parts in the same order.
     public bool SameAs(TierVisual? other)
-        => other is not null && other.Kind == Kind && other.DesignId == DesignId
+    {
+        if (other is null) return false;
+        var (mine, theirs) = (VisualSet.Parts(this), VisualSet.Parts(other));
+        return mine.Count == theirs.Count && mine.Zip(theirs).All(p => p.First.SamePart(p.Second));
+    }
+
+    /// This one alone, whatever else is with it.
+    public bool SamePart(TierVisual other)
+        => other.Kind == Kind && other.DesignId == DesignId
         && string.Equals(other.ModDirectory, ModDirectory, StringComparison.Ordinal)
         && other.Options.Count == Options.Count && other.Options.All(kv => Options.TryGetValue(kv.Key, out var v) && v == kv.Value);
+}
+
+/// A slot's visuals as a set: at most one Glamourer design, and any number of Penumbra mods, each once.
+public static class VisualSet
+{
+    /// Every part of a slot's choice, the design first. Empty for none.
+    public static IReadOnlyList<TierVisual> Parts(TierVisual? first)
+    {
+        if (first is null || first.Kind == VisualKind.BoneBelly) return [];
+        var all = new List<TierVisual> { first };
+        all.AddRange(first.More);
+        return [.. all.Where(p => p.Kind == VisualKind.Glamourer).Take(1), .. all.Where(p => p.Kind == VisualKind.Penumbra).DistinctBy(p => p.ModDirectory, StringComparer.Ordinal)];
+    }
+
+    /// The parts as one choice to store, or null for none. The parts are copied, so the stored set is a new object.
+    public static TierVisual? Of(IEnumerable<TierVisual> parts)
+    {
+        var copies = parts.Select(Alone).ToList();
+        if (copies.Count == 0) return null;
+        copies[0].More = copies.Skip(1).ToList();
+        return copies[0];
+    }
+
+    /// A copy of one part, without the others.
+    public static TierVisual Alone(TierVisual part) => new()
+    {
+        Kind = part.Kind, DesignId = part.DesignId, ModDirectory = part.ModDirectory, Name = part.Name,
+        Options = new Dictionary<string, string>(part.Options),
+    };
+
+    public static TierVisual? Design(TierVisual? set) => Parts(set).FirstOrDefault(p => p.Kind == VisualKind.Glamourer);
+
+    public static IReadOnlyList<TierVisual> Mods(TierVisual? set) => [.. Parts(set).Where(p => p.Kind == VisualKind.Penumbra)];
+
+    /// The set with this design in place of any it had, or with none for null. The mods stay.
+    public static TierVisual? WithDesign(TierVisual? set, TierVisual? design)
+        => Of(design is null ? Mods(set) : [design, .. Mods(set)]);
+
+    /// The set with this mod added, or put in place of the same mod with other options.
+    public static TierVisual? WithMod(TierVisual? set, TierVisual mod)
+    {
+        var parts = Parts(set).ToList();
+        var at = parts.FindIndex(p => p.Kind == VisualKind.Penumbra && string.Equals(p.ModDirectory, mod.ModDirectory, StringComparison.Ordinal));
+        if (at >= 0) parts[at] = mod;
+        else parts.Add(mod);
+        return Of(parts);
+    }
+
+    public static TierVisual? WithoutMod(TierVisual? set, string directory)
+        => Of(Parts(set).Where(p => p.Kind != VisualKind.Penumbra || !string.Equals(p.ModDirectory, directory, StringComparison.Ordinal)));
+
+    /// What a slot holds, for showing: "Design: A + Mod: B (Large) + Mod: C".
+    public static string Describe(TierVisual? set)
+    {
+        var parts = Parts(set);
+        return parts.Count == 0 ? "无" : string.Join(" + ", parts.Select(p =>
+            $"{(p.Kind == VisualKind.Glamourer ? "设计" : "模组")}: {p.Name}{(p.Options.Count == 0 ? "" : $" ({string.Join(", ", p.Options.Values)})")}"));
+    }
 }
 
 public static class TierVisualPlan

@@ -111,6 +111,31 @@ public sealed class ActsFile
     public ModPick? Find(string modDirectory)
         => Mods.FirstOrDefault(m => string.Equals(m.ModDirectory, modDirectory, StringComparison.OrdinalIgnoreCase));
 
+    /// Picks every mod given that isn't picked yet, and marks it seen. How many it picked, so the caller can save once,
+    /// and only when anything changed.
+    public int PickAll(IEnumerable<(string Directory, string Name)> mods)
+    {
+        // A set rather than Find per mod: a pack folder can hold thousands of mods.
+        var already = new HashSet<string>(Mods.Select(m => m.ModDirectory), StringComparer.OrdinalIgnoreCase);
+        var picked = 0;
+        foreach (var (directory, name) in mods)
+        {
+            if (!already.Add(directory)) continue;
+            Mods.Add(new ModPick { ModDirectory = directory, ModName = name });
+            KnownMods.Add(directory);
+            picked++;
+        }
+        return picked;
+    }
+
+    /// Unpicks every mod given that is picked, along with its "Counts alone" mark. How many it unpicked. Exclusions stay,
+    /// as with a single unpick.
+    public int UnpickAll(IEnumerable<string> modDirectories)
+    {
+        var directories = new HashSet<string>(modDirectories, StringComparer.OrdinalIgnoreCase);
+        return Mods.RemoveAll(m => directories.Contains(m.ModDirectory));
+    }
+
     /// Marks a picked mod "Counts alone", or not. True when anything changed. An unpicked mod has no mark to set; unpicking
     /// removes the pick, and its mark with it.
     public bool SetSolo(string modDirectory, bool solo)
@@ -141,6 +166,11 @@ public sealed class ActsFile
         KnownKeys = null;
         return true;
     }
+
+    /// Whether these are exactly the ticked folders, in any order and case. A list of mods read for other folders is
+    /// out of date.
+    public bool HasFolders(IReadOnlyCollection<string> folders)
+        => new HashSet<string>(Folders, StringComparer.OrdinalIgnoreCase).SetEquals(folders);
 
     /// Whether a mod at this Penumbra path sits in a ticked folder.
     public bool IsInTickedFolder(string folder)

@@ -13,9 +13,12 @@ public sealed partial class MainWindow
 {
     internal const string PlappySoloHint = "单人播放 Plappy 动画时，请在“动作”页勾选对应的文件夹和动画模组，再勾选模组旁的“单人时计入”。仅播放动画不会自动建立单人 DPS 连接。";
 
+    private string[]? untickTargets;
+    private int pickedRows, unpickedRows;
+
     private void DrawActs()
     {
-        Theme.CardBox("slappyDps", () =>
+        if (!settings.UseCummy) Theme.CardBox("slappyDps", () =>
         {
             Theme.Icon(FontAwesomeIcon.Link, Theme.Pink);
             ImGui.SameLine();
@@ -32,7 +35,7 @@ public sealed partial class MainWindow
 
             Theme.MutedWrapped(PlappySoloHint);
             Theme.MutedWrapped("在 Slappy 的 DPS 菜单中选择对自己操作，即可按单人 DPS 计数，无需另加动作。");
-            Theme.MutedWrapped("双人互动需要搭档在范围内且使用 Corruption。周期经验按本机 DPS 速度计算。");
+            Theme.MutedWrapped("双人 DPS 需要搭档在范围内，无需对方安装 Corr。周期经验按本机 DPS 速度计算。");
             Theme.Pill("速度大于 0", Theme.Good);
             Theme.NextPill("单人 50%　双人 100%", Theme.Good);
             Theme.Pill("速度为 0", Theme.Warning);
@@ -75,8 +78,29 @@ public sealed partial class MainWindow
                 .OrderByDescending(m => acts.File.Find(m.Directory) is not null).ThenByDescending(acts.IsNew).ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
             newCount = acts.Mods.Count(acts.IsNew);
+            var picked = acts.File.Mods.Select(x => x.ModDirectory).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            pickedRows = rows.Count(x => x.Countable > 0 && picked.Contains(x.Directory));
+            unpickedRows = rows.Count(x => x.Countable > 0) - pickedRows;
+            untickTargets = null;
         }
 
+        if (!acts.IsListCurrent) untickTargets = null;
+        Theme.SameLineOrWrap(90 * Scale);
+        ImGui.BeginDisabled(!acts.IsListCurrent || unpickedRows == 0);
+        if (ImGui.Button("全选当前列表")) acts.PickAll(rows);
+        ImGui.EndDisabled();
+        Theme.SameLineOrWrap(90 * Scale);
+        ImGui.BeginDisabled(!acts.IsListCurrent || pickedRows == 0);
+        if (ImGui.Button("取消全选"))
+            untickTargets = rows.Where(x => x.Countable > 0 && acts.File.Find(x.Directory) != null).Select(x => x.Directory).ToArray();
+        ImGui.EndDisabled();
+        if (untickTargets is { Length: > 0 } targets)
+        {
+            Theme.MutedWrapped($"将取消勾选当前列表中的 {targets.Length} 个模组，同时移除其单人计入设置。");
+            if (ImGui.Button("确认取消勾选")) { acts.UnpickAll(targets); untickTargets = null; }
+            ImGui.SameLine();
+            if (ImGui.Button("返回")) untickTargets = null;
+        }
         if (acts.IsScanning)
         {
             ImGui.SameLine();

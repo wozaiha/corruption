@@ -13,6 +13,7 @@ public sealed class ContactService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(50);
 
+    internal StableOpening Outgoing { get; } = new();
     private readonly ContactTracker tracker = new();
     private readonly LiveBones own = new();
     private readonly LiveBones theirs = new();
@@ -28,11 +29,19 @@ public sealed class ContactService
         {
             if (partnerId == value) return;
             partnerId = value;
+            Outgoing.Observe(DateTime.MinValue, null);
 #if DEBUG
             RawContact = null;
 #endif
             tracker.Reset();
         }
+    }
+
+    internal string FitStatus => $"自己 {own.Fit.Source}　搭档 {theirs.Fit.Source}";
+    internal void FitSnapshot(IPlayerCharacter player, System.Collections.Generic.Dictionary<string, System.Numerics.Vector3> bones)
+    {
+        if (player.EntityId == partnerId) theirs.Fit.Apply(player.Address, bones);
+        else if (player.EntityId == Plugin.ObjectTable.LocalPlayer?.EntityId) own.Fit.Apply(player.Address, bones);
     }
 
     public ContactState State => tracker.State;
@@ -69,7 +78,12 @@ public sealed class ContactService
         if (Plugin.ObjectTable.LocalPlayer is { } me && Plugin.ObjectTable.SearchByEntityId(partnerId) is IPlayerCharacter partner
             && engine.Status.Partner is { } record && own.Read(me, now) && theirs.Read(partner, now))
         {
-            var (contact, readable) = ContactAim.Between(own.Lookup, engine.Save.Anatomy, theirs.Lookup, engine.BodyOf(record)?.Anatomy ?? Anatomy.NotSet, targets);
+            var outgoing = engine.AnimationPartner?.Key == record.Key && !theirs.Fit.Pending
+                ? ContactAim.Choose(ContactAim.Readings(own.Lookup, theirs.Lookup,
+                    ContactAim.Openings(engine.BodyOf(record)?.Anatomy ?? Anatomy.NotSet, engine.Save.Anatomy, own.Lookup)), requireClear: true)
+                : null;
+            Outgoing.Observe(now, outgoing?.Opening);
+            var (contact, readable) = ContactAim.Between(own.Lookup, engine.Save.Anatomy, theirs.Lookup, engine.BodyOf(record)?.Anatomy ?? Anatomy.NotSet, targets, tracker.State.Contact);
 #if DEBUG
             if (CompareBones)
                 RawContact = active is null ? contact : ContactAim.Between(own.Lookup, engine.Save.Anatomy, theirs.Lookup,
@@ -78,7 +92,11 @@ public sealed class ContactService
             tracker.Update(now, contact, readable);
         }
         // Not drawn right now: no contact, but the bodies may well be readable again in a moment.
-        else tracker.Update(now, null);
+        else
+        {
+            Outgoing.Observe(now, null);
+            tracker.Update(now, null);
+        }
         AverageMilliseconds += (Stopwatch.GetElapsedTime(started).TotalMilliseconds - AverageMilliseconds) * 0.05;
     }
 }

@@ -9,6 +9,12 @@ public static class Changelog
 {
     public static readonly IReadOnlyList<ChangelogEntry> Entries =
     [
+        new("0.4.2.14",
+        [
+            "优化前后部位判定。双人动作默认自动发起 Slappy DPS，可在设置中关闭。",
+            "无 Corr 标签的搭档也可计入双人 DPS，新增受孕选项。",
+            "优化五种身形的孕腹曲线，支持批量勾选动作。",
+        ]),
         new("0.4.2.10",
         [
             "新增骨骼孕腹（试用），可调尺寸和方向，可选分享给同步玩家。",

@@ -225,14 +225,19 @@ public sealed partial class MainWindow
         }
     }
 
+#endif
     public override void OnClose()
     {
+        HelpLinks.DropRequest();
+#if DEBUG
         scene.PreviewPeer = null;
         scene.Belly.EndPreview();
         scene.Belly.Rig.Mode = BellyMode.Auto;
+#endif
         base.OnClose();
     }
 
+#if DEBUG
     private ProfileSetup? debugProfileSource;
     private int debugDifficulty, debugDecay;
     private string? debugPersonality;
@@ -319,7 +324,7 @@ public sealed partial class MainWindow
         var links = scene.DebugSlappyLinks;
         var dps = scene.DebugSlappyPartner;
         var counting = engine.CountingSlappyDps;
-        var result = !acts.File.CountSlappyDps ? "DPS 计数关闭"
+        var result = settings.UseCummy ? "当前使用 Cummy" : !acts.File.CountSlappyDps ? "DPS 计数关闭"
             : links is null ? "无 DPS 连接"
             : dps is null ? "未匹配搭档"
             : counting ? engine.IsSolo ? "单人 DPS · 50%" : dps.Value.PositiveSpeed ? "双人 DPS · 100%" : "双人 DPS · 50%"
@@ -327,7 +332,7 @@ public sealed partial class MainWindow
             : dps is { Partner: null, PositiveSpeed: false } ? "单人速度无效或为零"
             : SceneCheck.Describe(engine.Status.Failure);
         Theme.Pill(result, counting ? Theme.Good : Theme.Warning);
-        Theme.NextPill(settings.SlappyCumOnClimax ? "高潮联动开启" : "高潮联动关闭", Theme.VioletSoft);
+        Theme.NextPill(!settings.UseCummy && settings.SlappyCumOnClimax ? "高潮联动开启" : "高潮联动关闭", Theme.VioletSoft);
         var retryReason = engine.Retrying switch
         {
             SignalLoss.EmptyPairs => "Live.Pairs 为空",
@@ -351,9 +356,14 @@ public sealed partial class MainWindow
         }
         DrawSlappyLinks(showMatch: true);
         if (dps?.Partner is { } peer)
-            Theme.MutedWrapped($"DPS 匹配　{peer.Player.Key}　等级 {peer.Tag.Level}");
-        if (!acts.File.CountSlappyDps && !settings.SlappyCumOnClimax)
-            Theme.MutedWrapped("仅调试读取，Slappy 连接不参与判定。");
+            Theme.MutedWrapped($"DPS 匹配　{peer.Player.Key}　" + (dps.Value.Untagged ? "无 Corr 标签" : $"等级 {peer.Tag.Level}"));
+        Theme.MutedWrapped("自动 DPS　" + (settings.UseCummy || !settings.StartSlappyLinks ? "关闭" : scene.AutoLinkStatus));
+        Theme.MutedWrapped($"SLP 搭档高潮　{engine.SlappyFillStatus}");
+        if (engine.SlappyOnly)
+        {
+            Theme.MutedWrapped($"体液状态　{engine.SlappyFluidStatus}　经验加成 {(engine.SlappyMarked ? "+9%" : "无")}");
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Heart.State 的 4 表示体表覆盖，8 表示前穴或后穴已填充。两者不叠加，IPC 不提供层数、来源或腹内余量。");
+        }
 
         DrawSlappyContact(engine);
         var act = scene.DebugDetectedAct ?? (acts.IsScanning ? "正在扫描模组" :
@@ -420,6 +430,7 @@ public sealed partial class MainWindow
             Theme.MutedWrapped(engine.IsSolo ? "骨骼检测　单人场景不测深度" : "骨骼检测　等待双人场景验证");
             return;
         }
+        Theme.MutedWrapped($"入口定位　{scene.FitStatus}");
         var targets = scene.DebugContactTargets;
         var filtered = targets is { HasOpening: true };
         var state = scene.Contact;

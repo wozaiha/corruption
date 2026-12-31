@@ -80,7 +80,7 @@ public sealed class HudWindow : Window
         ImGui.SameLine();
         ImGui.SetCursorScreenPos(new Vector2(left + width - buttonWidth, ImGui.GetItemRectMin().Y));
         if (ImGuiComponents.IconButton(FontAwesomeIcon.Bars)) openMainWindow();
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("打开 Corruption");
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("打开或关闭 Corruption");
 
         // The title, and a moon event while one is on.
         var title = TitleBook.Equipped(save);

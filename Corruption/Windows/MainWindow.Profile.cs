@@ -168,7 +168,8 @@ public sealed partial class MainWindow
         Bonus($"连续 {save.StreakDays} 天", factors.Streak, Theme.Good);
         Bonus("已缔结羁绊", factors.Bonded, Theme.Pink);
         var layers = engine.LayersWorn == 1 ? "1 层" : $"{engine.LayersWorn} 层";
-        Bonus(engine.DrippingHoles.Count > 0 ? $"{layers}，滴漏中" : layers, factors.Marked, Theme.PinkSoft);
+        if (engine.SlappyOnly) Bonus(engine.SlappyFluidStatus, factors.Marked, Theme.PinkSoft);
+        else Bonus(engine.DrippingHoles.Count > 0 ? $"{layers}，滴漏中" : layers, factors.Marked, Theme.PinkSoft);
         Bonus(PrestigeRules.Label(save.Prestige, balance.StarsWithBonus), factors.Prestige, Theme.Warning);
         Bonus($"放纵 {save.IndulgenceRank}", factors.Indulgence, Theme.Pink);
         Bonus(TitleBook.Equipped(save)?.Name ?? "称号", factors.Title, Theme.Warning);

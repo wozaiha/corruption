@@ -4,6 +4,72 @@ namespace Corruption.Tests;
 
 public class PregnancyVisualTests
 {
+    private static TierVisual Mod(string directory, string? size = null)
+    {
+        var mod = new TierVisual { Kind = VisualKind.Penumbra, ModDirectory = directory, Name = directory };
+        if (size is not null) mod.Options["Size"] = size;
+        return mod;
+    }
+
+    private static TierVisual Design(string name) => new() { Kind = VisualKind.Glamourer, DesignId = Guid.NewGuid(), Name = name };
+
+    [Fact]
+    public void ASetHoldsOneDesignAndSeveralMods()
+    {
+        var set = VisualSet.WithMod(VisualSet.WithMod(VisualSet.WithDesign(null, Design("glam")), Mod("belly", "Large")), Mod("glow"));
+        Assert.Equal(["glam", "belly", "glow"], VisualSet.Parts(set).Select(p => p.Name));
+        Assert.Equal("设计: glam + 模组: belly (Large) + 模组: glow", VisualSet.Describe(set));
+    }
+
+    [Fact]
+    public void AnotherDesignReplacesTheFirstAndKeepsTheMods()
+    {
+        var set = VisualSet.WithMod(VisualSet.WithDesign(null, Design("old")), Mod("belly"));
+        set = VisualSet.WithDesign(set, Design("new"));
+        Assert.Equal(["new", "belly"], VisualSet.Parts(set).Select(p => p.Name));
+        Assert.Equal(["belly"], VisualSet.Parts(VisualSet.WithDesign(set, null)).Select(p => p.Name));
+    }
+
+    [Fact]
+    public void TheSameModAgainOnlyChangesItsOptions()
+    {
+        var set = VisualSet.WithMod(VisualSet.WithMod(null, Mod("belly", "Small")), Mod("glow"));
+        set = VisualSet.WithMod(set, Mod("belly", "Large"));
+        Assert.Equal("模组: belly (Large) + 模组: glow", VisualSet.Describe(set));
+    }
+
+    [Fact]
+    public void TakingTheLastPartOffLeavesNothing()
+    {
+        var set = VisualSet.WithMod(null, Mod("belly"));
+        Assert.Null(VisualSet.WithoutMod(set, "belly"));
+        Assert.Equal("无", VisualSet.Describe(null));
+    }
+
+    [Fact]
+    public void SetsAreTheSameOnlyWithTheSameParts()
+    {
+        var a = VisualSet.WithMod(VisualSet.WithMod(null, Mod("belly", "Large")), Mod("glow"));
+        Assert.True(a!.SameAs(VisualSet.WithMod(VisualSet.WithMod(null, Mod("belly", "Large")), Mod("glow"))));
+        Assert.False(a.SameAs(VisualSet.WithMod(null, Mod("belly", "Large"))));
+        Assert.False(a.SameAs(VisualSet.WithMod(VisualSet.WithMod(null, Mod("belly", "Small")), Mod("glow"))));
+    }
+
+    [Fact]
+    public void AChoiceSavedBeforeSetsIsASetOfOne()
+    {
+        var old = System.Text.Json.JsonSerializer.Deserialize<TierVisual>("{\"Kind\":1,\"ModDirectory\":\"belly\",\"Name\":\"Belly\",\"Options\":{\"Size\":\"Large\"}}")!;
+        Assert.Equal("模组: Belly (Large)", VisualSet.Describe(old));
+    }
+
+    [Fact]
+    public void ASetSurvivesSavingAndLoading()
+    {
+        var set = VisualSet.WithMod(VisualSet.WithDesign(null, Design("glam")), Mod("belly", "Large"))!;
+        var back = System.Text.Json.JsonSerializer.Deserialize<TierVisual>(System.Text.Json.JsonSerializer.Serialize(set))!;
+        Assert.True(set.SameAs(back));
+    }
+
     private static readonly DateTime T0 = EngineRig.T0;
 
     private static CharacterSave Pregnant()

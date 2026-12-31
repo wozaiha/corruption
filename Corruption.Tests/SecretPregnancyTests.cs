@@ -539,9 +539,12 @@ public class CummyCreampieTests
     }
 
     [Fact]
-    public void APartnerWithoutCorruptionCounts()
+    public void APartnerWithoutCorruptionRequiresOptIn()
     {
         var r = Carrier();
+        r.Engine.CreampieFromCummy(Carol, CreampieAim.Pussy, r.Now);
+        Assert.False(PregnancyBook.IsPregnant(r.Save.Pregnancy));
+        r.Save.Pregnancy.AllowUntaggedBreeders = true;
         r.Engine.CreampieFromCummy(Carol, CreampieAim.Pussy, r.Now);
         Assert.Equal(Carol.Key, r.Save.Pregnancy.FatherKey);
     }

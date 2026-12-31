@@ -57,15 +57,33 @@ public static class ContactAim
         return readings;
     }
 
-    /// The opening the shaft has gone into, the nearest when several qualify, or null.
-    public static Entry? Find(ShotAim.BoneLookup giver, ShotAim.BoneLookup receiver, IEnumerable<string> openings)
+    // Use a small hysteresis only between front and rear, never for the mouth.
+    public const float TieDistance = .005f;
+
+    public static Entry? Choose(IReadOnlyList<Reading> readings, string? previous = null, bool requireClear = false)
     {
         Entry? best = null;
-        foreach (var reading in Readings(giver, receiver, openings))
-            if (reading.IsInside && (best is null || reading.Distance < best.Value.Distance))
-                best = new Entry(reading.Opening, reading.Depth, reading.Distance);
+        foreach (var r in readings)
+        {
+            if (!r.IsInside) continue;
+            if (best is null || r.Distance < best.Value.Distance) best = new(r.Opening, r.Depth, r.Distance);
+        }
+        if (best is not { } hit || hit.Opening == Mouth) return best;
+        foreach (var other in readings)
+        {
+            if (other.Opening == hit.Opening || other.Opening == Mouth || other.Depth < MinDepth
+                || other.Distance > ShotAim.InsideRadius || other.Angle is not <= MaxAngleDegrees + 5) continue;
+            if (other.Distance + .01f < hit.Distance) return new(other.Opening, other.Depth, other.Distance);
+            if (MathF.Abs(other.Distance - hit.Distance) > TieDistance) continue;
+            if (requireClear) return null;
+            if (other.Opening == previous && other.IsInside) return new(other.Opening, other.Depth, other.Distance);
+        }
         return best;
     }
+
+    /// The opening the shaft has gone into, the nearest when several qualify, or null.
+    public static Entry? Find(ShotAim.BoneLookup giver, ShotAim.BoneLookup receiver, IEnumerable<string> openings, string? previous = null)
+        => Choose(Readings(giver, receiver, openings), previous);
 
     /// What a giver can enter on this receiver, by the creampie rules plus the mouth. Empty for a giver without a penis.
     /// With an anatomy left at Not set, the bones have to look like a shown penis: many bodies carry hidden ones.
@@ -78,7 +96,7 @@ public static class ContactAim
 
     /// Contact between the local character and their partner, whichever way round. Readable is false when no contact could
     /// be seen at all, because neither body has what it takes to enter or the other has nothing to enter by its bones.
-    public static (Contact? Contact, bool Readable) Between(ShotAim.BoneLookup own, Anatomy ownAnatomy, ShotAim.BoneLookup theirs, Anatomy theirAnatomy, SlappyTargets? targets = null)
+    public static (Contact? Contact, bool Readable) Between(ShotAim.BoneLookup own, Anatomy ownAnatomy, ShotAim.BoneLookup theirs, Anatomy theirAnatomy, SlappyTargets? targets = null, Contact? previous = null)
     {
         var out1 = Openings(theirAnatomy, ownAnatomy, own);
         var out2 = Openings(ownAnatomy, theirAnatomy, theirs);
@@ -88,8 +106,8 @@ public static class ContactAim
         var linked = targets is { HasOpening: true };
         var preferred1 = linked ? targets!.Filter(true, out1) : out1;
         var preferred2 = linked ? targets!.Filter(false, out2) : out2;
-        var entering = Find(own, theirs, preferred1);
-        var entered = Find(theirs, own, preferred2);
+        var entering = Find(own, theirs, preferred1, previous is { Entering: true } a1 ? a1.Opening : null);
+        var entered = Find(theirs, own, preferred2, previous is { Entering: false } a2 ? a2.Opening : null);
         // Both directions get a chance at an exact match before either borrows a measurement.
         if (linked && entering is null && entered is null)
         {

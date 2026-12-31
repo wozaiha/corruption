@@ -43,7 +43,7 @@ public sealed partial class MainWindow
             Section(FontAwesomeIcon.Tint, "射精次数", Theme.VioletSoft,
                 (Stat(GoalKind.LayersReceived).ToString(), "承受次数"),
                 (Stat(GoalKind.Climaxes).ToString(), "给予次数"),
-                (engine.LayersWorn.ToString(), "当前覆盖层数"));
+                engine.SlappyOnly ? (engine.SlappyFluidStatus, "Slappy 体液状态") : (engine.LayersWorn.ToString(), "当前覆盖层数"));
             DrawLayeredNow();
 
             Section(FontAwesomeIcon.Eye, "旁观", Theme.Violet,

@@ -22,7 +22,7 @@ public sealed class TierVisualService : IDisposable
     private TierVisual? appliedTier;
     private TierVisual? appliedPregnancy;
     private readonly List<(Guid Collection, string Mod)> appliedMods = [];
-    private (Guid Collection, string Mod)? pendingBellyRemoval;
+    private readonly HashSet<(Guid Collection, string Mod)> pendingBellyRemoval = [];
     private bool appliedDesign;
     private bool superseded;
     private DateTime ownApplyUntil = DateTime.MinValue;
@@ -42,10 +42,10 @@ public sealed class TierVisualService : IDisposable
     }
 
     /// What's on the character from Corruption, for the Settings page.
-    public bool PregnancyApplied => appliedPregnancy != null || pendingBellyRemoval.HasValue;
+    public bool PregnancyApplied => appliedPregnancy != null || pendingBellyRemoval.Count > 0;
     public TierVisual? Applied => appliedPregnancy ?? appliedTier;
 
-    public string AppliedText => string.Join("、", new[] { appliedTier, appliedPregnancy }.OfType<TierVisual>().Select(v => v.Name));
+    public string AppliedText => string.Join("、", new[] { appliedTier, appliedPregnancy }.OfType<TierVisual>().Select(VisualSet.Describe));
 
     /// Something else changed the character after Corruption's design, so it won't be reverted.
     public bool Superseded => superseded;
@@ -65,12 +65,12 @@ public sealed class TierVisualService : IDisposable
         if (pregnancy?.Kind == VisualKind.BoneBelly) pregnancy = null;
         if (tier?.Kind == VisualKind.BoneBelly) tier = null;
         var same = Same(tier, appliedTier) && Same(pregnancy, appliedPregnancy);
-        if ((same && !pendingBellyRemoval.HasValue) || now < nextTry) return;
+        if ((same && pendingBellyRemoval.Count == 0) || now < nextTry) return;
 
         RemoveApplied();
-        if (pendingBellyRemoval.HasValue)
+        if (pendingBellyRemoval.Count > 0)
         {
-            Problem = "孕肚模组移除失败，已暂停切换，稍后重试。";
+            Problem = "外观模组移除失败，已暂停切换，稍后重试。";
             nextTry = now + RetryInterval;
             return;
         }
@@ -78,7 +78,12 @@ public sealed class TierVisualService : IDisposable
         var ok = true;
         if (tier is not null) ok &= Apply(tier, now, ref appliedTier);
         if (pregnancy is not null) ok &= Apply(pregnancy, now, ref appliedPregnancy);
-        if (!ok) nextTry = now + RetryInterval;
+        if (!ok)
+        {
+            RemoveApplied();
+            nextTry = now + RetryInterval;
+        }
+        else if (appliedMods.Count > 0) penumbra.TryRedrawPlayer();
     }
 
     private static bool Same(TierVisual? wanted, TierVisual? applied)
@@ -92,16 +97,9 @@ public sealed class TierVisualService : IDisposable
             if (!superseded) glamourer.Revert();
             else Plugin.Log.Information("Tier visual: left the Glamourer design alone, since something else changed the character after it.");
         }
-        var redraw = appliedMods.Count > 0;
-        if (pendingBellyRemoval is { } pending && penumbra.TryRemoveTemporary(pending.Collection, pending.Mod))
-        {
-            pendingBellyRemoval = null;
-            redraw = true;
-        }
-        foreach (var (collection, mod) in appliedMods)
-            if (!penumbra.TryRemoveTemporary(collection, mod)
-                && appliedPregnancy is { Kind: VisualKind.Penumbra } previous && previous.ModDirectory == mod)
-                pendingBellyRemoval = (collection, mod);
+        var redraw = appliedMods.Count > 0 || pendingBellyRemoval.Count > 0;
+        foreach (var item in appliedMods) pendingBellyRemoval.Add(item);
+        pendingBellyRemoval.RemoveWhere(item => penumbra.TryRemoveTemporary(item.Collection, item.Mod));
         if (redraw) penumbra.TryRedrawPlayer();
 
         appliedMods.Clear();
@@ -112,6 +110,14 @@ public sealed class TierVisualService : IDisposable
     }
 
     private bool Apply(TierVisual visual, DateTime now, ref TierVisual? slot)
+    {
+        foreach (var part in VisualSet.Parts(visual))
+            if (!ApplyPart(part, now)) return false;
+        slot = visual;
+        return true;
+    }
+
+    private bool ApplyPart(TierVisual visual, DateTime now)
     {
         if (visual.Kind == VisualKind.Glamourer)
         {
@@ -127,7 +133,6 @@ public sealed class TierVisualService : IDisposable
                 return false;
             }
             appliedDesign = true;
-            slot = visual;
             return true;
         }
 
@@ -141,9 +146,7 @@ public sealed class TierVisualService : IDisposable
             Problem = $"Penumbra 无法应用「{visual.Name}」，该模组可能已移除。";
             return false;
         }
-        penumbra.TryRedrawPlayer();
         appliedMods.Add((collection, visual.ModDirectory));
-        slot = visual;
         return true;
     }
 }

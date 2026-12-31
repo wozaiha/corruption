@@ -66,8 +66,18 @@ public sealed class CummyBridge : IDisposable
     /// (hole, active, seconds left, cause, source name, source world): a creampie on the wearer started, restarted or ended.
     public event Action<string, bool, int, string, string, string>? CreampieChanged;
 
-    public CummyBridge()
+    private bool enabled;
+
+    public void SetEnabled(bool value)
     {
+        if (enabled == value) return;
+        enabled = value;
+        Refresh();
+    }
+
+    public CummyBridge(bool enabled)
+    {
+        this.enabled = enabled;
         client = new CummyIpc(Plugin.PluginInterface);
         client.Ready += OnReady;
         client.Disposing += OnDisposing;
@@ -104,6 +114,7 @@ public sealed class CummyBridge : IDisposable
     /// Cummy is going away: nothing from it holds until it's ready again.
     private void OnDisposing()
     {
+        LayerCount = 0;
         IsAvailable = false;
         version = 0;
         Clear();
@@ -143,6 +154,12 @@ public sealed class CummyBridge : IDisposable
 
     private void Refresh()
     {
+        if (!enabled)
+        {
+            OnDisposing();
+            Status = "已选择 Slappy";
+            return;
+        }
         version = client.ApiVersion();
         IsAvailable = version >= MinimumApiVersion;
         Status = version == 0 ? "未安装，或版本过旧，不支持插件接口"

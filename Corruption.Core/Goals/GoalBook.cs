@@ -95,8 +95,7 @@ public static class GoalCatalog
     /// Licking needs Cummy's plugin API 5.
     private static bool HasCummyV5(CharacterSave s) => s.HadCummyV5;
 
-    /// Creampies need Cummy's plugin API 6.
-    private static bool HasCummyV6(CharacterSave s) => s.HadCummyV6;
+    private static bool CanReceiveCreampies(CharacterSave s) => s.HadCummyV6 || s.HadSlappy;
 
     /// Contact needs bodies with IVCS bones on both sides. Having had some shows this character can.
     private static bool HadContact(CharacterSave s) => Stat(s, GoalKind.ContactSeconds) > 0;
@@ -123,7 +122,7 @@ public static class GoalCatalog
         new("d_solo_climax", "单人高潮", GoalKind.SoloClimaxes, 1, 75, HadSolo),
         new("d_solo15", "单人场景累计 15 分钟", GoalKind.SoloSeconds, 15 * 60, 50, HadSolo),
         new("d_lick", "为伴侣舔净", GoalKind.Licks, 1, 75, HasCummyV5),
-        new("d_creampie", "被内射一次", GoalKind.Creampies, 1, 75, HasCummyV6),
+        new("d_creampie", "被内射一次", GoalKind.Creampies, 1, 75, CanReceiveCreampies),
         new("d_contact10", "双方插入互动累计 10 分钟", GoalKind.ContactSeconds, 10 * 60, 75, HadContact),
         new("d_mouth5", "口交累计 5 分钟", GoalKind.MouthSeconds, 5 * 60, 75, HadContact),
     ];
@@ -145,7 +144,7 @@ public static class GoalCatalog
         new("w_solo_climax", "单人高潮 5 次", GoalKind.SoloClimaxes, 5, 450, HadSolo),
         new("w_solo120", "单人场景累计 2 小时", GoalKind.SoloSeconds, 120 * 60, 500, HadSolo),
         new("w_lick", "为伴侣舔净 5 次", GoalKind.Licks, 5, 450, HasCummyV5),
-        new("w_creampie", "被内射 5 次", GoalKind.Creampies, 5, 450, HasCummyV6),
+        new("w_creampie", "被内射 5 次", GoalKind.Creampies, 5, 450, CanReceiveCreampies),
         new("w_contact60", "双方插入互动累计 1 小时", GoalKind.ContactSeconds, 60 * 60, 500, HadContact),
         new("w_fast20", "以每分钟 60 次的节奏持续 20 分钟", GoalKind.FastSeconds, 20 * 60, 450, HadContact),
     ];

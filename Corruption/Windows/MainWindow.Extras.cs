@@ -242,7 +242,7 @@ public sealed partial class MainWindow
                 scene.SaveProgress();
             }
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("其他插件可以指定玩家使你受孕、让伴侣高潮时总是阴道内射、改变你的兴奋度（每个插件每次最多 25 点，每分钟最多 60 点），或按 /corr climax 的规则触发高潮。怀孕设置、物品和 Cummy 屏蔽仍然生效。");
+                ImGui.SetTooltip("其他插件可以指定玩家使你受孕、让伴侣高潮时总是阴道内射、改变你的兴奋度（每个插件每次最多 25 点，每分钟最多 60 点），或按 /corr climax 的规则触发高潮。怀孕设置、物品和当前联动的部位限制仍然生效。");
 
             if (engine.ForcesCreampies)
                 ImGui.TextColored(Theme.Warning, $"已启用必定内射，来源：{string.Join(", ", engine.CreampieForcers)}。你在场景中高潮时会在伴侣阴道内射，可能导致受孕。");
@@ -274,7 +274,7 @@ public sealed partial class MainWindow
                 settings.RemoveVisualWhilePaused = paused;
                 settings.Save();
             }
-            Theme.MutedWrapped("无论是否安装 Corruption，与你同步的玩家都能看到这些外观变化。");
+            Theme.MutedWrapped("每个阶段可组合一个设计和多个模组，再点一次即可取消。与你同步的玩家也能看到这些变化。");
 
             var visuals = bridges.Visuals;
             if (visuals.Problem is { } problem) ImGui.TextColored(Theme.Warning, problem);
@@ -289,7 +289,7 @@ public sealed partial class MainWindow
                 slot.Store.TryGetValue(slot.Key, out var choice);
                 ImGui.TextColored(slot.Color, slot.Label);
                 ImGui.SameLine(150 * Scale);
-                Theme.MutedWrapped(choice is null ? "无" : $"{(choice.Kind == VisualKind.Glamourer ? "设计" : "模组")}: {choice.Name}{OptionsText(choice)}");
+                Theme.MutedWrapped(VisualSet.Describe(choice));
             }
             if (save.Pregnancy.Enabled && save.Pregnancy.CanCarry)
                 Theme.MutedWrapped("孕期外观会在对应孕期覆盖当前阶段外观，取代怀孕设置中的孕肚，分娩后移除。");
@@ -317,10 +317,6 @@ public sealed partial class MainWindow
         });
     }
 
-    private static string OptionsText(TierVisual visual)
-        => visual.Options.Count == 0 ? "" : $" ({string.Join(", ", visual.Options.Values)})";
-
-    /// Somewhere a visual can be chosen: a tier, or a trimester.
     private sealed record VisualSlot(Dictionary<string, TierVisual> Store, string Key, string Label, Vector4 Color);
 
     private static List<VisualSlot> VisualSlots(CharacterSave save)
@@ -353,9 +349,9 @@ public sealed partial class MainWindow
         foreach (var design in bridges.Glamourer.Designs())
         {
             if (filter.Length > 0 && !design.Path.Contains(filter, StringComparison.OrdinalIgnoreCase)) continue;
-            var selected = current is { Kind: VisualKind.Glamourer } && current.DesignId == design.Id;
+            var selected = VisualSet.Design(current)?.DesignId == design.Id;
             if (ImGui.Selectable($"{design.Path}##{design.Id}", selected))
-                SetVisual(slot, new TierVisual { Kind = VisualKind.Glamourer, DesignId = design.Id, Name = design.Name });
+                SetVisual(slot, VisualSet.WithDesign(current, selected ? null : new TierVisual { Kind = VisualKind.Glamourer, DesignId = design.Id, Name = design.Name }));
         }
         ImGui.EndListBox();
     }
@@ -376,19 +372,31 @@ public sealed partial class MainWindow
         slot.Store.TryGetValue(slot.Key, out var current);
         ImGui.SetNextItemWidth(220 * Scale);
         ImGui.InputTextWithHint("##modFilter", "搜索模组", ref filter, 64);
+        var mods = VisualSet.Mods(current);
         if (ImGui.BeginListBox("##mods", new Vector2(-1, 140 * Scale)))
         {
             foreach (var (directory, name) in modList.OrderBy(m => m.Value, StringComparer.OrdinalIgnoreCase))
             {
                 if (filter.Length > 0 && !name.Contains(filter, StringComparison.OrdinalIgnoreCase)) continue;
-                var selected = current is { Kind: VisualKind.Penumbra } && current.ModDirectory == directory;
+                var selected = mods.Any(mod => mod.ModDirectory == directory);
                 if (ImGui.Selectable($"{name}##{directory}", selected))
-                    SetVisual(slot, new TierVisual { Kind = VisualKind.Penumbra, ModDirectory = directory, Name = name });
+                    SetVisual(slot, selected ? VisualSet.WithoutMod(current, directory)
+                        : VisualSet.WithMod(current, new TierVisual { Kind = VisualKind.Penumbra, ModDirectory = directory, Name = name }));
             }
             ImGui.EndListBox();
         }
 
-        if (current is not { Kind: VisualKind.Penumbra } chosen || penumbra.TryGetGroups(chosen.ModDirectory) is not { } groups) return;
+        foreach (var chosen in mods)
+        {
+            ImGui.PushID(chosen.ModDirectory);
+            if (ImGui.CollapsingHeader(chosen.Name)) DrawModOptions(slot, current!, chosen);
+            ImGui.PopID();
+        }
+    }
+
+    private void DrawModOptions(VisualSlot slot, TierVisual current, TierVisual chosen)
+    {
+        if (penumbra.TryGetGroups(chosen.ModDirectory) is not { } groups) return;
         if (groups.Count == 0) Theme.MutedText("此模组没有选项，直接启用即可。");
         foreach (var (group, options) in groups)
         {
@@ -398,27 +406,20 @@ public sealed partial class MainWindow
             if (!ImGui.BeginCombo(group, picked ?? "（保持现状）")) continue;
             if (ImGui.Selectable("（保持现状）", picked is null))
             {
-                var copy = Copy(chosen);
+                var copy = VisualSet.Alone(chosen);
                 copy.Options.Remove(group);
-                SetVisual(slot, copy);
+                SetVisual(slot, VisualSet.WithMod(current, copy));
             }
             foreach (var option in options)
             {
                 if (!ImGui.Selectable(option, option == picked)) continue;
-                var copy = Copy(chosen);
+                var copy = VisualSet.Alone(chosen);
                 copy.Options[group] = option;
-                SetVisual(slot, copy);
+                SetVisual(slot, VisualSet.WithMod(current, copy));
             }
             ImGui.EndCombo();
         }
     }
-
-    /// A new object, so the service sees the choice change and applies it again.
-    private static TierVisual Copy(TierVisual visual) => new()
-    {
-        Kind = visual.Kind, DesignId = visual.DesignId, ModDirectory = visual.ModDirectory, Name = visual.Name,
-        Options = new Dictionary<string, string>(visual.Options),
-    };
 
     private static readonly string[] AnatomyNames = ["未设置", "阴茎", "阴道", "两者都有"];
 
@@ -426,29 +427,28 @@ public sealed partial class MainWindow
     {
         Theme.CardBox("cummy", () =>
         {
-            Theme.Heading(FontAwesomeIcon.Tint, "Cummy");
-            var layer = settings.LayerOnPartnerClimax;
-            if (ImGui.Checkbox("伴侣高潮时为我添加覆盖效果", ref layer))
+            Theme.Heading(FontAwesomeIcon.Tint, "高潮效果与联动");
+            var integration = settings.UseCummy ? 1 : 0;
+            if (Theme.Choice("integration", ["Slappy", "Cummy"], ref integration))
             {
-                settings.LayerOnPartnerClimax = layer;
+                settings.UseCummy = integration == 1;
                 settings.Save();
             }
-            Theme.MutedWrapped("伴侣高潮生效时，本机 Cummy 会为离对方生殖器最近的身体部位添加覆盖效果。无需配对，已屏蔽的部位会跳过。怀孕功能需要开启此项。使用 Cummy API 5 时，高潮后还可为伴侣舔净。");
-            var choose = settings.ChooseClimaxLanding;
-            if (ImGui.Checkbox("选择高潮落点", ref choose))
+            if (!settings.UseCummy)
             {
-                settings.ChooseClimaxLanding = choose;
-                settings.Save();
+                Theme.MutedWrapped("只使用 Slappy。体表或体内有体液时，场景经验增加 9%。不叠加 Cummy 层数。");
+                if (!scene.SlappyAvailable) ImGui.TextColored(Theme.Warning, "Slappy 尚未连接，无法判定内射。");
+                var start = settings.StartSlappyLinks;
+                var front = settings.TakePussyCreampies;
+                var rear = settings.TakeAssCreampies;
+                var pick = settings.ChooseClimaxLanding;
+                if (ImGui.Checkbox("在双人动作中自动发起 DPS", ref start)) { settings.StartSlappyLinks = start; settings.Save(); }
+                Theme.MutedWrapped("攻方连续 2 秒确认部位后请求连接，遵循搭档的 Slappy 权限。手动连接优先。");
+                if (ImGui.Checkbox("允许前穴内射", ref front)) { settings.TakePussyCreampies = front; settings.Save(); }
+                if (ImGui.Checkbox("允许后穴内射", ref rear)) { settings.TakeAssCreampies = rear; settings.Save(); }
+                if (ImGui.Checkbox("选择体内落点", ref pick)) { settings.ChooseClimaxLanding = pick; settings.Save(); }
             }
-            Theme.MutedWrapped("高潮后有 10 秒选择伴侣身上或体内的落点。由对方的 Cummy 应用，仍遵守对方的屏蔽设置。未选择或对方版本较旧时，按双方身体位置决定。");
-            var self = settings.LayerSelfWhenAlone;
-            if (ImGui.Checkbox("单人高潮时为自己添加覆盖效果", ref self))
-            {
-                settings.LayerSelfWhenAlone = self;
-                settings.Save();
-            }
-            Theme.MutedWrapped("单人场景高潮时，效果落在自己身上。有阴道时落在下身，否则落在最靠近生殖器的部位，通常是手。");
-            if (!cummy.CanLayerSelf) ImGui.TextColored(Theme.Warning, cummy.Status);
+            else DrawCummyOptions();
 
             ImGuiHelpers.ScaledDummy(2f);
             ImGui.AlignTextToFramePadding();
@@ -458,6 +458,32 @@ public sealed partial class MainWindow
             if (Theme.Choice("anatomy", AnatomyNames, ref anatomy)) engine.SetAnatomy((Anatomy)anatomy);
             Theme.MutedWrapped("高潮时，对方客户端将按此设置确定起点。选择两者时采用阴茎，未设置时根据模型骨骼推断。");
         });
+    }
+
+    private void DrawCummyOptions()
+    {
+        var layer = settings.LayerOnPartnerClimax;
+        if (ImGui.Checkbox("伴侣高潮时为我添加覆盖效果", ref layer))
+        {
+            settings.LayerOnPartnerClimax = layer;
+            settings.Save();
+        }
+        Theme.MutedWrapped("伴侣高潮生效时，本机 Cummy 会为离对方生殖器最近的身体部位添加覆盖效果。无需配对，已屏蔽的部位会跳过。怀孕功能需要开启此项。使用 Cummy API 5 时，高潮后还可为伴侣舔净。");
+        var choose = settings.ChooseClimaxLanding;
+        if (ImGui.Checkbox("选择高潮落点", ref choose))
+        {
+            settings.ChooseClimaxLanding = choose;
+            settings.Save();
+        }
+        Theme.MutedWrapped("高潮后有 10 秒选择伴侣身上或体内的落点。由对方的 Cummy 应用，仍遵守对方的屏蔽设置。未选择或对方版本较旧时，按双方身体位置决定。");
+        var self = settings.LayerSelfWhenAlone;
+        if (ImGui.Checkbox("单人高潮时为自己添加覆盖效果", ref self))
+        {
+            settings.LayerSelfWhenAlone = self;
+            settings.Save();
+        }
+        Theme.MutedWrapped("单人场景高潮时，效果落在自己身上。有阴道时落在下身，否则落在最靠近生殖器的部位，通常是手。");
+        if (!cummy.CanLayerSelf) ImGui.TextColored(Theme.Warning, cummy.Status);
     }
 
     private void DrawToys()
@@ -636,7 +662,8 @@ public sealed partial class MainWindow
         }
         scene.DebugExtra = extra;
         var bondList = string.Join(", ", engine.Bonds.Entries.Select(b => $"{b.Key}{(b.Formed ? $"（等级 {b.Level}）" : "（已申请）")}"));
-        Theme.MutedText($"羁绊：{(bondList.Length == 0 ? "无" : bondList)}；覆盖 {engine.LayersWorn} 层");
+        var fluid = engine.SlappyOnly ? engine.SlappyFluidStatus : $"覆盖 {engine.LayersWorn} 层";
+        Theme.MutedText($"羁绊：{(bondList.Length == 0 ? "无" : bondList)}　{fluid}");
 
         var breeds = scene.DebugBody is { CanBreed: true };
         if (ImGui.Checkbox("模拟玩家可使人受孕", ref breeds))

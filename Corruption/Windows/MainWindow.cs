@@ -90,11 +90,23 @@ public sealed partial class MainWindow : Window
 
     private static float Scale => ImGuiHelpers.GlobalScale;
 
+    private bool helpDrawn;
+    public override void PostDraw()
+    {
+        if (!helpDrawn)
+        {
+            using var content = Theme.Content();
+            HelpLinks.Draw();
+        }
+        helpDrawn = false;
+    }
+
     public override void Draw()
     {
         using var content = Theme.Content();
         fileDialog.Draw();
         HelpLinks.Draw();
+        helpDrawn = true;
         if (scene.Engine is not { } engine)
         {
             Theme.MutedText("请先登录角色。");
@@ -162,7 +174,8 @@ public sealed partial class MainWindow : Window
     [
         ("Penumbra", penumbra.IsAvailable, true, penumbra.IsAvailable ? "已连接" : "不可用。检测动作需要此插件。"),
         ("SimpleHeels", heels.IsAvailable, true, heels.IsAvailable ? "已连接" : "不可用。查找其他玩家需要此插件。"),
-        ("Cummy", cummy.IsAvailable, false, cummy.Status),
+        settings.UseCummy ? ("Cummy", cummy.IsAvailable, false, cummy.Status)
+            : ("Slappy", scene.SlappyAvailable, false, scene.SlappyAvailable ? "已连接" : "未连接或已关闭"),
         ("Glamourer", bridges.Glamourer.IsAvailable, false, bridges.Glamourer.IsAvailable ? "已连接，用于阶段外观" : "未安装，仅阶段外观需要。"),
         ("Moodles", bridges.Moodles.IsAvailable, false, bridges.Moodles.IsAvailable ? "已连接，用于状态显示" : "未安装，仅状态显示需要。"),
         ("名牌", plateRenderer.IsAvailable, false, plateRenderer.IsAvailable ? "名牌叠加层运行中" : "叠加层启动失败，本次登录已停用。"),

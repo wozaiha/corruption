@@ -271,7 +271,7 @@ public sealed partial class MainWindow
         {
             null => "无",
             { Kind: VisualKind.BoneBelly } => "骨骼孕腹（试用）",
-            _ => $"{(choice.Kind == VisualKind.Glamourer ? "设计" : "模组")}：{choice.Name}{OptionsText(choice)}",
+            _ => VisualSet.Describe(choice),
         });
         Theme.MutedWrapped("确认怀孕后启用，分娩时移除。孕肚只能选一种。启用阶段外观后，对应孕期的外观会优先替换孕肚。");
         ImGui.PushID("belly");
@@ -283,7 +283,7 @@ public sealed partial class MainWindow
             else if (bellyKind == 0 && choice != null) SetVisual(slot, null);
         }
         if (bellyKind is 1 or 2 && (choice == null || bellyKind != (int)choice.Kind + 1))
-            Theme.MutedWrapped("选定具体设计或模组后替换当前孕肚。");
+            Theme.MutedWrapped("可组合一个设计和多个模组。选择骨骼孕腹会替换整组外观。");
         if (bellyKind == 1) DrawDesignPicker(slot, ref bellyFilter);
         else if (bellyKind == 2) DrawModPicker(slot, ref bellyFilter);
         else if (bellyKind == 3)
@@ -357,11 +357,19 @@ public sealed partial class MainWindow
                     scene.SaveProgress();
                 }
                 if (ImGui.IsItemDeactivatedAfterEdit()) scene.SaveProgress();
-                Theme.MutedWrapped($"×1 为默认值：排卵日受孕率最高为 {CycleClock.PhaseOf(5).ConceptionChance:P0}。仅阴道内射可受孕，每次单独判定（场景高潮或 Cummy 菜单直接发送，每种方式每分钟最多一次）。需要 Cummy API 6，开启“伴侣高潮时为我添加覆盖效果”，并在 Cummy 允许“Creampie: pussy”。体外或肛内射精不会受孕。");
-                if (!cummy.HasV6)
-                    ImGui.TextColored(Theme.Warning, cummy.IsAvailable
-                        ? "Cummy 版本过旧，不支持内射。请更新后再尝试受孕。"
-                        : "未连接 Cummy。请安装并更新后再尝试受孕。");
+                var untagged = p.AllowUntaggedBreeders;
+                var anal = p.AnalCanConceive;
+                if (ImGui.Checkbox("允许没有 Corr 标签的搭档使我受孕", ref untagged))
+                {
+                    p.AllowUntaggedBreeders = untagged;
+                    scene.SaveProgress();
+                }
+                if (ImGui.Checkbox("允许后穴受孕（与前穴同概率）", ref anal))
+                {
+                    p.AnalCanConceive = anal;
+                    scene.SaveProgress();
+                }
+                Theme.MutedWrapped($"×1 为默认值，排卵日受孕率最高为 {CycleClock.PhaseOf(5).ConceptionChance:P0}。Slappy 需允许对应部位。Cummy 需 API 6 并开启伴侣高潮覆盖效果。标签同步中断也可能被视为无标签。");
                 DrawBellyPicker(p);
             }
             // Breeding can change any time. Carrying is locked during a confirmed pregnancy, since turning it off would
