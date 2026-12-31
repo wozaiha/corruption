@@ -88,6 +88,7 @@ public interface IEngineHost
 
     /// Asks for a save now, rather than waiting for the periodic flush.
     void SaveProgress();
+    void SlappyPush();
 }
 
 /// A nearby player whose Corruption tag this client can read: distance, and the looping pose this client can see on

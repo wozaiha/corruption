@@ -253,6 +253,8 @@ public class FakeHost : IEngineHost
 
     public void Celebrate(GoalReward reward) => Celebrated.Add(reward);
 
+    public int Pushes;
+    public void SlappyPush() => Pushes++;
     public void SaveProgress() => Saves++;
 
     public PresenceTag? LastTag => Tags.Count > 0 ? PresenceTag.Parse(Tags[^1]) : null;
@@ -337,6 +339,7 @@ public sealed class EngineRig
     public readonly FakeHost Host = new();
     public readonly SceneEngine Engine;
     public ActEntry Act = new() { ModDirectory = "m", Option = "o", EmoteMode = 50 };
+    public int? SlappyHeart;
     public PeerRecord? Performer;
     public int Watchers;
     public DateTime Now = T0;
@@ -391,7 +394,7 @@ public sealed class EngineRig
             // Move a little, as a player would.
             var position = new Vector3((Now - T0).Minutes % 2, 0, 0);
             Engine.Sample(Now, new SceneSample(Playing ? Act : null, Playing ? Act.Pose : null, position,
-                (BobVisible ? [new VisiblePlayer(Bob, Distance, BobSeenPose, BobTag, BobExtra, BobBody, BobTitle, BobPersona, BobSignal, BobLanding, BobBonds, Kin: BobKin, Bump: BobBump, Rub: BobRub)] : new List<VisiblePlayer>()).Concat(Others).ToList(), Watchers, LayersWorn, SelfKey, null, Stages, Blocked, PartSizes, Creampies, Exclusion, Contact, Performer: Performer));
+                (BobVisible ? [new VisiblePlayer(Bob, Distance, BobSeenPose, BobTag, BobExtra, BobBody, BobTitle, BobPersona, BobSignal, BobLanding, BobBonds, Kin: BobKin, Bump: BobBump, Rub: BobRub)] : new List<VisiblePlayer>()).Concat(Others).ToList(), Watchers, LayersWorn, SelfKey, null, Stages, Blocked, PartSizes, Creampies, Exclusion, Contact, SlappyHeart: SlappyHeart, Performer: Performer));
             Now = Now.AddSeconds(1);
         }
     }

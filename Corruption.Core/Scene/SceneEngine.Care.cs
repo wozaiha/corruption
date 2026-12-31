@@ -70,6 +70,7 @@ public sealed partial class SceneEngine
             case Labour.PushResult.Already: return "本次已用力，请等待下一次宫缩。";
         }
         Nurture.Add(p, Nurture.Push);
+        if (p.ShowPush && CanShowPush) host.SlappyPush();
         var needed = PushesNeeded;
         if (p.LabourPushes >= needed)
         {
@@ -250,6 +251,15 @@ public sealed partial class SceneEngine
         sessionRubs++;
         Nurture.Add(p, Nurture.Rub);
         host.Notify($"{player.Player.Name} 抚摸了你的孕腹。");
+        host.SaveProgress();
+    }
+
+    public bool CanShowPush => SlappyInUse && !save.Hidden && !IsExcluded && save.Anatomy != Anatomy.Penis;
+
+    public void SetShowPush(bool on)
+    {
+        if (save.Pregnancy.ShowPush == on) return;
+        save.Pregnancy.ShowPush = on;
         host.SaveProgress();
     }
 

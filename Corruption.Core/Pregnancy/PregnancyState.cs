@@ -36,6 +36,8 @@ public sealed class PregnancyState
     /// Whether a birth comes with labour. Off, the baby is simply born when it's due, as before labour existed.
     public bool LabourEnabled { get; set; } = true;
 
+    public bool ShowPush { get; set; } = true;
+
     /// Labour. Seconds left is null when not in labour, and counts only time logged in.
     public double? LabourSecondsLeft { get; set; }
     public double LabourSeconds { get; set; }

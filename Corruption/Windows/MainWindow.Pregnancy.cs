@@ -227,6 +227,13 @@ public sealed partial class MainWindow
     /// Pregnancy runs on real days, so this moves it along. Everything here changes the real save.
     private void DrawPregnancyDebug(SceneEngine engine)
     {
+        var canTest = engine.CanShowPush && scene.SlappyAvailable && !scene.Sandbox && !Plugin.ClientState.IsGPosing;
+        ImGui.BeginDisabled(!canTest);
+        if (ImGui.SmallButton("测试 Slappy 用力特效")) scene.SlappyPush();
+        ImGui.EndDisabled();
+        Theme.MutedWrapped(canTest
+            ? "直接播放一次，其他 Slappy 玩家可见。无需怀孕或开启特效，不计入分娩进度。"
+            : "需要启用 Slappy 模式并配置前穴。隐藏、沙盒和 GPose 中无法测试。");
         if (ImGui.TreeNode("家庭编辑"))
         {
             DrawFamilyEditor(engine);
@@ -462,6 +469,14 @@ public sealed partial class MainWindow
                 var labour = p.LabourEnabled;
                 if (ImGui.Checkbox("互动分娩", ref labour)) engine.SetLabour(labour);
                 Theme.MutedWrapped($"到期后在主页、HUD 或用 /corr labour 开始。每 {Labour.Every} 秒宫缩一次，后 {Labour.Open} 秒可点击用力或输入 /corr push，每次照护 +{Nurture.Push}。独自需 {Labour.Pushes} 次，{Labour.ReachYalms} 星码内有玩家陪伴时需 {Labour.PushesWithCompany} 次。陪伴照护 +{Nurture.Companion}，父亲或羁绊伴侣共 +{Nurture.CloseCompanion}。在线 {balance.LabourSeconds / 60:0.#} 分钟后自动完成，离线暂停。关闭后到期自动分娩，进行中的分娩会立即完成。");
+                if (!settings.UseCummy)
+                {
+                    ImGui.BeginDisabled(!p.LabourEnabled);
+                    var showPush = p.ShowPush;
+                    if (ImGui.Checkbox("用力时播放 Slappy 特效", ref showPush)) engine.SetShowPush(showPush);
+                    ImGui.EndDisabled();
+                    Theme.MutedWrapped("每次有效用力时触发 Squirt，其他 Slappy 玩家可见。需在 Slappy 配置前穴并开启 Cum。");
+                }
                 var permission = Math.Max(0, Array.IndexOf(RubPermissionValues, p.RubbedBy));
                 ImGui.SetNextItemWidth(150 * Scale);
                 if (ImGui.Combo("允许谁抚摸孕腹", ref permission, RubPermissions, RubPermissions.Length))

@@ -276,6 +276,60 @@ public class LabourTests
         Assert.Equal(1, r.Save.Pregnancy.Births);
     }
     [Fact]
+    public void ACountedPushStrainsThroughSlappy()
+    {
+        var r = InLabour(bobClose: false);
+        r.Engine.SlappyOnly = true;
+        r.SlappyHeart = 0;
+        r.Run(1);
+        Assert.NotNull(r.Engine.Push(r.Now));
+        Assert.Equal(0, r.Host.Pushes);
+        r.Run(5);
+        Assert.Null(r.Engine.Push(r.Now));
+        Assert.Equal(1, r.Host.Pushes);
+        // Not a second time in the same contraction, and not with the setting off.
+        Assert.NotNull(r.Engine.Push(r.Now));
+        Assert.Equal(1, r.Host.Pushes);
+        r.Engine.SetShowPush(false);
+        r.Run(12);
+        Assert.Null(r.Engine.Push(r.Now));
+        Assert.Equal(1, r.Host.Pushes);
+    }
+
+    [Fact]
+    public void NoStrainWithCummyOrWithoutAPussy()
+    {
+        var cummy = InLabour(bobClose: false);
+        cummy.Run(6);
+        Assert.Null(cummy.Engine.Push(cummy.Now));
+        Assert.Equal(0, cummy.Host.Pushes);
+
+        var penis = InLabour(bobClose: false);
+        penis.Engine.SlappyOnly = true;
+        penis.SlappyHeart = 0;
+        penis.Save.Anatomy = Anatomy.Penis;
+        penis.Run(6);
+        Assert.Null(penis.Engine.Push(penis.Now));
+        Assert.Equal(0, penis.Host.Pushes);
+    }
+
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(false, null)]
+    public void HiddenOrMissingSlappyStillCountsThePush(bool hidden, int? heart)
+    {
+        var r = InLabour(bobClose: false);
+        r.Engine.SlappyOnly = true;
+        r.SlappyHeart = heart;
+        r.Save.Hidden = hidden;
+        r.Run(6);
+        Assert.Null(r.Engine.Push(r.Now));
+        Assert.Equal(0, r.Host.Pushes);
+        Assert.Equal(1, r.Save.Pregnancy.LabourPushes);
+        Assert.Equal(Nurture.Push, r.Save.Pregnancy.Nurture);
+    }
+
+    [Fact]
     public void TimeAwayDoesNotCountDown()
     {
         var r = InLabour(bobClose: false);
