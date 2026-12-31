@@ -157,7 +157,7 @@ public sealed class CummyBridge : IDisposable
         if (!enabled)
         {
             OnDisposing();
-            Status = "已选择 Slappy";
+            Status = "自动使用 Slappy，Cummy 待机";
             return;
         }
         version = client.ApiVersion();

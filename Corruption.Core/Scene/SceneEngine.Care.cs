@@ -254,7 +254,7 @@ public sealed partial class SceneEngine
         host.SaveProgress();
     }
 
-    public bool CanShowPush => CanPlaySlappy && !save.Hidden && !IsExcluded && save.Anatomy != Anatomy.Penis;
+    public bool CanShowPush => SlappyInUse && !save.Hidden && !IsExcluded && save.Anatomy != Anatomy.Penis;
 
     public void SetShowPush(bool on)
     {

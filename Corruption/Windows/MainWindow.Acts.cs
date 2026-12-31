@@ -18,7 +18,7 @@ public sealed partial class MainWindow
 
     private void DrawActs()
     {
-        if (settings.UseSlappy) Theme.CardBox("slappyDps", () =>
+        if (scene.UseSlappy) Theme.CardBox("slappyDps", () =>
         {
             Theme.Icon(FontAwesomeIcon.Link, Theme.Pink);
             ImGui.SameLine();

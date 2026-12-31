@@ -93,7 +93,7 @@ public sealed partial class MainWindow
         {
             Next();
             Theme.Pill(trait.Name, Theme.PinkSoft);
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"{trait.UpsideFor(!settings.UseCummy)}。{trait.Downside}。");
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"{trait.UpsideFor(!scene.UseCummy)}。{trait.Downside}。");
         }
         if (engine.HasChemistryWith(player))
         {

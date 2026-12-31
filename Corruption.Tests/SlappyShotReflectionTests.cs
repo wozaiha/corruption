@@ -21,13 +21,57 @@ internal sealed class Climaxes
     internal void Add(nint actor, bool inside) => otherClimaxes.Add(new(actor, inside));
 }
 
-internal sealed class ClimaxHearts(Climaxes climaxes)
+internal sealed class KeptFluid
 {
-    internal void Touch() => GC.KeepAlive(climaxes);
+    internal event Action<double>? BeforeDraw;
+    internal void Frame() => BeforeDraw?.Invoke(0);
+}
+
+internal sealed class KeptFluidSync
+{
+    public uint Territory = 1;
+    public int Blobs = 2;
+    public int Strands = 3;
+    private bool keptSyncStale;
+    private object? keptSyncMine;
+    internal void Attach(KeptFluid fluid) => fluid.BeforeDraw += Frame;
+    internal void Invalidate() => keptSyncStale = true;
+    private void Frame(double _)
+    {
+        if (!keptSyncStale && keptSyncMine == null) keptSyncMine = this;
+    }
+}
+
+internal sealed class ClimaxHearts(Climaxes climaxes, KeptFluid? fluid = null)
+{
+    internal void Touch() { GC.KeepAlive(climaxes); GC.KeepAlive(fluid); }
 }
 
 public class SlappyShotReflectionTests
 {
+    [Fact]
+    public void CoverageRequiresCurrentLocalSnapshot()
+    {
+        var fluid = new KeptFluid();
+        var target = new SlashCommands(new(new()), new(new(), fluid)).Handler.Target;
+        Assert.Null(SlappyShotReflection.ReadCoverage(target, 1));
+        var sync = new KeptFluidSync();
+        sync.Attach(fluid);
+        Assert.Null(SlappyShotReflection.ReadCoverage(target, 1));
+        fluid.Frame();
+        Assert.Equal(14, SlappyShotReflection.ReadCoverage(target, 1)?.Score);
+        Assert.Null(SlappyShotReflection.ReadCoverage(target, 2));
+        sync.Strands = 61;
+        Assert.Null(SlappyShotReflection.ReadCoverage(target, 1));
+        sync.Strands = 0;
+        sync.Blobs = -1;
+        Assert.Null(SlappyShotReflection.ReadCoverage(target, 1));
+        sync.Blobs = 0;
+        Assert.Equal(0, SlappyShotReflection.ReadCoverage(target, 1)?.Score);
+        sync.Invalidate();
+        Assert.Null(SlappyShotReflection.ReadCoverage(target, 1));
+    }
+
     [Fact]
     public void FirstReadAndReloadBaselineThenOnlyNewRecordsAreReported()
     {

@@ -75,7 +75,7 @@ public sealed partial class MainWindow
         var s = engine.Save;
         var now = DateTime.UtcNow;
         Theme.MutedWrapped($"经验 ×{ItemBook.TickXpFactor(s, now)} · 兴奋度 ×{ItemBook.ArousalFactor(s, now)} · 受孕 ×{ItemBook.ConceptionFactor(s, now)} · 不应期 ×{ItemBook.RefractoryFactor(s, now)}");
-        var fluid = settings.UseCummy ? $"体液 {engine.LayersWorn} 层" : engine.SlappyFluidStatus;
+        var fluid = scene.UseCummy ? $"体液 {engine.LayersWorn} 层" : engine.SlappyFluidStatus;
         Theme.MutedText($"当前旁观 {engine.Status.Watchers} 人 · {fluid} · 内射 {engine.DrippingHoles.Count} 处");
         if (scene.Sandbox)
         {
@@ -163,7 +163,7 @@ public sealed partial class MainWindow
             ImGui.EndCombo();
         }
         title = titles[selectedTitle];
-        Theme.MutedWrapped($"{TitleCatalog.HowTo(title, !settings.UseCummy)}  {title.EffectFor(!settings.UseCummy)}");
+        Theme.MutedWrapped($"{TitleCatalog.HowTo(title, !scene.UseCummy)}  {title.EffectFor(!scene.UseCummy)}");
         var unlocked = TitleBook.IsUnlocked(s, title.Id);
         if (ImGui.SmallButton(unlocked ? "收回" : "解锁"))
         {

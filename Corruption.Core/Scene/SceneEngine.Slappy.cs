@@ -18,7 +18,7 @@ public readonly record struct SlappyFluidBonus(double Surface, double Front, dou
 {
     public double Factor => 1 + (Legacy ?? Math.Min(Cap, Surface + Front + Rear));
 
-    public static SlappyFluidBonus Calculate(bool marked, SlappyLevels levels, Balance balance, Modifiers mods)
+    public static SlappyFluidBonus Calculate(bool marked, SlappyLevels levels, Balance balance, Modifiers mods, SkinCoverage? coverage = null)
     {
         var perLayer = mods.MarkedPerLayer ?? balance.XpPerLayerWorn;
         var baseLayers = mods.HoleStages ?? CreampieRules.HoleStages;
@@ -29,7 +29,7 @@ public readonly record struct SlappyFluidBonus(double Surface, double Front, dou
             double units = amount < 50 ? 50 * Math.Max(0, amount - 1d) / 49 : amount;
             return (baseLayers + Math.Min(3, units / step)) * perLayer;
         }
-        return new(marked ? 3 * perLayer : 0, Inside(levels.Front.Amount, 50), Inside(levels.Rear.Amount, 100),
+        return new(marked ? (coverage?.Tier ?? 3) * perLayer : 0, Inside(levels.Front.Amount, 50), Inside(levels.Rear.Amount, 100),
             (mods.MarkedCap ?? balance.MarkedFactorCap) - 1);
     }
 }
@@ -68,35 +68,56 @@ public sealed partial class SceneEngine
 {
     private const int Filled = 8;
     public bool SlappyOnly { get; set; }
-    // In dual mode Heart/Fill must never enter the fluid reward or conception path.
-    public bool SlappyEffectsOnly { get; set; }
-    private bool CanPlaySlappy => SlappyInUse || SlappyEffectsOnly;
+    private FluidSource? currentSource;
+    public void SelectFluidSource(FluidSource source)
+    {
+        if (currentSource == source) return;
+        currentSource = source;
+        // Basic mode retains Corr's own landing checks without sending anything to Cummy.
+        SlappyOnly = source != FluidSource.Cummy;
+        pendingShot = null;
+        wasMarked = null;
+        slappyFill.Clear();
+        ResetFill("切换来源，重新采样");
+        SlappyEventStatus = "暂无事件";
+        climaxCounts.Clear();
+        picker.Reset();
+        landingWait.Clear();
+    }
+
     public bool TakePussyCreampies { get; set; } = true;
     public bool TakeAssCreampies { get; set; } = true;
     private readonly SlappyFill slappyFill = new();
     private int? slappyHeart;
     private SlappyLevels? levels;
     private bool SlappyInUse => SlappyOnly && (slappyHeart.HasValue || levels.HasValue);
-    public bool IsMarked => (slappyHeart & 4) is > 0;
+    public SkinCoverage? Coverage { get; private set; }
+    public bool IsMarked => Coverage is { } surface ? surface.Score > 0 : (slappyHeart & 4) is > 0;
     public bool IsFilled => levels?.Any ?? ((slappyHeart & Filled) is > 0);
     public bool SlappyMarked => IsMarked || IsFilled;
     public SlappyFluidBonus FluidBonus { get; private set; }
 
+    private string SurfaceLabel => Coverage?.Label ?? "体表覆盖";
     public string SlappyFluidStatus => !SlappyInUse ? "未读取" : (IsMarked, IsFilled) switch
     {
-        (true, true) => "体表覆盖和体内填充",
-        (true, false) => "体表覆盖",
+        (true, true) => SurfaceLabel + "和体内填充",
+        (true, false) => SurfaceLabel,
         (false, true) => "体内填充",
-        _ => "无覆盖或填充",
+        _ => Coverage?.Label ?? "无覆盖或填充",
     };
 
-    private void ObserveHeart(DateTime now, int? heart, SlappyLevels? sample)
+    private void ObserveHeart(DateTime now, int? heart, SlappyLevels? sample, SkinCoverage? coverage = null)
     {
         slappyHeart = SlappyOnly ? heart : null;
         levels = SlappyOnly && sample is { Valid: true } ? sample : null;
+        Coverage = SlappyInUse ? coverage : null;
         FluidBonus = levels is { } current
-            ? SlappyFluidBonus.Calculate(IsMarked, current, balance, ModifierBook.For(save))
-            : new(0, 0, 0, 0.09, SlappyMarked ? 0.09 : 0);
+            ? SlappyFluidBonus.Calculate(IsMarked, current, balance, ModifierBook.For(save), Coverage)
+            : Coverage.HasValue
+                ? SlappyFluidBonus.Calculate(IsMarked, default, balance, ModifierBook.For(save), Coverage)
+                : new(0, 0, 0, 0.09, SlappyMarked ? 0.09 : 0);
+        if (levels == null && Coverage.HasValue && IsFilled && FluidBonus.Surface < .09)
+            FluidBonus = new(0, 0, 0, .09, .09);
         if (SlappyInUse)
         {
             slappyFill.Update(now, IsFilled, levels);
@@ -112,7 +133,7 @@ public sealed partial class SceneEngine
 
     private bool? wasMarked;
 
-    /// Slappy only says whether there is fluid on the character, never where, how much or whose. Going from clean to
+    /// Surface counts do not identify the source. Going from clean to
     /// marked in a scene with a partner is being painted by them, unless it follows the character's own climax and no
     /// climax of the partner's. A second load while still marked changes nothing, so it isn't seen.
     private void NotePainted(DateTime now)

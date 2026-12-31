@@ -79,7 +79,7 @@ public sealed class Plugin : IDalamudPlugin
         var acts = new ActsService(penumbra, new ModScanner(emotes), configDirectory);
         var detector = new ActDetector(penumbra, acts, emotes);
         heels = new SimpleHeelsIpc();
-        cummy = new CummyBridge(settings.UseCummy);
+        cummy = new CummyBridge(false);
         bridges = new BridgeHub(settings, penumbra);
         var plates = new PlateLabels();
         plateRenderer = new PlateRenderer(settings, plates);

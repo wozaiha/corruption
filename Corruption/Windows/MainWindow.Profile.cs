@@ -188,7 +188,7 @@ public sealed partial class MainWindow
         if (TitleBook.Equipped(save) is { IsCosmetic: false } title && factors.Title <= 1)
         {
             Theme.NextPill(title.Name, Theme.Warning);
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip(title.EffectFor(!settings.UseCummy));
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip(title.EffectFor(!scene.UseCummy));
         }
         if (status.Partner is { } partner && engine.HasChemistryWith(partner))
         {
@@ -315,7 +315,7 @@ public sealed partial class MainWindow
             Theme.Pill(trait.Name, active ? Theme.PinkSoft : Theme.Faint);
             ImGui.SameLine();
             ImGui.AlignTextToFramePadding();
-            Theme.MutedWrapped(active ? $"{trait.UpsideFor(!settings.UseCummy)}。{trait.Downside}。"
+            Theme.MutedWrapped(active ? $"{trait.UpsideFor(!scene.UseCummy)}。{trait.Downside}。"
                 : trait.Role == ItemRole.Carry ? "需要可怀孕角色，请在设置中开启。"
                 : "需要可使人受孕角色，请在设置中开启。");
         }

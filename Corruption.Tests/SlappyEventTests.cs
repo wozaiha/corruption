@@ -20,6 +20,21 @@ public sealed class SlappyEventTests
     }
 
     [Fact]
+    public void SwitchingSourcesDiscardsPendingShotAndRebasesFillAndPartnerCount()
+    {
+        r.Engine.SelectFluidSource(FluidSource.Slappy);
+        for (int i = 0; i <= 11; i++) Sample(i);
+        Sample(12, 150);
+        Assert.Equal(1, Count("PartnerClimaxes"));
+        Assert.Equal(0, Count("Creampies"));
+        r.Engine.SelectFluidSource(FluidSource.Cummy);
+        r.Engine.SelectFluidSource(FluidSource.Slappy);
+        for (int i = 13; i <= 20; i++) Sample(i, 200, corr: 1);
+        Assert.Equal(1, Count("PartnerClimaxes"));
+        Assert.Equal(0, Count("Creampies"));
+    }
+
+    [Fact]
     public void CorrOnlyFallsBackToBonesWhenSlappyIsMissing()
     {
         r.Engine.SlappyOnly = true;

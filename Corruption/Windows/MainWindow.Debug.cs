@@ -346,7 +346,7 @@ public sealed partial class MainWindow
                 ImGui.EndCombo();
             }
             if (selected is null) continue;
-            Theme.MutedWrapped($"{selected.UpsideFor(!settings.UseCummy)}。{selected.Downside}。");
+            Theme.MutedWrapped($"{selected.UpsideFor(!scene.UseCummy)}。{selected.Downside}。");
             if (!PersonaBook.IsActive(save, selected))
                 ImGui.TextColored(Theme.Warning, selected.Role == ItemRole.Carry ? "需开启可怀孕角色" : "需开启可使人受孕角色");
         }
@@ -378,7 +378,8 @@ public sealed partial class MainWindow
         var links = scene.DebugSlappyLinks;
         var dps = scene.DebugSlappyPartner;
         var counting = engine.CountingSlappyDps;
-        var result = !settings.UseSlappy ? "当前使用 Cummy" : !acts.File.CountSlappyDps ? "DPS 计数关闭"
+        Theme.MutedWrapped("自动联动 · " + scene.IntegrationStatus);
+        var result = !scene.UseSlappy ? scene.IntegrationName : !acts.File.CountSlappyDps ? "DPS 计数关闭"
             : links is null ? "无 DPS 连接"
             : dps is null ? "未匹配搭档"
             : counting ? engine.IsSolo ? "单人 DPS · 50%" : dps.Value.PositiveSpeed ? "双人 DPS · 100%" : "双人 DPS · 50%"
@@ -386,7 +387,7 @@ public sealed partial class MainWindow
             : dps is { Partner: null, PositiveSpeed: false } ? "单人速度无效或为零"
             : SceneCheck.Describe(engine.Status.Failure);
         Theme.Pill(result, counting ? Theme.Good : Theme.Warning);
-        Theme.NextPill(settings.UseSlappy && settings.SlappyCumOnClimax ? "高潮联动开启" : "高潮联动关闭", Theme.VioletSoft);
+        Theme.NextPill(scene.UseSlappy && settings.SlappyCumOnClimax ? "高潮联动开启" : "高潮联动关闭", Theme.VioletSoft);
         var retryReason = engine.Retrying switch
         {
             SignalLoss.EmptyPairs => "Live.Pairs 为空",
@@ -400,8 +401,11 @@ public sealed partial class MainWindow
         Theme.MutedWrapped(scene.DebugSlappyStatus);
         var ipc = scene.DebugSlappyIpc;
         Theme.MutedWrapped(ipc.Report);
+        var surface = engine.Coverage is { } skin
+            ? $"体表快照（只读反射）　液滴 {skin.Blobs} ＋ 液丝 {skin.Strands} × 4 ＝ {skin.Score} · {skin.Label}"
+            : "体表快照不可用，回退到 Heart.State";
         if (ImGui.SmallButton("复制 SLP 诊断"))
-            ImGui.SetClipboardText($"{scene.DebugSlappyStatus}\n{retry}\n{ipc.Report}\n最近连接变化\n{ipc.History}");
+            ImGui.SetClipboardText($"{scene.IntegrationStatus}\n{surface}\n{scene.DebugSlappyStatus}\n{retry}\n{ipc.Report}\n最近连接变化\n{ipc.History}");
         ImGui.SameLine();
         if (ImGui.TreeNode("最近连接变化"))
         {
@@ -411,18 +415,15 @@ public sealed partial class MainWindow
         DrawSlappyLinks(showMatch: true);
         if (dps?.Partner is { } peer)
             Theme.MutedWrapped($"DPS 匹配　{peer.Player.Key}　" + (dps.Value.Untagged ? "无 Corr 标签" : $"等级 {peer.Tag.Level}"));
-        Theme.MutedWrapped("自动 DPS　" + (!settings.UseSlappy || !settings.StartSlappyLinks ? "关闭" : scene.AutoLinkStatus));
-        if (engine.SlappyOnly)
+        Theme.MutedWrapped("自动 DPS　" + (!scene.UseSlappy || !settings.StartSlappyLinks ? "关闭" : scene.AutoLinkStatus));
+        if (scene.UseSlappy)
         {
             Theme.MutedWrapped($"SLP 射精事件（只读反射）　{scene.DebugShotStatus}");
             Theme.MutedWrapped($"填充检测　{engine.SlappyFillStatus}");
             Theme.MutedWrapped($"上次判定　{engine.SlappyEventStatus}");
-        }
-        if (settings.Integration == 2) Theme.MutedWrapped($"双联动 · Cummy {engine.LayersWorn} 层，体液加成 +{engine.Status.Factors.Marked - 1:0.##%}。Slappy 不参与体液结算。");
-        if (engine.SlappyOnly)
-        {
+            Theme.MutedWrapped(surface);
             Theme.MutedWrapped($"体液状态　{engine.SlappyFluidStatus}　经验加成 +{engine.FluidBonus.Factor - 1:0.##%}");
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip("体表读取 Heart.State 的标志值 4。体内优先按 Heart.Fill 各部位余量判断，排出中仍有余量就算填充。缺少有效读数时回退到 Heart.State 的标志值 8。兼容模式最多 +9%。");
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("体表覆盖值 1 / 10 / 25 / 50 / 100 分别对应 3% / 6% / 9% / 12% / 15%。体内优先按 Heart.Fill 各部位余量判断，排出中仍有余量就算填充。缺少有效读数时回退到 Heart.State 的标志值 8。旧版只有标记时固定 +9%。");
             if (engine.SlappyMarked) Theme.MutedWrapped(FluidDetails(engine.FluidBonus));
         }
 

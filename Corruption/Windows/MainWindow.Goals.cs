@@ -97,13 +97,13 @@ public sealed partial class MainWindow
         if (earned) ImGui.TextColored(Theme.PinkSoft, achievement.Name);
         else ImGui.TextUnformatted(achievement.Name);
         ImGui.SameLine();
-        Theme.MutedWrapped(achievement.TextFor(!settings.UseCummy));
+        Theme.MutedWrapped(achievement.TextFor(!scene.UseCummy));
         if (TitleCatalog.Find(achievement.Id) is { } title)
         {
             ImGui.SameLine();
             Theme.Icon(FontAwesomeIcon.Crown, earned ? new System.Numerics.Vector4(PlateComposer.TitleColor(title), 1f) : Theme.Faint);
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip($"解锁称号「{title.Name}」：{(title.IsCosmetic ? "仅装饰" : title.EffectFor(!settings.UseCummy))}.");
+                ImGui.SetTooltip($"解锁称号「{title.Name}」：{(title.IsCosmetic ? "仅装饰" : title.EffectFor(!scene.UseCummy))}.");
         }
         if (!earned && achievement.Target > 1)
         {

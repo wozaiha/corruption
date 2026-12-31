@@ -122,7 +122,7 @@ public readonly record struct SceneSample(ActEntry? OwnAct, PoseKey? OwnPose, Ve
     IReadOnlyCollection<string>? Blocked = null, IReadOnlyDictionary<string, int>? PartSizes = null,
     IReadOnlyDictionary<string, int>? Creampies = null, Exclusion Exclusion = Exclusion.None,
     ContactState Contact = default, SlappyScene? Slappy = null, SignalLoss Loss = SignalLoss.None, int? SlappyHeart = null,
-    SlappyLevels? Levels = null, PeerRecord? Performer = null, IReadOnlyList<SlappyShot>? Shots = null);
+    SlappyLevels? Levels = null, PeerRecord? Performer = null, IReadOnlyList<SlappyShot>? Shots = null, SkinCoverage? Coverage = null);
 
 public enum SceneState { Idle, Waiting, Earning, Paused }
 
@@ -394,7 +394,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         NoteCreampies();
         ItemBook.Expire(save, now);
 
-        ObserveHeart(now, sample.SlappyHeart ?? sample.Slappy?.Heart, sample.Levels);
+        ObserveHeart(now, sample.SlappyHeart ?? sample.Slappy?.Heart, sample.Levels, sample.Coverage);
         var climaxed = ReadTags(now, sample.Visible);
         LandWaiting(now);
         NoticeFatherhood(sample.SelfKey, sample.Visible);

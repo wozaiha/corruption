@@ -75,6 +75,7 @@ internal sealed class SlappyIpc
         catch (Exception ex) { Plugin.Log.Warning(ex, "Slappy link end failed"); return false; }
     }
 
+    internal bool? Enabled { get; private set; }
     internal bool Available { get; private set; }
     public SignalLoss ReadLoss { get; private set; }
     public int? HeartState { get; private set; }
@@ -129,7 +130,7 @@ internal sealed class SlappyIpc
     public void ResetDiagnostics() => Debug = new();
 #endif
 
-    public SlappyDps? Read(int self, bool detect, bool syncClimax, out float rate, out string status)
+    public SlappyDps? Read(int self, out float rate, out string status)
     {
         Live = null;
         ReadLoss = SignalLoss.None;
@@ -142,37 +143,33 @@ internal sealed class SlappyIpc
         List<(int Giver, int Receiver, int Spot, bool Mine)>? raw = null;
         SlappyDps? links = null;
         float? sampledSpeed = null;
+        Enabled = null;
         Available = false;
         var gate = "IsEnabled";
         try
         {
-            if (!detect && !syncClimax) return null;
-            status = "合影模式下暂停检测";
-            if (Plugin.ClientState.IsGPosing) return null;
             status = "未找到 Slappy 插件";
             if (!enabled.HasFunction) return null;
             status = "Slappy 已关闭";
-            isEnabled = enabled.InvokeFunc();
+            isEnabled = Enabled = enabled.InvokeFunc();
             if (!isEnabled.Value) return null;
+            status = "合影模式下暂停检测";
+            if (Plugin.ClientState.IsGPosing) return null;
             Available = true;
             // Heart.State asks Slappy to update button availability on subsequent frames for 3 seconds.
-            if (syncClimax)
+            // A missing or incompatible optional gate must not interrupt DPS sampling.
+            try { if (heart.HasFunction) HeartState = heart.InvokeFunc(); }
+            catch (Exception ex) { fillStatus = $"Heart.State 异常（{ex.GetType().Name}）　"; }
+            try
             {
-                // A missing or incompatible optional gate must not interrupt DPS sampling.
-                try { if (heart.HasFunction) HeartState = heart.InvokeFunc(); }
-                catch (Exception ex) { fillStatus = $"Heart.State 异常（{ex.GetType().Name}）　"; }
-                try
+                if (!fill.HasFunction) fillStatus += "缺少 Heart.Fill";
+                else
                 {
-                    if (!fill.HasFunction) fillStatus += "缺少 Heart.Fill";
-                    else
-                    {
-                        Levels = new SlappyLevels(fill.InvokeFunc(0), fill.InvokeFunc(1));
-                        if (!Levels.Value.Valid) fillStatus += "储量无效，请检查动态填充";
-                    }
+                    Levels = new SlappyLevels(fill.InvokeFunc(0), fill.InvokeFunc(1));
+                    if (!Levels.Value.Valid) fillStatus += "储量无效，请检查动态填充";
                 }
-                catch (Exception ex) { fillStatus += $"Heart.Fill 异常（{ex.GetType().Name}）"; }
             }
-            if (!detect) return null;
+            catch (Exception ex) { fillStatus += $"Heart.Fill 异常（{ex.GetType().Name}）"; }
             gate = "Dps.IsOn";
             status = "Slappy 已开启，DPS 已关闭";
             isOn = dps.InvokeFunc();

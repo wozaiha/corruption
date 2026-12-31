@@ -551,7 +551,7 @@ public sealed partial class MainWindow
                 settings.Save();
             }
             if (showOthers) Theme.MutedWrapped("优先读取上游 G1，兼容旧版中文 B1。G1 尺寸最高按 150% 显示。");
-            if (settings.UseSlappy)
+            if (scene.UseSlappy)
             {
                 var grab = p.GropeOnMilk;
                 if (ImGui.Checkbox("手动排乳时播放 Slappy 挤压动作", ref grab)) engine.SetGropeOnMilk(grab);
@@ -589,7 +589,7 @@ public sealed partial class MainWindow
                 Theme.MutedWrapped($"泌乳时兴奋增长 ×{Lactation.ArousalWhile}。北京时间 23 点结算时若满量且当日未排乳，胀痛期间改为 ×{Lactation.ArousalAching}，排乳后恢复。关闭会立即结束当前泌乳期。");
                 if (p.LactationEnabled)
                 {
-                    if (settings.UseSlappy)
+                    if (scene.UseSlappy)
                     {
                         var showMilk = p.ShowMilk;
                         if (ImGui.Checkbox("排乳时播放 Slappy 特效", ref showMilk)) engine.SetShowMilk(showMilk);
@@ -620,7 +620,7 @@ public sealed partial class MainWindow
                 var labour = p.LabourEnabled;
                 if (ImGui.Checkbox("互动分娩", ref labour)) engine.SetLabour(labour);
                 Theme.MutedWrapped($"到期后在主页、HUD 或用 /corr labour 开始。每 {Labour.Every} 秒宫缩一次，后 {Labour.Open} 秒可点击用力或输入 /corr push，每次照护 +{Nurture.Push}。独自需 {Labour.Pushes} 次，{Labour.ReachYalms} 星码内有玩家陪伴时需 {Labour.PushesWithCompany} 次。陪伴照护 +{Nurture.Companion}，父亲或羁绊伴侣共 +{Nurture.CloseCompanion}。在线 {balance.LabourSeconds / 60:0.#} 分钟后自动完成，离线暂停。关闭后到期自动分娩，进行中的分娩会立即完成。");
-                if (settings.UseSlappy)
+                if (scene.UseSlappy)
                 {
                     ImGui.BeginDisabled(!p.LabourEnabled);
                     var showPush = p.ShowPush;

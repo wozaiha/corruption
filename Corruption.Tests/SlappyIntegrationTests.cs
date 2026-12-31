@@ -74,29 +74,48 @@ public class SlappyIntegrationTests
         Assert.Equal(1, attempts);
     }
 
+    [Fact]
+    public void MissingSlappyWaitsThreeSecondsButDisablingIsImmediate()
+    {
+        var mode = new SlappyPriority();
+        Assert.False(mode.Observe(Start, null));
+        Assert.True(mode.Observe(Start, true));
+        Assert.True(mode.Observe(Start.AddSeconds(1), null));
+        Assert.True(mode.Observe(Start.AddSeconds(3.99), null));
+        Assert.False(mode.Observe(Start.AddSeconds(4), null));
+        Assert.True(mode.Observe(Start.AddSeconds(5), true));
+        Assert.True(mode.Observe(Start.AddSeconds(6), null));
+        Assert.True(mode.Observe(Start.AddSeconds(7), true));
+        Assert.False(mode.Waiting);
+        Assert.False(mode.Observe(Start.AddSeconds(8), false));
+    }
+
     [Theory]
-    [InlineData(0, 1.0)]
-    [InlineData(5, 1.15)]
-    public void DualModeKeepsDpsAndEffectsButOnlyCountsCummy(int layers, double marked)
+    [InlineData(0, 0, 0)]
+    [InlineData(1, 0, .03)]
+    [InlineData(1, 2, .03)]
+    [InlineData(2, 2, .06)]
+    [InlineData(0, 6, .06)]
+    [InlineData(1, 6, .09)]
+    [InlineData(1, 12, .09)]
+    [InlineData(18, 8, .12)]
+    [InlineData(3, 24, .12)]
+    [InlineData(0, 25, .15)]
+    [InlineData(300, 60, .15)]
+    public void SkinSnapshotTiersRespectTheCombinedCap(int drops, int strands, double bonus)
     {
         var r = new EngineRig();
-        r.Engine.SlappyEffectsOnly = true;
-        var bob = new VisiblePlayer(r.Bob, 1, null, r.BobTag with { Pose = null });
-        var sample = new SceneSample(null, null, default, [bob], LayersWorn: layers,
-            Slappy: new(bob, 1, Heart: 15, Incoming: [(r.Bob, CreampieAim.Pussy)]),
-            Levels: new((100, 300, true), (100, 500, true)));
-        for (int i = 0; i <= 10; i++) r.Engine.Sample(r.Now.AddSeconds(i), sample);
-        Assert.True(r.Engine.CountingSlappyDps);
-        Assert.True(r.Engine.CanShowMilk);
-        Assert.Equal(marked, r.Engine.Status.Factors.Marked, 6);
+        r.Engine.SelectFluidSource(FluidSource.Slappy);
+        var sample = new SceneSample(null, null, default, [], SlappyHeart: 4,
+            Levels: new((100, 300, false), (100, 500, false)), Coverage: new(drops, strands));
+        r.Engine.Sample(r.Now, sample);
+        Assert.Equal(bonus, r.Engine.FluidBonus.Surface, 6);
+        Assert.Equal(1 + Math.Min(.30, .27 + bonus), r.Engine.FluidBonus.Factor, 6);
+        r.Engine.SelectFluidSource(FluidSource.Cummy);
+        r.Engine.Sample(r.Now.AddSeconds(1), sample with { LayersWorn = 5 });
+        Assert.Null(r.Engine.Coverage);
+        Assert.Equal(5, r.Engine.LayersWorn);
         Assert.False(r.Engine.SlappyMarked);
-        Assert.Empty(r.Engine.DrippingHoles);
-        Assert.False(r.Save.HadSlappy);
-        r.Engine.SlappyEffectsOnly = false;
-        r.LayersWorn = layers;
-        r.Run(1);
-        Assert.False(r.Engine.CanShowMilk);
-        Assert.Equal(layers, r.Engine.LayersWorn);
     }
 
     [Theory]

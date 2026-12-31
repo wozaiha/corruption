@@ -85,20 +85,9 @@ public sealed class Settings : IPluginConfiguration
     /// The countdown `/corr together` asks for: 10, 20 or 30 seconds.
     public int FinishSeconds { get; set; } = 20;
 
-    // Bridges: all off until the player turns them on.
+    // The active fluid source is detected at runtime.
 
     public bool SlappyCumOnClimax { get; set; }
-    // Retain the original flag so old configurations keep their settlement source.
-    public bool UseCummy { get; set; }
-    public bool SlappyWithCummy { get; set; }
-    internal bool UseSlappy => !UseCummy || SlappyWithCummy;
-    internal int Integration
-    {
-        get => !UseCummy ? 0 : SlappyWithCummy ? 2 : 1;
-        set { UseCummy = value is 1 or 2; SlappyWithCummy = value == 2; }
-    }
-    internal static readonly string[] Integrations = ["Slappy", "Cummy", "双联动"];
-    internal const string BothHint = "Slappy 负责 DPS 和演出，体液层数、经验加成和受孕判定只读取 Cummy。";
     public bool StartSlappyLinks { get; set; } = true;
     public bool TakePussyCreampies { get; set; } = true;
     public bool TakeAssCreampies { get; set; } = true;

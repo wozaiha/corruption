@@ -62,7 +62,16 @@ public sealed class SceneService : IDisposable, IEngineHost
 #else
     internal bool Sandbox => false;
 #endif
-    internal bool SlappyAvailable => settings.UseSlappy && slappy.Available;
+    private readonly SlappyPriority priority = new();
+    private SkinCoverage? coverage;
+    internal bool UseSlappy => priority.Selected;
+    internal bool UseCummy => !UseSlappy && cummy.IsAvailable;
+    private FluidSource Source => UseSlappy ? FluidSource.Slappy : UseCummy ? FluidSource.Cummy : FluidSource.Basic;
+    internal string IntegrationName => UseSlappy ? "Slappy" : UseCummy ? "Cummy" : "基础模式";
+    internal string IntegrationStatus => priority.Waiting ? "Slappy 暂时失联，等待恢复（3 秒）"
+        : UseSlappy ? "Slappy 已开启，优先使用"
+        : $"{(slappy.Enabled == false ? "Slappy 已关闭" : "Slappy 不可用")}，{(UseCummy ? "使用 Cummy" : "Cummy 不可用，使用基础模式")}";
+    internal bool SlappyAvailable => slappy.Available;
     private ulong contentId;
     private DateTime nextSample = DateTime.MinValue;
     private readonly KeyWatcher keys = new();
@@ -274,7 +283,7 @@ public sealed class SceneService : IDisposable, IEngineHost
             Plugin.TargetManager.Target?.EntityId != preview.Id)) PreviewPeer = null;
 #endif
         if (milkGrab != null && (Environment.TickCount64 >= milkGrabUntil || Engine?.CanGropeOnMilk != true
-            || Sandbox || !settings.UseSlappy || Plugin.ClientState.IsGPosing)) FinishMilkGrab();
+            || Sandbox || !UseSlappy || Plugin.ClientState.IsGPosing)) FinishMilkGrab();
         CheckKeys();
         UpdateFamilyPoses();
         Belly.Update(Engine, settings, ScreenCleared, bridges.Visuals.PregnancyApplied);
@@ -297,7 +306,6 @@ public sealed class SceneService : IDisposable, IEngineHost
         if (now < nextSample) return;
         nextSample = now + SampleInterval;
 
-        cummy.SetEnabled(settings.UseCummy);
         penumbra.Refresh();
         acts.Update();
         UpdateSession(now);
@@ -311,13 +319,12 @@ public sealed class SceneService : IDisposable, IEngineHost
 #if DEBUG
             DebugDetectedAct = act?.DisplayName;
 #endif
-            var labelled = ReadNearby(me, engine, out var slappyPartner, out var loss, out var performer);
+            var labelled = ReadNearby(now, me, engine, out var slappyPartner, out var loss, out var performer);
             engine.Busy = act is not null || slappyPartner is not null || !PoseReader.IsPlain(me)
                 || BusyFlags.Any(flag => Plugin.Condition[flag]);
             Nearby = labelled.Select(l => l.Player).ToList();
             var self = $"{me.Name.TextValue}@{me.HomeWorld.Value.Name.ExtractText()}";
-            engine.SlappyOnly = !settings.UseCummy;
-            engine.SlappyEffectsOnly = settings.UseCummy && SlappyAvailable;
+            engine.SelectFluidSource(Source);
             engine.TakePussyCreampies = settings.TakePussyCreampies;
             engine.TakeAssCreampies = settings.TakeAssCreampies;
             engine.LayerOnPartnerClimax = settings.LayerOnPartnerClimax;
@@ -327,11 +334,11 @@ public sealed class SceneService : IDisposable, IEngineHost
             engine.Sample(now, new SceneSample(act, pose, me.Position, Nearby, 0,
                 cummy.LayerCount, self, detector.Excluded,
                 cummy.HasV5 ? cummy.Stages : null, cummy.HasV5 ? cummy.Blocked : null, cummy.HasV5 ? cummy.PartSizes : null,
-                cummy.HasV6 ? cummy.Creampies : null, PoseReader.ExclusionOf(me), contact.State, acts.File.CountSlappyDps ? slappyPartner : null, loss, slappy.HeartState, slappy.Levels, performer, shots),
+                cummy.HasV6 ? cummy.Creampies : null, PoseReader.ExclusionOf(me), contact.State, acts.File.CountSlappyDps ? slappyPartner : null, loss, slappy.HeartState, slappy.Levels, performer, shots, coverage),
                 partner => CountWatchers(me, partner, engine));
             UpdateBellyTag(Sandbox ? null : engine, now);
             if (engine.CountingSlappyDps) DpsAnimation = detector.DpsAnimation(now);
-            if (!Sandbox && settings.UseSlappy && settings.SlappyCumOnClimax && slappyPartner is { } link && engine.IsVerified
+            if (!Sandbox && UseSlappy && settings.SlappyCumOnClimax && slappyPartner is { } link && engine.IsVerified
                 && (engine.IsSolo ? link.Partner is null : link.Partner is { } target && target.Player.Key == engine.Status.Partner?.Key && !target.Tag.Paused))
             {
                 warmup.TryStart(now, engine.SlappySecondsLeft(now), engine.IsSolo,
@@ -379,12 +386,12 @@ public sealed class SceneService : IDisposable, IEngineHost
     }
 
     /// Cummy's answer to a lick sent from Lick clean.
-    private void OnLickResult(string name, string world, string part, string result) => Engine?.LickAnswered(name, world, result);
+    private void OnLickResult(string name, string world, string part, string result) { if (UseCummy) Engine?.LickAnswered(name, world, result); }
 
     /// A part of the wearer changed. Only a lick or kiss that cleaned it, by someone named, matters to Corruption.
     private void OnPartChanged(string part, int from, int to, string cause, string name, string world)
     {
-        if (!settings.UseCummy || to >= from || name.Length == 0 || cause is not (CummyIpcClient.CummyStrings.CauseLick or CummyIpcClient.CummyStrings.CauseKiss)) return;
+        if (!UseCummy || to >= from || name.Length == 0 || cause is not (CummyIpcClient.CummyStrings.CauseLick or CummyIpcClient.CummyStrings.CauseKiss)) return;
         Engine?.CleanedBy(new PeerRecord { Name = name, World = world }, DateTime.UtcNow);
     }
 
@@ -394,7 +401,7 @@ public sealed class SceneService : IDisposable, IEngineHost
     {
         if (name.Length == 0) return;
         var who = new PeerRecord { Name = name, World = world };
-        if (!settings.UseCummy) return;
+        if (!UseCummy) return;
         if (active && cause == CummyIpcClient.CummyStrings.CauseCreampie) Engine?.CreampieFromCummy(who, hole, DateTime.UtcNow);
         else if (!active && cause == CummyIpcClient.CummyStrings.CauseLick) Engine?.LickedOut(who, DateTime.UtcNow);
     }
@@ -512,7 +519,7 @@ public sealed class SceneService : IDisposable, IEngineHost
     private void UpdateAutoLink(DateTime now, IPlayerCharacter me, SceneEngine engine)
     {
         var peer = engine.AnimationPartner;
-        if (Sandbox || !settings.UseSlappy || !settings.StartSlappyLinks || Plugin.ClientState.IsGPosing
+        if (Sandbox || !UseSlappy || !settings.StartSlappyLinks || Plugin.ClientState.IsGPosing
             || engine.IsPaused || engine.Save.Hidden)
         {
             StopAutoLink();
@@ -550,7 +557,7 @@ public sealed class SceneService : IDisposable, IEngineHost
     public void SlappyGrope(PeerRecord? target)
     {
         var owner = Engine;
-        if (owner?.CanGropeOnMilk != true || Sandbox || !settings.UseSlappy) return;
+        if (owner?.CanGropeOnMilk != true || Sandbox || !UseSlappy) return;
         if (Plugin.Framework.IsInFrameworkUpdateThread) StartMilkGrab(target);
         else Plugin.Framework.RunOnFrameworkThread(() =>
         {
@@ -560,7 +567,7 @@ public sealed class SceneService : IDisposable, IEngineHost
 
     private void StartMilkGrab(PeerRecord? target)
     {
-        if (Sandbox || !settings.UseSlappy || Plugin.ClientState.IsGPosing || Engine?.CanGropeOnMilk != true) return;
+        if (Sandbox || !UseSlappy || Plugin.ClientState.IsGPosing || Engine?.CanGropeOnMilk != true) return;
 
         void Skip(string reason)
         {
@@ -655,14 +662,14 @@ public sealed class SceneService : IDisposable, IEngineHost
     private void OnOwnClimax()
     {
         if (warmup.Consume(DateTime.UtcNow)) return;
-        if (!Sandbox && settings.UseSlappy && settings.SlappyCumOnClimax && !Plugin.ClientState.IsGPosing && Plugin.ObjectTable.LocalPlayer is { } me)
+        if (!Sandbox && UseSlappy && settings.SlappyCumOnClimax && !Plugin.ClientState.IsGPosing && Plugin.ObjectTable.LocalPlayer is { } me)
             slappy.TryPress(me.ObjectIndex, warmup: false, soloSequence: true);
     }
 
     /// Every nearby player with a Corruption tag. Untagged DPS partners are returned separately. Everything that looks at who's
     /// nearby starts here, so nothing further on has to check again. Reading a tag only touches this client's SimpleHeels, so it costs no
     /// traffic. Tags are limited to what's close enough to matter.
-    private List<(uint EntityId, VisiblePlayer Player)> ReadNearby(IPlayerCharacter me, SceneEngine engine,
+    private List<(uint EntityId, VisiblePlayer Player)> ReadNearby(DateTime now, IPlayerCharacter me, SceneEngine engine,
         out SlappyScene? slappyPartner, out SignalLoss loss, out PeerRecord? performer)
     {
         performer = null;
@@ -672,22 +679,26 @@ public sealed class SceneService : IDisposable, IEngineHost
         displayLinks.Clear();
         var linkedPlayers = new List<PeerRecord>();
         var incoming = new List<(PeerRecord Giver, string Hole)>();
-        var useSlappy = settings.UseSlappy;
 #if DEBUG
         DebugSlappyMatches.Clear();
         contact.CompareBones = DebugSlappyRequested;
         DebugSlappyRequested = false;
         var probeStart = System.Diagnostics.Stopwatch.GetTimestamp();
 #endif
-        var links = slappy.Read(me.ObjectIndex, useSlappy, useSlappy, out var speed, out var status);
+        var links = slappy.Read(me.ObjectIndex, out var speed, out var status);
 #if DEBUG
         SlappyMs = System.Diagnostics.Stopwatch.GetElapsedTime(probeStart).TotalMilliseconds;
 #endif
+        var useSlappy = priority.Observe(now, slappy.Enabled);
+        cummy.SetEnabled(!useSlappy);
         shots.Clear();
-        var starts = shotReader.Sample(!settings.UseCummy && slappy.Available && !Plugin.ClientState.IsGPosing
-            && Plugin.CommandManager.Commands.TryGetValue("/slappy", out var command) ? command.Handler.Target : null);
+        var handler = slappy.Available && Plugin.CommandManager.Commands.TryGetValue("/slappy", out var command)
+            ? command.Handler.Target : null;
+        var starts = shotReader.Sample(handler);
+        coverage = SlappyShotReflection.ReadCoverage(handler, Plugin.ClientState.TerritoryType);
         Belly.ObserveSlappy(links?.ReceivingBelly == true, slappy.Available);
-        var dpsLoss = engine.TrackingDps && acts.File.CountSlappyDps ? slappy.ReadLoss : SignalLoss.None;
+        var dpsLoss = !engine.TrackingDps || !acts.File.CountSlappyDps ? SignalLoss.None
+            : priority.Waiting ? SignalLoss.SlappyError : slappy.ReadLoss;
         loss = engine.TrackedPartner is null ? dpsLoss : SignalLoss.None;
         // Display links independently of Corr's tag, range and reward checks.
         if (useSlappy && links is { SelfLinked: true })

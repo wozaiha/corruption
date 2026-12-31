@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Reflection;
+using Corruption.Core;
 
 namespace Corruption.Bridges;
 
@@ -20,6 +21,33 @@ internal sealed class SlappyShotReflection
     {
         foreach (var field in owner.GetType().GetFields(Fields))
             if (field.FieldType.FullName == type) return field.GetValue(owner);
+        return null;
+    }
+
+    // READ-ONLY REFLECTION, c27d43eb CumKeep.cs and CumKeepSync.cs. BeforeDraw links the
+    // skin store to its sync writer. Never invoke the delegate or enumerate live pose-thread pieces.
+    internal static SkinCoverage? ReadCoverage(object? handler, uint territory)
+    {
+        try
+        {
+            if (handler?.GetType().FullName != "GrabbySlappy.SlashCommands" || territory == 0
+                || Capture(handler, "GrabbySlappy.ClimaxHearts") is not { } hearts
+                || Capture(hearts, "GrabbySlappy.KeptFluid") is not { } fluid
+                || fluid.GetType().GetField("BeforeDraw", Fields)?.GetValue(fluid) is not Delegate draw) return null;
+            foreach (var callback in draw.GetInvocationList())
+            {
+                var sync = callback.Target;
+                if (sync?.GetType().FullName != "GrabbySlappy.KeptFluidSync") continue;
+                if (sync.GetType().GetField("keptSyncStale", Fields)?.GetValue(sync) is not false
+                    || sync.GetType().GetField("keptSyncMine", Fields)?.GetValue(sync) is not { } snapshot
+                    || snapshot.GetType().GetField("Territory")?.GetValue(snapshot) is not uint zone || zone != territory
+                    || snapshot.GetType().GetField("Blobs")?.GetValue(snapshot) is not int blobs || blobs is < 0 or > 300
+                    || snapshot.GetType().GetField("Strands")?.GetValue(snapshot) is not int strands || strands is < 0 or > 60)
+                    return null;
+                return new(blobs, strands);
+            }
+        }
+        catch (Exception) { /* A changed private layout must not interrupt Heart.Fill or shot detection. */ }
         return null;
     }
 

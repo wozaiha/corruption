@@ -282,7 +282,7 @@ public sealed partial class MainWindow
             FinishControls.Seconds(settings);
             Theme.MutedWrapped("双方同意后才开始，任何一方都可取消。");
 
-            if (!settings.UseSlappy) return;
+            if (!scene.UseSlappy) return;
             var slappy = settings.SlappyCumOnClimax;
             if (ImGui.Checkbox("自身高潮时同步触发 Slappy 高潮", ref slappy))
             {

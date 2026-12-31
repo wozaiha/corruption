@@ -58,10 +58,11 @@ public sealed partial class MainWindow
             var report = new StringBuilder();
             Check("Penumbra", () => penumbra.TryGetModDirectory() != null);
             Check("SimpleHeels", () => pi.GetIpcSubscriber<(int, int)>("SimpleHeels.ApiVersion").InvokeFunc().Item1 == 2);
-            if (settings.UseCummy) Check("Cummy", () => pi.GetIpcSubscriber<int>("Cummy.ApiVersion").InvokeFunc() > 0, cummy.Status);
+            Check("Cummy", () => pi.GetIpcSubscriber<int>("Cummy.ApiVersion").InvokeFunc() > 0, cummy.Status);
             Check("Glamourer", () => bridges.Glamourer.IsAvailable);
             Check("Moodles", () => bridges.Moodles.IsAvailable);
-            if (settings.UseSlappy) Check("Slappy", () => scene.SlappyAvailable, scene.DebugSlappyStatus, scene.SlappyMs);
+            Check("Slappy", () => scene.SlappyAvailable, scene.DebugSlappyStatus, scene.SlappyMs);
+            report.AppendLine("自动联动 · " + scene.IntegrationStatus);
             pluginSnapshot = report.ToString();
             void Check(string name, Func<bool> probe, string detail = "", double? cost = null)
             {
@@ -76,7 +77,7 @@ public sealed partial class MainWindow
             }
         }
         if (ImGui.SmallButton("复制插件诊断")) ImGui.SetClipboardText(pluginSnapshot);
-        if (BeginLivePanel("##plugins", 7)) ImGui.TextUnformatted(pluginSnapshot);
+        if (BeginLivePanel("##plugins", 8)) ImGui.TextUnformatted(pluginSnapshot);
         ImGui.EndChild();
     }
 
