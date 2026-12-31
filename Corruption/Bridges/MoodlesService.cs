@@ -142,8 +142,9 @@ public sealed class MoodlesService
     {
         var def = MoodleCatalog.All[kind];
         var (title, description) = MoodleCatalog.Text(kind, state);
+        var type = kind == MoodleKind.Lactating && state.Level >= MoodlesPlan.MilkFull ? MoodleType.Special : def.Type;
         return (TupleVersion, MoodleCatalog.Id(kind), icon ?? IconFor(kind), title, description, def.Vfx,
-            state.DurationMs(now), (int)def.Type, 1, 0, 0u, Guid.Empty, 0, applier, "", false);
+            state.DurationMs(now), (int)type, 1, 0, 0u, Guid.Empty, 0, applier, "", false);
     }
 
     private int IconFor(MoodleKind kind)

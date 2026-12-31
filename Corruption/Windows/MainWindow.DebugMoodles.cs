@@ -99,6 +99,11 @@ public sealed partial class MainWindow
             previewIndex = (previewIndex + 1) % choices.Length;
             PreviewMoodle(choices[previewIndex]);
         }
+        if (ImGui.Button("泌乳中")) PreviewMoodle(MoodleKind.Lactating, MoodlesPlan.MilkLactating);
+        ImGui.SameLine();
+        if (ImGui.Button("乳汁充盈")) PreviewMoodle(MoodleKind.Lactating, MoodlesPlan.MilkFull);
+        ImGui.SameLine();
+        if (ImGui.Button("即将分娩")) PreviewMoodle(MoodleKind.InLabour);
         ImGui.EndDisabled();
 
         var kind = choices[previewIndex];

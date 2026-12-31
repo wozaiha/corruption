@@ -230,7 +230,7 @@ public class PregnancyMoodleTests
 
     [Fact]
     public void HiddenShowsNoPregnancy()
-        => Assert.Empty(MoodlesPlan.Plan(Base with { Visible = false, Trimester = 3, Fertile = true }));
+        => Assert.Empty(MoodlesPlan.Plan(Base with { Visible = false, Trimester = 3, Fertile = true, Milk = 2, Labour = true }));
 
     [Theory]
     [InlineData("Bob Smith", "怀着 Bob Smith 的孩子。")]
@@ -246,6 +246,32 @@ public class PregnancyMoodleTests
         var p = new PregnancyState();
         PregnancyBook.Enable(p, true, false, 4, EngineRig.T0);
         return p;
+    }
+
+    [Fact]
+    public void LabourReplacesPregnancyOnlyWhenConfirmed()
+    {
+        var p = Carrier();
+        KnownPregnancy.Conceive(p, EngineRig.T0, "Bob Smith@Balmung");
+        p.LabourSecondsLeft = 30;
+        var plan = MoodlesPlan.Plan(MoodlesPlan.WithPregnancy(Base, p, EngineRig.T0));
+        Assert.Contains(MoodleKind.InLabour, plan.Keys);
+        Assert.DoesNotContain(MoodleKind.Pregnant, plan.Keys);
+        p.ConfirmedUtc = null;
+        Assert.DoesNotContain(MoodleKind.InLabour, MoodlesPlan.Plan(MoodlesPlan.WithPregnancy(Base, p, EngineRig.T0)).Keys);
+    }
+
+    [Fact]
+    public void MilkChangesLevelAndExpires()
+    {
+        var p = Carrier();
+        Lactation.Start(p, EngineRig.T0);
+        var kind = MoodleKind.Lactating;
+        var low = MoodlesPlan.Plan(MoodlesPlan.WithPregnancy(Base, p, EngineRig.T0));
+        var full = MoodlesPlan.Plan(MoodlesPlan.WithPregnancy(Base, p, EngineRig.T0.AddHours(9)));
+        Assert.Equal("泌乳中", MoodleCatalog.Text(kind, new(low[kind])).Title);
+        Assert.Equal("乳汁充盈", MoodleCatalog.Text(kind, new(full[kind])).Title);
+        Assert.DoesNotContain(kind, MoodlesPlan.Plan(MoodlesPlan.WithPregnancy(Base, p, EngineRig.T0.AddDays(7))).Keys);
     }
 
     [Fact]

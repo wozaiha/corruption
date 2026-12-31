@@ -8,7 +8,7 @@ public enum MoodleKind
     Aphrodisiac = 12, NumbingBalm = 13, LustIncense = 14, Perfume = 15, FatigueSalve = 16,
     AfterglowWine = 17, HairTrigger = 18, CumMagnet = 19, StreakCharm = 20, FertilityCharm = 21,
     VirilityTonic = 22, Contraceptive = 23, Toy = 24, VanityMirror = 25, AfterglowCandle = 26,
-    Absolution = 27, Fatigue = 28,
+    Absolution = 27, Fatigue = 28, Lactating = 29, InLabour = 30,
 }
 
 // Compare absolute deadlines, not ticking seconds. Reapplying a timed item extends the same status.
@@ -30,7 +30,7 @@ public readonly record struct MoodleState(int Level, DateTime? UntilUtc = null, 
 public readonly record struct MoodlesInput(bool Visible, double Arousal, int LayersWorn, bool InScene, int Watchers,
     bool WithBondedPartner, bool Refractory, bool Fading,
     bool Fertile = false, int Trimester = 0, bool Craving = false, bool Unsatisfied = false, bool Recovering = false,
-    IReadOnlyCollection<string>? Dripping = null, string? Father = null);
+    IReadOnlyCollection<string>? Dripping = null, string? Father = null, int Milk = 0, bool Labour = false);
 
 public static class MoodlesPlan
 {
@@ -39,6 +39,9 @@ public static class MoodlesPlan
     /// Dripping's levels: which holes drip.
     public const int DrippingPussy = 1;
     public const int DrippingAss = 2;
+
+    public const int MilkLactating = 1;
+    public const int MilkFull = 2;
 
     /// The pregnancy statuses for this state. A secret pregnancy shows only the cycle it started in, so Fertile can still
     /// show and nothing else does.
@@ -55,6 +58,8 @@ public static class MoodlesPlan
             Craving = pregnant && p.Craving is not null && !p.CravingMet,
             Unsatisfied = pregnant && p.Unsatisfied,
             Recovering = stage == PregnancyStage.Recovering,
+            Milk = !Lactation.IsLactating(p, now) ? 0 : Lactation.IsFull(p, now) ? MilkFull : MilkLactating,
+            Labour = pregnant && Labour.IsOn(p),
             Father = pregnant && ApiSnapshots.Split(p.FatherKey).Name.Trim() is { Length: > 0 } name ? name : null,
         };
     }
@@ -78,7 +83,9 @@ public static class MoodlesPlan
         if (input.Refractory) plan[MoodleKind.Refractory] = 1;
         if (input.Fading) plan[MoodleKind.Fading] = 1;
         if (input.Fertile) plan[MoodleKind.Fertile] = 1;
-        if (input.Trimester is >= 1 and <= 3) plan[MoodleKind.Pregnant] = input.Trimester;
+        if (input.Milk > 0) plan[MoodleKind.Lactating] = input.Milk;
+        if (input.Labour) plan[MoodleKind.InLabour] = 1;
+        else if (input.Trimester is >= 1 and <= 3) plan[MoodleKind.Pregnant] = input.Trimester;
         if (input.Craving) plan[MoodleKind.Craving] = 1;
         if (input.Unsatisfied) plan[MoodleKind.Unsatisfied] = 1;
         if (input.Recovering) plan[MoodleKind.Recovering] = 1;

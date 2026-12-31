@@ -38,6 +38,10 @@ public static class MoodleCatalog
                 "欲求不满", "昨天的渴求未能满足，心里仍有些空落落的。"),
             [MoodleKind.Recovering] = new([212626, 214345, 229930], AbdominalRing, MoodleType.Positive,
                 "产后恢复", "分娩过后，身体正在慢慢恢复。"),
+            [MoodleKind.Lactating] = new([215828, 215696], Sparkle, MoodleType.Positive,
+                "泌乳中", "产后仍在分泌乳汁。"),
+            [MoodleKind.InLabour] = new([215101, 212632], AbdominalRing, MoodleType.Special,
+                "即将分娩", "宝宝就要出生了。"),
             [MoodleKind.Dripping] = new([215927, 215828, 215696], AbdominalRing, MoodleType.Special),
 
             [MoodleKind.Aphrodisiac] = new([215268], Heart, MoodleType.Positive, "燥热难耐",
@@ -99,6 +103,7 @@ public static class MoodleCatalog
         {
             MoodleKind.Aroused => ($"性欲高涨 {Roman(state.Level)}", ArousalText(state.Level)),
             MoodleKind.Marked => CumStatusText.Layers(state.Level),
+            MoodleKind.Lactating when state.Level >= MoodlesPlan.MilkFull => ("乳汁充盈", "双乳已经胀满，等待排乳。"),
             MoodleKind.Dripping => CumStatusText.Creampie(state.Level),
             MoodleKind.Pregnant => ($"孕{(state.Level == 1 ? "早" : state.Level == 2 ? "中" : "晚")}期",
                 MoodlesPlan.PregnantDescription(state.Father) + (state.Level switch

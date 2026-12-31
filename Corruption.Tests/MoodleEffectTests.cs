@@ -17,12 +17,14 @@ public class MoodleEffectTests
     public void EveryStatusHasItsOwnIdentityAndExplicitHitEffect()
     {
         var kinds = Enum.GetValues<MoodleKind>();
-        Assert.Equal(29, kinds.Length);
+        Assert.Equal(31, kinds.Length);
         Assert.Equal(kinds.Length, MoodleCatalog.All.Count);
         Assert.Distinct(kinds.Select(MoodleCatalog.Id));
         Assert.Distinct(kinds.Select(k => MoodleCatalog.All[k].Icons[0]));
         Assert.Equal(Guid.Parse("c0aa7105-0000-4c0e-9a11-000000000001"), MoodleCatalog.Id(MoodleKind.Aroused));
         Assert.Equal(Guid.Parse("c0aa7105-0000-4c0e-9a11-00000000000c"), MoodleCatalog.Id(MoodleKind.Dripping));
+        Assert.Equal(Guid.Parse("c0aa7105-0000-4c0e-9a11-00000000000d"), MoodleCatalog.Id(MoodleKind.Aphrodisiac));
+        Assert.Equal(Guid.Parse("c0aa7105-0000-4c0e-9a11-00000000000e"), MoodleCatalog.Id(MoodleKind.NumbingBalm));
         foreach (var kind in kinds)
         {
             var def = MoodleCatalog.All[kind];
