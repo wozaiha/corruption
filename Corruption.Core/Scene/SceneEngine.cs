@@ -122,7 +122,7 @@ public readonly record struct SceneSample(ActEntry? OwnAct, PoseKey? OwnPose, Ve
     IReadOnlyCollection<string>? Blocked = null, IReadOnlyDictionary<string, int>? PartSizes = null,
     IReadOnlyDictionary<string, int>? Creampies = null, Exclusion Exclusion = Exclusion.None,
     ContactState Contact = default, SlappyScene? Slappy = null, SignalLoss Loss = SignalLoss.None, int? SlappyHeart = null,
-    SlappyLevels? Levels = null, PeerRecord? Performer = null);
+    SlappyLevels? Levels = null, PeerRecord? Performer = null, IReadOnlyList<SlappyShot>? Shots = null);
 
 public enum SceneState { Idle, Waiting, Earning, Paused }
 
@@ -338,6 +338,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         {
             ObserveHeart(now, null, null);
             ResetFill("角色不可用");
+            pendingShot = null;
             SampleExcluded(now, sample);
             return;
         }
@@ -557,8 +558,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         SettleSharedMoment(now);
         UpdateAudience(now, sample, holding);
 
-        // Corr counts were processed by ReadTags first. Both sources share the same cooldown.
-        NoteSlappyFill(now, sample.Slappy, partner);
+        ObservePartnerEvents(now, sample, partner, climaxed);
 
         if (dirty && (now - lastSave).TotalSeconds >= balance.SaveIntervalSeconds)
         {
@@ -606,6 +606,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         lickOffer = null;
         picker.Reset();
         landingWait.Clear();
+        pendingShot = null;
         finish.Reset();
         heldClimax = false;
         shared.Reset();
@@ -779,7 +780,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         foreach (var player in visible)
         {
             var count = player.Tag.ClimaxCount;
-            if (climaxCounts.TryGetValue(player.Player.Key, out var last) && count != last && count > 0)
+            if (climaxCounts.TryGetValue(player.Player.Key, out var last) && (SlappyOnly ? count > last : count != last) && count > 0)
             {
                 climaxed.Add(player.Player);
                 if (player.Distance <= balance.SharedMomentYalms) shared.NoteRise(player.Player.Key, now);
@@ -790,7 +791,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         foreach (var player in climaxed)
         {
             partnerClimaxes[player.Key] = now;
-            CreditPartnerClimax(now, player);
+            if (!SlappyOnly) CreditPartnerClimax(now, player);
         }
         return climaxed;
     }
@@ -1543,7 +1544,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
 
     // ── Partner's climax and layers ────────────────────────────────────────────
 
-    private void CreditPartnerClimax(DateTime now, PeerRecord peer, string? slappyHole = null)
+    private void CreditPartnerClimax(DateTime now, PeerRecord peer)
     {
         if (save.Paused) return;
         if (!string.Equals(lastTickPartner, peer.Key, StringComparison.OrdinalIgnoreCase)
@@ -1561,10 +1562,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             lastBondedClimax = now;
             CheckTogether(now, peer);
         }
-        // Inside, the climax is a creampie; it only lands outside when the hole is blocked (or it isn't inside at all).
-        if (slappyHole is null) ExpectLanding(now, peer);
-        else if (SlappyInUse && LandingSpots.CanTake(slappyHole, BodyOf(peer)?.Anatomy ?? Anatomy.NotSet, save.Anatomy))
-            CreampieFor(now, peer, slappyHole, []);
+        if (!SlappyOnly) ExpectLanding(now, peer);
     }
 
     // ── Where climaxes land ────────────────────────────────────────────────────
@@ -1631,7 +1629,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     private void ExpectLanding(DateTime now, PeerRecord peer)
     {
         var body = BodyOf(peer);
-        var hole = body is not null && (SlappyInUse || creampies is not null) ? host.InsideOf(peer, body.Value.Anatomy, save.Anatomy) ?? ForcedHole(body.Value) : null;
+        var hole = body is not null && creampies is not null ? host.InsideOf(peer, body.Value.Anatomy, save.Anatomy) ?? ForcedHole(body.Value) : null;
         var parts = host.AimParts(peer, body?.Anatomy ?? Anatomy.NotSet) is { Count: > 0 } aimed ? aimed : null;
         var count = tags.TryGetValue(peer.Key, out var tag) ? tag.ClimaxCount : 0;
         if (landingWait.Expect(now, peer, count, new Landing(hole, parts, FullBodyDue(now), body)) is { } older) Land(now, older);
@@ -1676,7 +1674,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     {
         if (SlappyOnly)
         {
-            if (!SlappyInUse || !(hole == CreampieAim.Pussy ? TakePussyCreampies : TakeAssCreampies)) return false;
+            if (!(hole == CreampieAim.Pussy ? TakePussyCreampies : TakeAssCreampies)) return false;
             RewardCreampie(now, peer, hole, slappyFill.Creampie(now, hole));
             if (slappyFill.Holes.Count >= 2) save.BothWays = 1;
             return true;
@@ -1699,7 +1697,12 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     {
         Creampied?.Invoke(peer, hole, outcome);
         var mods = ModifierBook.For(save);
-        GiveXp(CreampieRules.Xp * mods.CreampieXp);
+        if (!SlappyOnly || !insideXp.TryGetValue(peer.Key, out var last)
+            || (now - last).TotalSeconds >= balance.PartnerClimaxLimitSeconds)
+        {
+            GiveXp(CreampieRules.Xp * mods.CreampieXp);
+            if (SlappyOnly) insideXp[peer.Key] = now;
+        }
         goals.Record(GoalKind.Creampies);
         save.CreampiePartners.Add(BondHashes.Of(peer.Key));
         if (outcome == "refreshed")
@@ -2218,6 +2221,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         heldClimax = false;
         picker.Reset();
         landingWait.Clear();
+        pendingShot = null;
         Status = Status with { State = SceneState.Paused, Failure = SceneFailure.Paused };
         host.Notify("已暂停场景经验和兴奋度增长。输入 /corr resume 继续。");
         host.SaveProgress();
@@ -2237,6 +2241,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         finish.Reset();
         picker.Reset();
         landingWait.Clear();
+        pendingShot = null;
         heldClimax = false;
         host.Notify(hidden
             ? "已隐藏：其他玩家无法看到你在使用 Corruption，场景也不会产生收益。"

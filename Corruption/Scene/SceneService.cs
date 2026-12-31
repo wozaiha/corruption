@@ -113,6 +113,8 @@ public sealed class SceneService : IDisposable, IEngineHost
     internal BellyRenderer Belly { get; } = new();
 
     private readonly ContactService contact = new();
+    private readonly SlappyShotReflection shotReader = new();
+    private readonly List<SlappyShot> shots = [];
 
     internal string FitStatus => contact.FitStatus;
     /// What labour never starts in the middle of.
@@ -325,7 +327,7 @@ public sealed class SceneService : IDisposable, IEngineHost
             engine.Sample(now, new SceneSample(act, pose, me.Position, Nearby, 0,
                 cummy.LayerCount, self, detector.Excluded,
                 cummy.HasV5 ? cummy.Stages : null, cummy.HasV5 ? cummy.Blocked : null, cummy.HasV5 ? cummy.PartSizes : null,
-                cummy.HasV6 ? cummy.Creampies : null, PoseReader.ExclusionOf(me), contact.State, acts.File.CountSlappyDps ? slappyPartner : null, loss, slappy.HeartState, slappy.Levels, performer),
+                cummy.HasV6 ? cummy.Creampies : null, PoseReader.ExclusionOf(me), contact.State, acts.File.CountSlappyDps ? slappyPartner : null, loss, slappy.HeartState, slappy.Levels, performer, shots),
                 partner => CountWatchers(me, partner, engine));
             UpdateBellyTag(Sandbox ? null : engine, now);
             if (engine.CountingSlappyDps) DpsAnimation = detector.DpsAnimation(now);
@@ -681,6 +683,9 @@ public sealed class SceneService : IDisposable, IEngineHost
 #if DEBUG
         SlappyMs = System.Diagnostics.Stopwatch.GetElapsedTime(probeStart).TotalMilliseconds;
 #endif
+        shots.Clear();
+        var starts = shotReader.Sample(!settings.UseCummy && slappy.Available && !Plugin.ClientState.IsGPosing
+            && Plugin.CommandManager.Commands.TryGetValue("/slappy", out var command) ? command.Handler.Target : null);
         Belly.ObserveSlappy(links?.ReceivingBelly == true, slappy.Available);
         var dpsLoss = engine.TrackingDps && acts.File.CountSlappyDps ? slappy.ReadLoss : SignalLoss.None;
         loss = engine.TrackedPartner is null ? dpsLoss : SignalLoss.None;
@@ -733,6 +738,9 @@ public sealed class SceneService : IDisposable, IEngineHost
             var linked = useSlappy && distance <= balance.SceneRangeYalms && targets != null;
             if ((presence is null && !linked) || PoseReader.ExclusionOf(pc) != Exclusion.None) continue;
             var player = new PeerRecord { Name = pc.Name.TextValue, World = pc.HomeWorld.Value.Name.ExtractText() };
+            if (starts != null && distance <= balance.SceneRangeYalms && presence?.Paused != true
+                && starts.TryGetValue(pc.Address, out var inside))
+                shots.Add(new(player, inside));
             if (targets != null && linked && presence?.Paused != true)
             {
                 linkedPlayers.Add(player);
@@ -1117,6 +1125,7 @@ public sealed class SceneService : IDisposable, IEngineHost
     public string DebugSlappyPress => slappy.LastPress;
     public bool DebugWarmupSent => warmup.Submitted(DateTime.UtcNow);
     public bool DebugSlappyRequested { private get; set; }
+    public string DebugShotStatus => shotReader.Status;
     public string DebugSlappyStatus { get; private set; } = "等待检测";
     public SlappyScene? DebugSlappyPartner { get; private set; }
 

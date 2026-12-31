@@ -412,7 +412,12 @@ public sealed partial class MainWindow
         if (dps?.Partner is { } peer)
             Theme.MutedWrapped($"DPS 匹配　{peer.Player.Key}　" + (dps.Value.Untagged ? "无 Corr 标签" : $"等级 {peer.Tag.Level}"));
         Theme.MutedWrapped("自动 DPS　" + (!settings.UseSlappy || !settings.StartSlappyLinks ? "关闭" : scene.AutoLinkStatus));
-        Theme.MutedWrapped($"SLP 搭档高潮　{engine.SlappyFillStatus}");
+        if (engine.SlappyOnly)
+        {
+            Theme.MutedWrapped($"SLP 射精事件（只读反射）　{scene.DebugShotStatus}");
+            Theme.MutedWrapped($"填充检测　{engine.SlappyFillStatus}");
+            Theme.MutedWrapped($"上次判定　{engine.SlappyEventStatus}");
+        }
         if (settings.Integration == 2) Theme.MutedWrapped($"双联动 · Cummy {engine.LayersWorn} 层，体液加成 +{engine.Status.Factors.Marked - 1:0.##%}。Slappy 不参与体液结算。");
         if (engine.SlappyOnly)
         {

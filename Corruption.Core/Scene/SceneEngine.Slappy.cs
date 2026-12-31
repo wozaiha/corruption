@@ -1,5 +1,7 @@
 namespace Corruption.Core;
 
+public readonly record struct SlappyShot(PeerRecord Giver, bool Inside);
+
 // A disabled or unavailable Heart.Fill returns a default tuple. A valid empty spot still has capacity.
 public readonly record struct SlappyLevels(
     (float Amount, float Capacity, bool Draining) Front,
@@ -133,8 +135,8 @@ public sealed partial class SceneEngine
         dirty = true;
     }
 
-
-    private (string Partner, string Hole, bool PerSpot)? emptyLink;
+    private (string Partner, string Hole, bool PerSpot)? fillLink;
+    private float? lastAmount;
     private int emptySamples;
     private DateTime lastHeartSample;
     public string SlappyFillStatus { get; private set; } = "等待连接";
@@ -142,44 +144,144 @@ public sealed partial class SceneEngine
     private void ResetFill(string reason)
     {
         emptySamples = 0;
-        emptyLink = null;
+        lastAmount = null;
+        fillLink = null;
         SlappyFillStatus = reason;
     }
 
-    // Never carry an empty baseline between global and per-spot readings.
-    private void NoteSlappyFill(DateTime now, SlappyScene? scene, PeerRecord? partner)
+    private readonly Dictionary<string, DateTime> insideXp = new(StringComparer.OrdinalIgnoreCase);
+    public string SlappyEventStatus { get; private set; } = "暂无事件";
+
+    // A single verified primary partner. Merge independent signals before deciding the landing.
+    private sealed class PendingShot(string key, DateTime at)
     {
-        if (!SlappyInUse || !verified || partner is null || scene is not { Incoming: { Count: > 0 } links })
+        public string Key => key;
+        public DateTime At => at;
+        public bool Resolved;
+        public string? FillHole;
+        public Landing? Corr;
+        public int Count;
+    }
+
+    private PendingShot? pendingShot;
+    private static readonly TimeSpan MergeWindow = TimeSpan.FromSeconds(3);
+
+    private void ObservePartnerEvents(DateTime now, in SceneSample sample, PeerRecord? partner, List<PeerRecord> climaxed)
+    {
+        if (!SlappyOnly || !verified || partner == null || save.Paused || save.Hidden)
         {
-            ResetFill("等待有效入向连接和填充状态");
+            pendingShot = null;
+            ResetFill("等待有效场景");
             return;
         }
-        var candidates = links.Count == 1 ? links : links.GroupBy(l => l.Giver.Key).SelectMany(group =>
+        var scene = sample.Slappy;
+        var fill = NoteSlappyFill(now, scene, partner);
+        if (pendingShot?.Key != partner.Key) pendingShot = null;
+        bool? inside = null;
+        if (sample.Shots != null)
+            foreach (var shot in sample.Shots)
+            {
+                if (shot.Giver.Key == partner.Key) inside = shot.Inside;
+                else if (groupKeys.Contains(shot.Giver.Key))
+                    CreditParticipantClimax(now, shot.Giver);
+            }
+        if (lastTickPartner != partner.Key || (now - lastTickUtc).TotalSeconds > balance.PartnerClimaxRecencySeconds)
+            return;
+
+        var corr = climaxed.Count > 0 && climaxed.Any(p => p.Key == partner.Key);
+        if (pendingShot is { } old && now - old.At > MergeWindow)
         {
-            var giver = group.First().Giver;
-            var hole = host.InsideByBones(giver, BodyOf(giver)?.Anatomy ?? Anatomy.NotSet, save.Anatomy);
-            return group.Where(l => l.Hole == hole);
-        }).ToArray();
-        if (candidates.Count != 1 || candidates[0].Giver.Key != partner.Key)
+            if (!old.Resolved) ResolveShot(now, partner, old, null, null);
+            pendingShot = null;
+        }
+        if (corr || fill != null || inside.HasValue)
         {
-            ResetFill("无法唯一确认当前搭档和部位");
+            if (pendingShot == null)
+            {
+                pendingShot = new(partner.Key, now);
+                partnerClimaxes[partner.Key] = now;
+                CreditPartnerClimax(now, partner);
+            }
+            if (pendingShot.Resolved) return;
+            if (corr && BodyOf(partner) is { } body && scene?.Incoming?.Count(l => l.Giver.Key == partner.Key) is not > 1)
+            {
+                // Freeze the fallback at the time of the tag, before anyone moves.
+                pendingShot.Corr = new(host.InsideOf(partner, body.Anatomy, save.Anatomy) ?? ForcedHole(body), null, false, body);
+                pendingShot.Count = tags[partner.Key].ClimaxCount;
+            }
+            pendingShot.FillHole ??= fill;
+            SlappyEventStatus = $"{partner.Name} · 等待合并信号";
+        }
+        if (pendingShot is { Resolved: false } pending && (inside.HasValue || now - pending.At >= MergeWindow))
+            ResolveShot(now, partner, pending, inside, scene);
+    }
+
+    private void ResolveShot(DateTime now, PeerRecord partner, PendingShot shot, bool? inside, SlappyScene? scene)
+    {
+        shot.Resolved = true;
+        string? hole = shot.FillHole;
+        if (inside.HasValue)
+        {
+            // Inside alone does not identify the receiver, and may also mean oral.
+            hole = null;
+            if (inside.Value && scene?.Incoming is { } links)
+                foreach (var link in links)
+                {
+                    if (link.Giver.Key != partner.Key) continue;
+                    if (hole != null) { hole = null; break; }
+                    hole = link.Hole;
+                }
+            SlappyEventStatus = $"{partner.Name} · 反射 · " + (!inside.Value ? "外射" : hole == null ? "无法唯一确认入向部位" : Zh.Part(hole));
+        }
+        else if (hole != null) SlappyEventStatus = $"{partner.Name} · 填充增加 · {Zh.Part(hole)}";
+        else if (shot.Corr is { } landing)
+        {
+            SlappyEventStatus = $"{partner.Name} · Corr 上报，按落点结算";
+            if (landingWait.Expect(shot.At, partner, shot.Count, landing) is { } older) Land(now, older);
+            LandWaiting(now);
             return;
         }
-        var hole = candidates[0].Hole;
+        if (hole == null)
+        {
+            if (!inside.HasValue) SlappyEventStatus = $"{partner.Name} · Corr 上报，部位或身体信息不明确";
+            return;
+        }
+        if (!LandingSpots.CanTake(hole, BodyOf(partner)?.Anatomy ?? Anatomy.NotSet, save.Anatomy)
+            || !CreampieFor(now, partner, hole, []))
+            SlappyEventStatus += " · 部位不允许";
+        else if (shot.FillHole != null)
+            slappyFill.Update(now, IsFilled, levels);
+    }
+
+    private string? NoteSlappyFill(DateTime now, SlappyScene? scene, PeerRecord partner)
+    {
+        if (!SlappyInUse || scene is not { Incoming: { Count: 1 } links } || links[0].Giver.Key != partner.Key)
+        {
+            ResetFill("无唯一有效入向连接");
+            return null;
+        }
+        var hole = links[0].Hole;
         var link = (partner.Key, hole, levels.HasValue);
-        if (emptyLink != link || (now - lastHeartSample).TotalSeconds > 2)
+        if (fillLink != link || (now - lastHeartSample).TotalSeconds > 2)
             ResetFill("连接变化");
+        fillLink = link;
         lastHeartSample = now;
-        var scope = levels == null ? "全局" : hole == CreampieAim.Pussy ? "前穴" : "后穴";
-        if (!(levels?.Has(hole) ?? IsFilled))
+        if (levels is { } live)
         {
-            emptyLink = link;
+            var amount = (hole == CreampieAim.Pussy ? live.Front : live.Rear).Amount;
+            var rose = lastAmount is { } before && amount > before;
+            lastAmount = amount;
+            SlappyFillStatus = $"{Zh.Part(hole)}　储量 {amount:0.##}";
+            return rose ? hole : null;
+        }
+        if (!IsFilled)
+        {
             emptySamples = Math.Min(3, emptySamples + 1);
-            SlappyFillStatus = $"{scope}未填充　连续采样 {emptySamples}/3";
-            return;
+            SlappyFillStatus = $"全局未填充　连续采样 {emptySamples}/3";
+            return null;
         }
         var ready = emptySamples >= 3;
-        ResetFill($"{scope}已填充，等待清空");
-        if (ready) CreditPartnerClimax(now, partner, hole);
+        ResetFill("全局已填充，等待清空");
+        return ready ? hole : null;
     }
 }

@@ -248,7 +248,7 @@ public class SlappyIntegrationTests
     }
 
     [Fact]
-    public void SlappyReportsEachConfirmedLandingAfterThePartnerEvent()
+    public void SlappyReportsEachDistinctLandingAfterThePartnerEvent()
     {
         var r = new EngineRig();
         r.Engine.SlappyOnly = true;
@@ -257,9 +257,9 @@ public class SlappyIntegrationTests
         var events = new List<string>();
         r.Engine.PartnerClimaxed += _ => events.Add("partner");
         r.Engine.Creampied += (giver, hole, outcome) => events.Add($"{giver.Key} {hole} {outcome}");
-        for (int i = 0; i <= 15 + LandingWait.TagWithin.TotalSeconds + 1; i++)
+        for (int i = 0; i <= 19 + LandingWait.TagWithin.TotalSeconds + 1; i++)
         {
-            var tag = r.BobTag with { ClimaxCount = i < 15 ? 0 : 1 };
+            var tag = r.BobTag with { ClimaxCount = i < 19 ? 0 : 1 };
             var bob = new VisiblePlayer(r.Bob, 1, null, tag, Body: r.BobBody);
             r.Engine.Sample(r.Now.AddSeconds(i), new SceneSample(null, null, default, [bob],
                 Slappy: new(bob, 1, Heart: i < 13 ? 0 : 8, Incoming: [(r.Bob, Front)])));
