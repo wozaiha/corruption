@@ -7,8 +7,9 @@ namespace Corruption.Core;
 
 /// <param name="TitleId">The equipped title's id, or null. It may be one this version doesn't know, which shows nothing.</param>
 /// <param name="Personality">The personality's id, or null when unknown or not sent.</param>
-public readonly record struct PlateValues(int Level, double Arousal, int Prestige = 0, string? TitleId = null, string? Personality = null, bool OnStage = false, int Born = 0, int Fathered = 0)
+public readonly record struct PlateValues(int Level, double Arousal, int Prestige = 0, string? TitleId = null, string? Personality = null, bool OnStage = false, int Born = 0, int Fathered = 0, bool Doubted = false)
 {
+    public string Doubt => Doubted ? "?" : "";
     public Tier Tier => Progression.TierOf(Level);
 
     public TitleDef? Title => TitleCatalog.Find(TitleId);
@@ -62,10 +63,10 @@ public static partial class PlateComposer
         => TokenPattern().Replace(template, match => match.Groups[1].Value switch
         {
             "tier" => Zh.Stage(values.Tier),
-            "level" => values.Level.ToString(CultureInfo.InvariantCulture),
+            "level" => values.Level.ToString(CultureInfo.InvariantCulture) + values.Doubt,
             "arousal" => ArousalNumber(values.Arousal).ToString(CultureInfo.InvariantCulture),
             "arousalBar" => ArousalBar(values.Arousal),
-            "prestige" => PrestigeRules.Label(values.Prestige),
+            "prestige" => PrestigeRules.Label(values.Prestige) is { Length: > 0 } stars ? stars + values.Doubt : "",
             "title" => values.Title?.Name ?? "",
             // Easygoing is the plain choice, so it shows nothing, like an unknown one.
             "children" => KinTag.Describe(values.Born, values.Fathered),

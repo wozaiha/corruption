@@ -39,6 +39,12 @@ public sealed class SceneService : IDisposable, IEngineHost
     private readonly PlateLabels plates;
     private readonly BridgeHub bridges;
     private readonly Action<GoalReward> celebrate;
+    /// What this client has seen of other players' levels, to doubt one that rises faster than it can be earned.
+    private readonly string seenPath;
+    private readonly SeenFile seen;
+    private DateTime seenSavedUtc = DateTime.UtcNow;
+    private bool seenChanged;
+    private const double SeenSaveSeconds = 300;
     private readonly string progressPath;
     private readonly string backupDirectory;
     private readonly ProgressFile progress;
@@ -158,6 +164,9 @@ public sealed class SceneService : IDisposable, IEngineHost
         progressPath = Path.Combine(configDirectory, "progress.json");
         backupDirectory = Path.Combine(configDirectory, "backups");
         progress = SaveBackups.LoadWithRecovery<ProgressFile>(progressPath, backupDirectory, out var error);
+        seenPath = Path.Combine(configDirectory, "seen.json");
+        seen = JsonStore.Load<SeenFile>(seenPath, out var seenError);
+        if (seenError is not null) Plugin.Log.Warning(seenError);
         startupError = error ?? acts.LoadError;
         if (error == null && settings.BoneBellyEnabled)
         {
@@ -198,7 +207,19 @@ public sealed class SceneService : IDisposable, IEngineHost
         Engine?.Flush();
         Engine = null;
         bridges.EndSession();
+        SaveSeen();
     }
+
+    private void SaveSeen()
+    {
+        if (!seenChanged) return;
+        seenChanged = false;
+        seenSavedUtc = DateTime.UtcNow;
+        LevelWatch.Prune(seen);
+        try { JsonStore.Save(seenPath, seen); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Plugin.Log.Warning(ex, "无法保存 seen.json。"); }
+    }
+
 
     public void BellyRubbed()
     {
@@ -394,11 +415,18 @@ public sealed class SceneService : IDisposable, IEngineHost
         if (!engine.IsExcluded && Label(settings.PlateShowOwn, engine.OwnPlate, engine.OwnPlateScene) is { } own) labels[me.EntityId] = own;
         foreach (var (entityId, player) in nearby)
         {
-            if (entityId != 0 && engine.PlateOf(player.Player) is { } values
-                && Label(settings.PlateShowPartners, values, engine.PlateSceneOf(player.Player)) is { } label)
-                labels[entityId] = label;
+            if (entityId == 0 || engine.PlateOf(player.Player) is not { } values) continue;
+            // Remembered whether or not their plate is drawn, so turning plates off doesn't lose track of anyone.
+            if (!Sandbox)
+            {
+                values = values with { Doubted = !LevelWatch.Believe(seen, player.Player.Key, values.Level, values.Prestige, now, balance) };
+                seenChanged = true;
+            }
+            if (Label(settings.PlateShowPartners, values, engine.PlateSceneOf(player.Player)) is { } label) labels[entityId] = label;
         }
         plates.Current = labels;
+        if ((now - seenSavedUtc).TotalSeconds >= SeenSaveSeconds) SaveSeen();
+
     }
 
     private void UpdateSession(DateTime now)
