@@ -165,7 +165,7 @@ public static class Progression
     /// <paramref name="endsOnMiss"/>: an unprotected missed day ends the streak rather than halving it.
     public static void UpdateStreak(CharacterSave save, DateTime now, Func<bool>? protectDay = null, bool endsOnMiss = false)
     {
-        var today = now.Date;
+        var today = ResetClock.Day(now);
         if (save.LastSceneDayUtc == today) return;
 
         var missed = save.LastSceneDayUtc == default ? 0 : (int)(today - save.LastSceneDayUtc).TotalDays - 1;

@@ -82,10 +82,10 @@ public sealed partial class MainWindow
                 if (act.Solo)
                 {
                     var left = engine.SoloSecondsLeft(DateTime.UtcNow);
-                    Theme.NextPill(left > 0 ? $"今日单人时长剩余 {Math.Ceiling(left / 60):0} 分钟" : "今日单人时长已用完",
+                    Theme.NextPill(left > 0 ? $"今日单人时长剩余 {SceneSummaries.Length(left)}" : "今日单人时长已用完",
                         left > 0 ? Theme.VioletSoft : Theme.Warning);
                     if (ImGui.IsItemHovered())
-                        ImGui.SetTooltip("此模组允许单人收益：经验减半，每日有时长限制。与伴侣互动时正常计算。");
+                        ImGui.SetTooltip($"此模组允许单人收益：经验减半，每日有时长限制。与伴侣互动时正常计算。\n{DailyResetText(DateTime.UtcNow)}");
                 }
             }
 
@@ -189,7 +189,7 @@ public sealed partial class MainWindow
         }
         if (engine.IsPentUp)
         {
-            Theme.NextPill($"压抑，剩余 {Math.Ceiling(save.PentUpSecondsLeft / 60):0} 分钟", Theme.Warning);
+            Theme.NextPill($"压抑，剩余 {SceneSummaries.Length(save.PentUpSecondsLeft)}", Theme.Warning);
             if (ImGui.IsItemHovered()) ImGui.SetTooltip($"一天没有参与场景：经验 ×{PersonaCatalog.PentUpXp:0.##}，继续参与一段时间后恢复。");
         }
         if (engine.LastRhythmFactor > 1)

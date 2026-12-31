@@ -20,11 +20,12 @@ public static class SoloBook
     /// What a Do Not Disturb Sign adds to today.
     public const double SignSeconds = 20 * 60;
 
-    /// Starts the count again on a new UTC day.
+    /// Starts the count again on a new game day.
     public static void Rollover(CharacterSave save, DateTime now)
     {
-        if (save.SoloDayUtc == now.Date) return;
-        save.SoloDayUtc = now.Date;
+        var today = ResetClock.Day(now);
+        if (save.SoloDayUtc == today) return;
+        save.SoloDayUtc = today;
         save.SoloSecondsToday = 0;
         save.SoloBonusSecondsToday = 0;
     }

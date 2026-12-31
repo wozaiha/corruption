@@ -22,9 +22,9 @@ public static class AudienceBook
 
     public static void Rollover(CharacterSave save, DateTime now)
     {
-        var today = DateOnly.FromDateTime(now.ToLocalTime());
-        if (save.AudienceLocalDay == today) return;
-        save.AudienceLocalDay = today;
+        var today = ResetClock.Day(now);
+        if (save.AudienceDayUtc == today) return;
+        save.AudienceDayUtc = today;
         save.AudienceSecondsToday = 0;
     }
 

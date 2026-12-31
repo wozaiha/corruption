@@ -25,6 +25,7 @@ public sealed partial class MainWindow
             ImGui.TextColored(Theme.PinkSoft, $"{save.Wallet.Sins} 罪币");
             ImGui.SetWindowFontScale(1f);
             Theme.MutedText("通过每日签到、场景、升级、目标和成就获得。");
+            Theme.MutedWrapped($"每日签到 · {DailyResetText(now)}");
             if (shopMessage is { } message) ImGui.TextColored(Theme.Warning, message);
         }, stripe: Theme.Pink);
 

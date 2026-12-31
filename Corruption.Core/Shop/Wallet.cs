@@ -5,7 +5,7 @@ public sealed class Wallet
 {
     public long Sins { get; set; }
 
-    /// The UTC day of the last check-in, and how many days in a row it's been.
+    /// The game day of the last check-in, and how many days in a row it's been.
     public DateTime CheckInDayUtc { get; set; }
     public int CheckInStreak { get; set; }
 
@@ -34,10 +34,10 @@ public static class Sins
     public const int Birth = 150;
     public const int Together = 20;
 
-    /// The day's check-in, once per UTC day. 0 when it's already been paid today.
+    /// The day's check-in, once per game day. 0 when it's already been paid today.
     public static int CheckIn(Wallet wallet, DateTime now)
     {
-        var today = now.Date;
+        var today = ResetClock.Day(now);
         if (wallet.CheckInDayUtc == today) return 0;
         wallet.CheckInStreak = wallet.CheckInDayUtc == today.AddDays(-1) ? wallet.CheckInStreak + 1 : 1;
         wallet.CheckInDayUtc = today;

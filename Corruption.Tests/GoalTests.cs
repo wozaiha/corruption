@@ -35,7 +35,7 @@ public class GoalBookTests
         var (save, book) = Rolled();
         var daily = save.Goals.Daily.Select(g => g.Id).ToList();
         save.Goals.Daily[0].Progress = 1;
-        book.Roll(T0.AddHours(6));
+        book.Roll(T0.AddHours(2));
         Assert.Equal(daily, save.Goals.Daily.Select(g => g.Id).ToList());
         Assert.Equal(1, save.Goals.Daily[0].Progress);
     }
@@ -52,13 +52,13 @@ public class GoalBookTests
     }
 
     [Fact]
-    public void ANewWeekStartsOnMonday()
+    public void ANewWeekStartsOnTuesdayAtEightUtc()
     {
         var (save, book) = Rolled();
         save.Goals.Weekly[0].Progress = 1;
-        book.Roll(new DateTime(2026, 1, 11, 23, 0, 0, DateTimeKind.Utc)); // Sunday.
+        book.Roll(new DateTime(2026, 1, 13, 7, 59, 59, DateTimeKind.Utc));
         Assert.Equal(1, save.Goals.Weekly[0].Progress);
-        book.Roll(new DateTime(2026, 1, 12, 0, 0, 0, DateTimeKind.Utc)); // Monday.
+        book.Roll(new DateTime(2026, 1, 13, 8, 0, 0, DateTimeKind.Utc));
         Assert.All(save.Goals.Weekly, g => Assert.Equal(0, g.Progress));
     }
 

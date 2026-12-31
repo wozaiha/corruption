@@ -24,7 +24,7 @@ public sealed class CharacterSave
 
     public int StreakDays { get; set; }
 
-    /// The UTC day of the last verified tick.
+    /// The game day of the last verified tick.
     public DateTime LastSceneDayUtc { get; set; }
 
     public GoalSave Goals { get; set; } = new();
@@ -75,7 +75,7 @@ public sealed class CharacterSave
     /// The most watchers at once during a verified scene. For Crowd Pleaser.
     public int PeakWatchers { get; set; }
 
-    /// The UTC day solo time is counted for, the verified solo seconds spent that day, and extra seconds from Do Not
+    /// The game day solo time is counted for, the verified solo seconds spent that day, and extra seconds from Do Not
     /// Disturb Signs that day.
     public DateTime SoloDayUtc { get; set; }
     public double SoloSecondsToday { get; set; }
@@ -92,7 +92,7 @@ public sealed class CharacterSave
     public bool HadSlappy { get; set; }
 
     public double AudienceSeconds { get; set; }
-    public DateOnly AudienceLocalDay { get; set; }
+    public DateTime AudienceDayUtc { get; set; }
     public double AudienceSecondsToday { get; set; }
     public HashSet<string> Performers { get; set; } = [];
 
@@ -170,7 +170,7 @@ public sealed class CharacterSave
         HeadToToe = 0;
         Glazed = 0;
         AudienceSeconds = AudienceSecondsToday = 0;
-        AudienceLocalDay = default;
+        AudienceDayUtc = default;
         Performers.Clear();
         ChargedClimaxes = FullChargeClimaxes = 0;
         BestCharge = 0;

@@ -279,15 +279,15 @@ public class AudienceTests
     }
 
     [Fact]
-    public void OnlyTheAudienceBudgetRollsOverAtLocalMidnight()
+    public void AudienceBudgetRollsOverAtFifteenUtc()
     {
-        var midnight = new DateTime(2027, 1, 2, 0, 0, 0, DateTimeKind.Local).ToUniversalTime();
+        var reset = new DateTime(2027, 1, 2, 15, 0, 0, DateTimeKind.Utc);
         var save = new CharacterSave { SoloSecondsToday = 45 };
-        AudienceBook.Spend(save, midnight.AddSeconds(-2), 1800);
-        Assert.Equal(0, AudienceBook.SecondsLeft(save, midnight.AddSeconds(-1), B));
-        Assert.Equal(1800, AudienceBook.SecondsLeft(save, midnight, B));
-        AudienceBook.Spend(save, midnight);
-        Assert.Equal(1799, AudienceBook.SecondsLeft(save, midnight.AddHours(23), B));
+        AudienceBook.Spend(save, reset.AddSeconds(-2), 1800);
+        Assert.Equal(0, AudienceBook.SecondsLeft(save, reset.AddSeconds(-1), B));
+        Assert.Equal(1800, AudienceBook.SecondsLeft(save, reset, B));
+        AudienceBook.Spend(save, reset);
+        Assert.Equal(1799, AudienceBook.SecondsLeft(save, reset.AddHours(23), B));
         Assert.Equal(1801, save.AudienceSeconds);
         Assert.Equal(45, save.SoloSecondsToday);
     }
@@ -321,7 +321,7 @@ public class AudienceTests
         Assert.Equal(0, r.Engine.Audience!.Value.SecondsLeft);
         Assert.Equal(30 * 60, r.Save.AudienceSeconds);
 
-        r.Now = r.Now.ToLocalTime().Date.AddDays(1).ToUniversalTime();
+        r.Now = r.Now.Date.AddHours(15);
         r.Run(10);
         Assert.True(Crowd.Total(r) > after);
         Assert.True(r.Engine.Audience!.Value.SecondsLeft > 0);

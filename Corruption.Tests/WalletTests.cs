@@ -20,7 +20,7 @@ public class WalletTests
     {
         var wallet = new Wallet();
         Sins.CheckIn(wallet, Day.AddHours(1));
-        Assert.Equal(0, Sins.CheckIn(wallet, Day.AddHours(23)));
+        Assert.Equal(0, Sins.CheckIn(wallet, Day.AddHours(14)));
         Assert.Equal(20, wallet.Sins);
     }
 

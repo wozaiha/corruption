@@ -20,7 +20,8 @@ public sealed partial class MainWindow
         {
             Theme.Heading(FontAwesomeIcon.Sun, "每日");
             DrawGoalList(data.Daily, engine, now);
-            Theme.MutedText($"{Remaining(now.Date.AddDays(1) - now)}后刷新目标");
+            Theme.MutedWrapped($"单人额度剩余 {SceneSummaries.Length(engine.SoloSecondsLeft(now))}　旁观额度剩余 {SceneSummaries.Length(AudienceBook.SecondsLeft(engine.Save, now, balance))}");
+            Theme.MutedWrapped($"每日目标、签到、渴求和额度 · {DailyResetText(now)}");
             if (goalMessage is { } message) ImGui.TextColored(Theme.Warning, message);
         }, stripe: Theme.Pink);
 
@@ -28,7 +29,7 @@ public sealed partial class MainWindow
         {
             Theme.Heading(FontAwesomeIcon.CalendarAlt, "每周");
             DrawGoalList(data.Weekly, null, now);
-            Theme.MutedText($"{Remaining(GoalBook.StartOfWeek(now).AddDays(7) - now)}后刷新目标");
+            Theme.MutedWrapped($"北京时间周二 16:00 刷新 · 剩余 {ProfileTimers.Countdown(ResetClock.NextWeekly(now) - now)}");
         }, stripe: Theme.Violet);
 
         var earned = GoalCatalog.Achievements.Count(a => data.Achievements.Contains(a.Id));
@@ -116,6 +117,6 @@ public sealed partial class MainWindow
             ? $"{progress / 60} / {target / 60} 分钟"
             : $"{progress} / {target}";
 
-    private static string Remaining(TimeSpan span)
-        => span.TotalDays >= 1 ? $"{(int)span.TotalDays}天{span.Hours}小时" : $"{span.Hours}时{span.Minutes}分";
+    internal static string DailyResetText(DateTime now)
+        => $"北京时间 23:00 刷新 · 剩余 {ProfileTimers.Countdown(ResetClock.NextDaily(now) - now)}";
 }

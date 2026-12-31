@@ -64,6 +64,14 @@ public static class ProfileTimers
         return sinceVerified is { } since ? $"上次场景：{Describe(since)}前" : null;
     }
 
+    /// Round up the last partial second so a running timer never reads zero.
+    public static string Countdown(TimeSpan left)
+    {
+        var span = TimeSpan.FromSeconds(Math.Max(0, Math.Ceiling(left.TotalSeconds)));
+        var clock = $"{span.Hours:00}:{span.Minutes:00}:{span.Seconds:00}";
+        return span.Days > 0 ? $"{span.Days}天 {clock}" : clock;
+    }
+
     /// Like 2d 4h, 3h 12m or 45s.
     public static string Describe(TimeSpan span)
     {

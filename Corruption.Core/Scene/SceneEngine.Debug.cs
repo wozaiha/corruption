@@ -119,7 +119,7 @@ public sealed partial class SceneEngine
     public void DebugSetStreak(int days, DateTime now)
     {
         save.StreakDays = Math.Max(0, days);
-        save.LastSceneDayUtc = save.StreakDays == 0 ? default : now.Date;
+        save.LastSceneDayUtc = save.StreakDays == 0 ? default : ResetClock.Day(now);
         Flush();
     }
 

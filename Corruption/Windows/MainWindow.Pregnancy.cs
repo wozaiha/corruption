@@ -83,6 +83,7 @@ public sealed partial class MainWindow
                 ImGui.SameLine();
                 ImGui.TextUnformatted(p.CravingMet ? $"渴求已满足：{CravingBook.Describe(craving)}" : $"渴求：{CravingBook.Describe(craving)}");
             }
+            Theme.MutedWrapped($"每日渴求 · {DailyResetText(now)}");
             if (p.Unsatisfied) ImGui.TextColored(Theme.Warning, "渴求未满足：在满足之前，兴奋度增长减慢。");
             Theme.MutedText(stage switch
             {

@@ -163,7 +163,7 @@ public class GoalTierTests
 
         save.BondFormed = false;
         save.Pregnancy.ConceivedUtc = null;
-        book.Roll(T0.AddHours(6));
+        book.Roll(T0.AddHours(2));
         Assert.Equal(daily, save.Goals.Daily.Select(g => g.Id).ToList());
         Assert.Equal(weekly, save.Goals.Weekly.Select(g => g.Id).ToList());
     }

@@ -1092,7 +1092,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         if (save.Arousal >= 100) goals.Record(GoalKind.EdgedSeconds, (long)Math.Round(seconds * ModifierBook.For(save).EdgedCount));
         if (!IsDpsOnly(act)) goals.RecordOnce(GoalKind.DistinctAnimations, act.Key);
         if (partner is not null) goals.RecordOnce(GoalKind.DistinctPartners, partner.Key);
-        goals.RecordOnce(GoalKind.ActiveDays, now.Date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+        goals.RecordOnce(GoalKind.ActiveDays, ResetClock.DayKey(now));
     }
 
     /// A tick with contact, for goals. Both partners count it, whichever of them is entering.

@@ -306,7 +306,7 @@ public sealed partial class MainWindow : Window
 
     /// A time left, like "2h 10m" or "45m".
     public static string Left(TimeSpan span)
-        => span.TotalHours >= 1 ? $"{(int)span.TotalHours}小时{span.Minutes}分" : $"{Math.Max(0, span.Minutes)}分";
+        => ProfileTimers.Countdown(span);
 
     private void DrawNav()
     {

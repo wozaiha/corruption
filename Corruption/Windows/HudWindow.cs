@@ -110,8 +110,9 @@ public sealed class HudWindow : Window
         else if (status.Act is { Solo: true })
         {
             var soloLeft = engine.SoloSecondsLeft(DateTime.UtcNow);
-            Line(FontAwesomeIcon.User, soloLeft > 0 ? $"单人，剩余 {Math.Ceiling(soloLeft / 60):0} 分钟" : "单人：今日时长已用完",
+            Line(FontAwesomeIcon.User, soloLeft > 0 ? $"单人，剩余 {SceneSummaries.Length(soloLeft)}" : "单人：今日时长已用完",
                 soloLeft > 0 ? Theme.VioletSoft : Theme.Warning);
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip(MainWindow.DailyResetText(DateTime.UtcNow));
         }
         if (status.Act is { } act)
         {
@@ -119,7 +120,7 @@ public sealed class HudWindow : Window
             Line(FontAwesomeIcon.Fire, scene.DpsAnimation is { } animation ? $"{actLabel} · {animation}" : actLabel, Theme.VioletSoft);
         }
         if (engine.IsPentUp)
-            Line(FontAwesomeIcon.Fire, $"压抑，剩余 {Math.Ceiling(save.PentUpSecondsLeft / 60):0} 分钟", Theme.Warning);
+            Line(FontAwesomeIcon.Fire, $"压抑，剩余 {SceneSummaries.Length(save.PentUpSecondsLeft)}", Theme.Warning);
         if (status.Watchers > 0) Line(FontAwesomeIcon.Eye, status.Watchers == 1 ? "1 人旁观" : $"{status.Watchers} 人旁观", Theme.Pink);
         if (status.SceneStartedUtc is { } started)
         {
@@ -179,12 +180,13 @@ public sealed class HudWindow : Window
             var left = audience.SecondsLeft;
             Line(FontAwesomeIcon.TheaterMasks, left > 0
                 ? $"观看 {audience.Performer.Name} · 今日剩余 {SceneSummaries.Length(left)}"
-                : $"观看 {audience.Performer.Name} · 今日旁观额度已用完，本地零点重置", left > 0 ? Theme.VioletSoft : Theme.Warning);
+                : $"观看 {audience.Performer.Name} · 今日旁观额度已用完", left > 0 ? Theme.VioletSoft : Theme.Warning);
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip(MainWindow.DailyResetText(DateTime.UtcNow));
         }
         if (!engine.OnStage && engine.Status.Act is null) return;
         if (ImGui.SmallButton(engine.OnStage ? "离开舞台" : "登台")) Notifier.Info(engine.ToggleStage());
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("登台后，其他 Corruption 玩家观看你的已识别动作可获得收益，每天最多 30 分钟，按观众电脑的本地零点重置。\n不影响你自己的收益。也可输入 /corr stage 切换。");
+            ImGui.SetTooltip("登台后，其他 Corruption 玩家观看你的已识别动作可获得收益，每天最多 30 分钟，北京时间 23:00 重置。\n不影响你自己的收益。也可输入 /corr stage 切换。");
     }
 
     private static void Line(FontAwesomeIcon icon, string text, Vector4 color)

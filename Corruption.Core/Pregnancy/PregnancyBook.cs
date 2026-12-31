@@ -99,7 +99,7 @@ public static class PregnancyBook
         p.ConfirmedUtc = now;
         p.Conceptions++;
         // Cravings start the next day, not the moment it's known.
-        p.CravingDay = now.Date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        p.CravingDay = ResetClock.DayKey(now);
         p.Craving = null;
         p.CravingMet = false;
         return true;

@@ -61,7 +61,8 @@ public sealed partial class MainWindow
         Theme.MutedText($"当前倍率 ×{engine.Status.Fatigue:0.##}");
         if (ImGui.Button("重置今日单人时长")) engine.DebugResetSolo(now);
         ImGui.SameLine();
-        Theme.MutedText($"剩余 {engine.SoloSecondsLeft(now) / 60:0.#} 分钟");
+        Theme.MutedText($"剩余 {SceneSummaries.Length(engine.SoloSecondsLeft(now))}");
+        Theme.MutedWrapped($"旁观额度剩余 {SceneSummaries.Length(AudienceBook.SecondsLeft(save, now, balance))} · {DailyResetText(now)}");
 
         ImGui.Separator();
         ImGui.TextUnformatted("已缔结的羁绊（仅修改本机进度）");

@@ -1,11 +1,9 @@
-using System.Globalization;
-
 namespace Corruption.Core;
 
 /// What a pregnant character craves today. Saved as a number, so only ever add kinds at the end.
 public enum CravingKind { BondedScene, Climax, TenMinutes, Watched, NewAnimation, Layer, Creampie }
 
-/// One craving per UTC day while pregnant. An unmet one leaves the character Unsatisfied until the next is met.
+/// One craving per game day while pregnant. An unmet one leaves the character Unsatisfied until the next is met.
 public static class CravingBook
 {
     public const double TenMinutesSeconds = 600;
@@ -27,7 +25,7 @@ public static class CravingBook
     public static CravingKind? Roll(PregnancyState p, DateTime now, int seed, bool bonded, bool creampies = false)
     {
         if (!PregnancyBook.IsConfirmed(p)) return null;
-        var day = now.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var day = ResetClock.DayKey(now);
         if (p.CravingDay == day) return null;
         if (p.Craving is not null && !p.CravingMet) p.Unsatisfied = true;
 

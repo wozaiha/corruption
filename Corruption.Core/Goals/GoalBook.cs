@@ -59,7 +59,7 @@ public sealed class GoalSave
     public HashSet<string> DaySeen { get; set; } = [];
     public HashSet<string> WeekSeen { get; set; } = [];
 
-    /// The UTC day rerolls are counted for, how many there have been, and the goals rerolled away that day.
+    /// The game day rerolls are counted for, how many there have been, and the goals rerolled away that day.
     public string RerollDayKey { get; set; } = "";
     public int RerollsToday { get; set; }
     public HashSet<string> RerolledAway { get; set; } = [];
@@ -257,7 +257,7 @@ public static class GoalCatalog
     public static GoalDef? Find(string id) => Daily.Concat(Weekly).FirstOrDefault(g => g.Id == id);
 }
 
-/// Counts what happens, keeps the current goals, and reports what's been completed. Days and weeks are UTC.
+/// Counts what happens, keeps the current goals, and reports what's been completed. Periods follow the game reset schedule.
 public sealed class GoalBook(CharacterSave save)
 {
     private readonly List<GoalReward> rewards = [];
@@ -269,7 +269,7 @@ public sealed class GoalBook(CharacterSave save)
     {
         if (Data.Seed == 0) Data.Seed = Random.Shared.Next(1, int.MaxValue);
 
-        var day = now.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var day = ResetClock.DayKey(now);
         if (Data.DailyKey != day)
         {
             Data.DailyKey = day;
@@ -277,21 +277,25 @@ public sealed class GoalBook(CharacterSave save)
             Data.DaySeen.Clear();
         }
 
-        var week = StartOfWeek(now).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var start = ResetClock.WeekStart(now);
+        var week = start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         if (Data.WeeklyKey != week)
         {
+            // Carry an active legacy Monday list through the upgrade, until the next Tuesday reset.
+            var legacy = DateTime.TryParseExact(Data.WeeklyKey, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var monday) && monday.DayOfWeek == DayOfWeek.Monday
+                && monday >= start.Date.AddDays(-1) && monday <= now.Date;
             Data.WeeklyKey = week;
+            if (legacy && Data.Weekly.Count > 0) return;
             Data.Weekly = Pick(GoalCatalog.Weekly, GoalCatalog.WeeklyCount, week);
             Data.WeekSeen.Clear();
         }
     }
 
-    private static string DayKey(DateTime now) => now.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-
     /// What rerolling a daily goal costs now: 40, doubling with each reroll today, times the title's price factor, rounded up.
     public long RerollPrice(DateTime now)
     {
-        var count = Data.RerollDayKey == DayKey(now) ? Data.RerollsToday : 0;
+        var count = Data.RerollDayKey == ResetClock.DayKey(now) ? Data.RerollsToday : 0;
         var price = GoalCatalog.RerollBase * Math.Pow(2, Math.Min(count, 40)) * ModifierBook.For(save).RerollPrice;
         return (long)Math.Min(1e15, Math.Ceiling(price - 1e-9));
     }
@@ -306,7 +310,7 @@ public sealed class GoalBook(CharacterSave save)
         var goal = Data.Daily[index];
         if (goal.Done) return "已完成的目标不能重抽。";
 
-        var day = DayKey(now);
+        var day = ResetClock.DayKey(now);
         if (Data.RerollDayKey != day)
         {
             Data.RerollDayKey = day;
@@ -327,12 +331,6 @@ public sealed class GoalBook(CharacterSave save)
         var random = new Random(Data.Seed ^ StableHash($"{day}:reroll{Data.RerollsToday}"));
         Data.Daily[index] = new GoalState { Id = candidates[random.Next(candidates.Length)].Id };
         return null;
-    }
-
-    public static DateTime StartOfWeek(DateTime now)
-    {
-        var sinceMonday = ((int)now.DayOfWeek + 6) % 7;
-        return now.Date.AddDays(-sinceMonday);
     }
 
     private List<GoalState> Pick(IReadOnlyList<GoalDef> pool, int count, string period)

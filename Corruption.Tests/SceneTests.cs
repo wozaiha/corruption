@@ -356,8 +356,8 @@ public sealed class EngineRig
         Balance = balance ?? TestBalance.Classic();
         // Periods already rolled with no goals in them, so a random pick can't change a test's XP.
         Save.Goals.Seed = 1;
-        Save.Goals.DailyKey = T0.ToString("yyyy-MM-dd");
-        Save.Goals.WeeklyKey = GoalBook.StartOfWeek(T0).ToString("yyyy-MM-dd");
+        Save.Goals.DailyKey = ResetClock.DayKey(T0);
+        Save.Goals.WeeklyKey = ResetClock.WeekStart(T0).ToString("yyyy-MM-dd");
         Engine = new SceneEngine(Save, Balance, Host, random);
     }
 
