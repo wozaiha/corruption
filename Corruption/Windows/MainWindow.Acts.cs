@@ -49,7 +49,9 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (ImGui.CollapsingHeader("第一步：选择动作所在的文件夹", acts.File.Folders.Count == 0 ? ImGuiTreeNodeFlags.DefaultOpen : ImGuiTreeNodeFlags.None))
+        var foldersOpen = ImGui.CollapsingHeader("第一步：选择动作所在的文件夹", acts.File.Folders.Count == 0 ? ImGuiTreeNodeFlags.DefaultOpen : ImGuiTreeNodeFlags.None);
+        TourService.Anchor(TourAnchors.ActFolders);
+        if (foldersOpen)
         {
             Theme.MutedWrapped("自动计入包含子文件夹和以后新增的模组。移动模组后请刷新。取消扫描会同时关闭该文件夹的自动计入。");
             ImGui.BeginChild("##folders", new Vector2(0, 170 * Scale), true);
@@ -72,7 +74,10 @@ public sealed partial class MainWindow
             ImGui.EndChild();
         }
 
+        ImGui.BeginGroup();
         Theme.Heading(FontAwesomeIcon.Fire, "第二步：选择计入进度的模组");
+        ImGui.EndGroup();
+        TourService.Anchor(TourAnchors.ActMods);
         Theme.MutedWrapped("勾选框只控制手动选择。标有“自动计入”的模组无需勾选，已排除的动作仍不计入。");
 
         ImGui.SetNextItemWidth(220 * Scale);

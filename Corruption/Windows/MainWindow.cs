@@ -49,6 +49,17 @@ public sealed partial class MainWindow : Window
     private readonly RewardPopup popup;
 
     private Page page = Page.Profile;
+    internal Vector2 LastPosition { get; private set; }
+    internal Vector2 LastSize { get; private set; }
+
+    internal void ShowPage(string name, string? anchor)
+    {
+        if (!Enum.TryParse<Page>(name, out var target)) return;
+        page = target;
+        if (page == Page.Settings)
+            settingsTab = anchor == TourAnchors.Card("cummy") ? SettingsTab.Integration : SettingsTab.General;
+    }
+
     private string filter = "";
     private bool confirmingReset;
     private int rowsVersion = -1;
@@ -104,6 +115,8 @@ public sealed partial class MainWindow : Window
     public override void Draw()
     {
         using var content = Theme.Content();
+        LastPosition = ImGui.GetWindowPos();
+        LastSize = ImGui.GetWindowSize();
         fileDialog.Draw();
         HelpLinks.Draw();
         helpDrawn = true;
@@ -127,7 +140,11 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        var headerTop = ImGui.GetCursorScreenPos();
+        var headerWidth = ImGui.GetContentRegionAvail().X;
         DrawHeader(engine);
+        TourService.AnchorRect(TourAnchors.Header, headerTop,
+            new Vector2(headerTop.X + headerWidth, ImGui.GetCursorScreenPos().Y - ImGui.GetStyle().ItemSpacing.Y));
         if (engine.Save.Setup is null)
         {
             ImGui.BeginChild("##setup", Vector2.Zero);
@@ -156,7 +173,9 @@ public sealed partial class MainWindow : Window
 #endif
         }
         ImGui.EndChild();
+        var footerTop = ImGui.GetCursorScreenPos();
         DrawFooter(integrations);
+        TourService.AnchorRect(TourAnchors.Footer, footerTop, LastPosition + LastSize - ImGui.GetStyle().WindowPadding);
     }
 
     /// What a Lalafell sees instead of everything else. Their progress is kept, so they can still back it up.
@@ -329,6 +348,7 @@ public sealed partial class MainWindow : Window
     {
         if (ImGui.GetContentRegionAvail().X < Theme.NavButtonWidth(icon, text)) ImGui.NewLine();
         if (Theme.NavButton(icon, text, page == target)) page = target;
+        if (TourService.Wanted != null) TourService.Anchor(TourAnchors.Nav(target.ToString()));
         ImGui.SameLine(0, 4f * Scale);
     }
 

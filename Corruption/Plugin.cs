@@ -36,7 +36,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private const string CommandName = "/corr";
 
-    private const string Usage = "/corr, /corr hud, /corr climax, /corr close, /corr together, /corr stage, /corr plate, /corr hide, /corr clear, /corr pause, /corr resume, /corr prestige, /corr changelog";
+    private const string Usage = "/corr, /corr hud, /corr climax, /corr close, /corr together, /corr stage, /corr plate, /corr hide, /corr clear, /corr pause, /corr resume, /corr prestige, /corr changelog, /corr tour";
 
     private readonly WindowSystem windows = new("Corruption");
     private readonly Settings settings;
@@ -48,6 +48,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly SceneService scene;
     private readonly CorruptionApi api;
     private readonly MainWindow mainWindow;
+    private readonly TourService tour;
     private readonly ChangelogWindow changelog;
     private readonly RewardPopup popup;
     private readonly InfoBar infoBar;
@@ -93,6 +94,7 @@ public sealed class Plugin : IDalamudPlugin
         windows.AddWindow(mainWindow);
         var welcome = new WelcomeWindow(settings, scene, balance, cummy, bridges, acts, () => mainWindow.IsOpen = true);
         windows.AddWindow(welcome);
+        tour = new TourService(mainWindow, () => !welcome.IsOpen && scene.Engine is { IsExcluded: false, Save.Setup: not null });
         mainWindow.OpenWelcome = welcome.Show;
         changelog = new ChangelogWindow(settings);
         windows.AddWindow(changelog);
@@ -113,6 +115,7 @@ public sealed class Plugin : IDalamudPlugin
         PluginInterface.UiBuilder.OpenMainUi -= ToggleMainWindow;
         PluginInterface.UiBuilder.OpenConfigUi -= ToggleMainWindow;
         CommandManager.RemoveHandler(CommandName);
+        tour.Dispose();
         windows.RemoveAllWindows();
 #if DEBUG
         mainWindow.DisposeDebug();
@@ -139,6 +142,7 @@ public sealed class Plugin : IDalamudPlugin
         }
         using var theme = Theme.Push();
         windows.Draw();
+        tour.Draw();
     }
 
     internal static void ApplyUiHide(Settings settings)
@@ -272,6 +276,9 @@ public sealed class Plugin : IDalamudPlugin
                 break;
             case "resume":
                 scene.Engine?.Resume();
+                break;
+            case "tour":
+                tour.Start();
                 break;
             case "changelog":
                 changelog.ShowAll();

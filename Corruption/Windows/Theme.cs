@@ -330,6 +330,7 @@ internal static class Theme
 
         ImGui.SetCursorScreenPos(start);
         ImGui.Dummy(end - start);
+        if (TourService.Wanted != null) TourService.Anchor(TourAnchors.Card(id));
     }
 
     /// Inside a card: continue the line so an item this wide ends at the card's right padding.

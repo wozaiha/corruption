@@ -193,13 +193,17 @@ public sealed class WelcomeWindow : Window
         }
 
         var last = index == steps.Count - 1;
-        var label = last ? "完成" : "下一步";
-        Theme.AlignRight(Theme.IconButtonWidth(last ? FontAwesomeIcon.Check : FontAwesomeIcon.ArrowRight, label));
-        if (Theme.PrimaryButton(last ? FontAwesomeIcon.Check : FontAwesomeIcon.ArrowRight, label))
+        if (last)
         {
-            if (!last) Move(1);
-            else Finish(engine);
+            ImGui.SameLine();
+            if (ImGui.Button("直接使用")) Finish(engine, false);
+            ImGui.SameLine();
+            if (Theme.PrimaryButton(FontAwesomeIcon.ArrowRight, "开始界面教学")) Finish(engine, true);
+            return;
         }
+        var label = "下一步";
+        Theme.AlignRight(Theme.IconButtonWidth(FontAwesomeIcon.ArrowRight, label));
+        if (Theme.PrimaryButton(FontAwesomeIcon.ArrowRight, label)) Move(1);
     }
 
     private void Move(int by)
@@ -218,7 +222,7 @@ public sealed class WelcomeWindow : Window
         index = Math.Clamp(index + by, 0, steps.Count - 1);
     }
 
-    private void Finish(SceneEngine engine)
+    private void Finish(SceneEngine engine, bool startTour)
     {
         var setup = engine.Save.Setup is null
             ? new ProfileSetup
@@ -254,6 +258,7 @@ public sealed class WelcomeWindow : Window
         bridges.SetMoodlesEnabled(moodles);
         IsOpen = false;
         openMainWindow();
+        if (startTour) TourService.Current?.Start();
     }
 
     // ── Steps ────────────────────────────────────────────────────────────────
@@ -479,7 +484,7 @@ public sealed class WelcomeWindow : Window
             Theme.MutedWrapped("联动会提前触发 Slappy 预热，双人 DPS 可能带动整个互动组的动画。预热发出后无法撤回，请先和搭档确认。");
             Theme.MutedWrapped("点击“完成”后生效。之后可分别在“动作”和“设置 → 同时高潮”中修改。");
         }, stripe: Theme.Pink);
-        Theme.MutedWrapped("阶段外观、Intiface 玩具等选项位于设置的插件联动区。");
+        Theme.MutedWrapped("阶段外观和 Intiface 玩具可在设置的对应分类中调整。");
     }
 
     private void DrawDone(SceneEngine engine)

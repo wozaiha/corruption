@@ -28,6 +28,13 @@ internal static class HelpLinks
         ImGui.TextUnformatted("需要帮助或发现了问题？");
         ImGui.Spacing();
 
+        if (ImGui.Button("开始界面教学"))
+        {
+            ImGui.CloseCurrentPopup();
+            TourService.Current?.Start();
+        }
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("逐步介绍主窗口和 HUD，也可输入 /corr tour。");
+
         if (ImGui.Button("在 GitHub 上反馈"))
             Dalamud.Utility.Util.OpenLink(IssuesUrl);
         if (ImGui.IsItemHovered())

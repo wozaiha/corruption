@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using Corruption.Core;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Keys;
@@ -12,7 +13,58 @@ namespace Corruption.Windows;
 /// The Settings page: safeword, keys, finishing together, windows, alerts, bridges, welcome, backup and reset.
 public sealed partial class MainWindow
 {
+    private enum SettingsTab { General, Display, Integration, Pregnancy, Visuals, Extras, Profile }
+
+    private static readonly (SettingsTab Tab, FontAwesomeIcon Icon, string Label)[] SettingsTabs =
+    [
+        (SettingsTab.General, FontAwesomeIcon.Cog, "常规"),
+        (SettingsTab.Display, FontAwesomeIcon.Desktop, "显示"),
+        (SettingsTab.Integration, FontAwesomeIcon.Plug, "插件联动"),
+        (SettingsTab.Pregnancy, FontAwesomeIcon.Seedling, "怀孕"),
+        (SettingsTab.Visuals, FontAwesomeIcon.Magic, "阶段外观"),
+        (SettingsTab.Extras, FontAwesomeIcon.Bolt, "玩具与 Moodles"),
+        (SettingsTab.Profile, FontAwesomeIcon.User, "资料与备份"),
+    ];
+
+    private SettingsTab settingsTab;
+
     private void DrawSettings(SceneEngine engine)
+    {
+        var listWidth = SettingsTabs.Max(t => Theme.NavButtonWidth(t.Icon, t.Label)) + 12 * Scale;
+        var sidebar = ImGui.GetContentRegionAvail().X >= listWidth + 490 * Scale;
+        if (sidebar) ImGui.BeginChild("##settingsTabs", new Vector2(listWidth, 0));
+        foreach (var (tab, icon, label) in SettingsTabs)
+        {
+            if (!sidebar && tab != SettingsTab.General) Theme.SameLineOrWrap(Theme.NavButtonWidth(icon, label));
+            if (Theme.NavButton(icon, label, settingsTab == tab)) settingsTab = tab;
+        }
+        if (sidebar)
+        {
+            ImGui.EndChild();
+            ImGui.SameLine();
+        }
+
+        ImGui.BeginChild($"##settingsPage{settingsTab}", Vector2.Zero);
+        switch (settingsTab)
+        {
+            case SettingsTab.General: DrawSettingsGeneral(); break;
+            case SettingsTab.Display: DrawSettingsDisplay(); break;
+            case SettingsTab.Integration:
+                DrawCummySettings(engine);
+                DrawOtherPlugins(engine);
+                break;
+            case SettingsTab.Pregnancy: DrawPregnancySettings(engine); break;
+            case SettingsTab.Visuals: DrawTierVisuals(engine); break;
+            case SettingsTab.Extras:
+                DrawToys();
+                DrawMoodles();
+                break;
+            case SettingsTab.Profile: DrawSettingsProfile(engine); break;
+        }
+        ImGui.EndChild();
+    }
+
+    private void DrawSettingsGeneral()
     {
         Theme.CardBox("safeword", () =>
         {
@@ -23,7 +75,10 @@ public sealed partial class MainWindow
 
         DrawKeys();
         DrawFinish();
+    }
 
+    private void DrawSettingsDisplay()
+    {
         Theme.CardBox("hud", () =>
         {
             Theme.Heading(FontAwesomeIcon.Desktop, "窗口");
@@ -129,9 +184,10 @@ public sealed partial class MainWindow
             }
             Theme.MutedText("音量跟随游戏系统音量。");
         });
+    }
 
-        DrawBridges(engine);
-
+    private void DrawSettingsProfile(SceneEngine engine)
+    {
         Theme.CardBox("welcomeAgain", () =>
         {
             Theme.Heading(FontAwesomeIcon.Star, "欢迎向导");

@@ -229,6 +229,7 @@ public sealed partial class MainWindow
     public override void OnClose()
     {
         HelpLinks.DropRequest();
+        TourService.Current?.End();
 #if DEBUG
         scene.PreviewPeer = null;
         scene.Belly.EndPreview();

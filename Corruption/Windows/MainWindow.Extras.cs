@@ -217,16 +217,6 @@ public sealed partial class MainWindow
         "no-scene" => "不在场景中", _ => value.Replace("Breed ×", "使人受孕 ×"),
     };
 
-    private void DrawBridges(SceneEngine engine)
-    {
-        DrawCummySettings(engine);
-        DrawPregnancySettings(engine);
-        DrawTierVisuals(engine);
-        DrawToys();
-        DrawMoodles();
-        DrawOtherPlugins(engine);
-    }
-
     /// What other plugins may do through Corruption's plugin API, per character, and who has tried this session.
     private void DrawOtherPlugins(SceneEngine engine)
     {

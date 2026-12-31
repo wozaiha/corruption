@@ -49,6 +49,8 @@ public sealed class HudWindow : Window
     public override void Draw()
     {
         using var content = Theme.Content();
+        if (TourService.Wanted == TourAnchors.Hud)
+            TourService.AnchorRect(TourAnchors.Hud, ImGui.GetWindowPos(), ImGui.GetWindowPos() + ImGui.GetWindowSize());
         if (scene.Engine is not { } engine) return;
 #if DEBUG
         if (scene.Sandbox) Theme.Pill("沙盒 · 进度不保存", Theme.Warning);
