@@ -1,13 +1,15 @@
 #if DEBUG
 using System;
 using System.IO;
+using System.Collections.Generic;
+using Corruption.Core;
 using FFXIVClientStructs.FFXIV.Client.Sound;
 using Penumbra.Api.Enums;
 using Penumbra.Api.IpcSubscribers;
 
 namespace Corruption.Game;
 
-// Debug only. Neither path falls back to the other, and no automatic labour events play audio.
+// Debug only. Neither path falls back to the other, and following labour events is opt-in.
 internal sealed class DebugLabourAudio
 {
     private const string Tag = "Corruption.Debug.LabourAudio";
@@ -30,10 +32,17 @@ internal sealed class DebugLabourAudio
         if (!Busy) queued = new(clip, volume, viaPenumbra);
     }
 
-    internal void Update()
+    private readonly LabourCues cues = new();
+    internal int FollowMode;
+    internal float Volume = 60;
+
+    internal void Update(SceneEngine? engine)
     {
         var now = Environment.TickCount64;
         if (mapped && now >= until && now >= retryCleanup) ClearMapping();
+        if (cues.Update(engine is { IsExcluded: false, IsPaused: false } ? engine.Save.Pregnancy : null) is { } cue
+            && FollowMode != 0 && Volume > 0 && queued == null)
+            queued = new((int)cue, Volume / 100, FollowMode == 2);
         if (queued is not { } request) return;
         string result;
         try { result = Play(request); }
@@ -54,7 +63,6 @@ internal sealed class DebugLabourAudio
             Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] ||
             Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas51])
             return "请等待角色登录和切图完成";
-        if (mapped) return "请等待上一次临时映射清理完成";
         var (file, duration) = Clips[request.Clip];
         var local = Path.Combine(Plugin.PluginInterface.AssemblyLocation.DirectoryName!, "sounds", file);
         if (!File.Exists(local)) return $"找不到 sounds/{file}";
@@ -64,9 +72,16 @@ internal sealed class DebugLabourAudio
             // SoundManager has no actor collection context. Only map this plugin-specific virtual path.
             path = $"sound/corruption/debug/{file}";
             var pi = Plugin.PluginInterface;
-            var code = new AddTemporaryModAll(pi).Invoke(Tag, new() { [path] = local }, "", Priority);
-            if (code != PenumbraApiEc.Success) return $"Penumbra 注册失败（{code}）";
-            mapped = true;
+            if (!mapped)
+            {
+                // Push can follow a contraction before its clip ends. Keep both redirects alive.
+                var paths = new Dictionary<string, string>();
+                foreach (var clip in Clips)
+                    paths[$"sound/corruption/debug/{clip.File}"] = Path.Combine(Path.GetDirectoryName(local)!, clip.File);
+                var code = new AddTemporaryModAll(pi).Invoke(Tag, paths, "", Priority);
+                if (code != PenumbraApiEc.Success) return $"Penumbra 注册失败（{code}）";
+                mapped = true;
+            }
             MappingState = path;
             var resolved = new ResolveDefaultPath(pi).Invoke(path);
             if (!Path.IsPathFullyQualified(resolved) ||
@@ -84,7 +99,7 @@ internal sealed class DebugLabourAudio
             a15: false, defaultFadeOut: false, isPositional: false, a18: false) != null;
         if (!accepted) return $"{info} · 游戏返回空值";
         // Keep the redirect alive through asynchronous loading and playback.
-        until = Environment.TickCount64 + duration + 500;
+        until = Math.Max(until, Environment.TickCount64 + duration + 500);
         return $"{info} · 已提交，请听音确认";
     }
 

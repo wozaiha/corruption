@@ -87,7 +87,6 @@ public sealed partial class MainWindow
             true, ImGuiWindowFlags.AlwaysVerticalScrollbar | ImGuiWindowFlags.HorizontalScrollbar);
 
     private int audioClip = 1;
-    private float audioVolume = 60;
 
     private void DrawLabourAudio()
     {
@@ -96,11 +95,13 @@ public sealed partial class MainWindow
         ImGui.SetNextItemWidth(220 * Scale);
         ImGui.Combo("音效", ref audioClip, DebugLabourAudio.Names, DebugLabourAudio.Names.Length);
         ImGui.SetNextItemWidth(220 * Scale);
-        ImGui.SliderFloat("试听音量", ref audioVolume, 0, 100, "%.0f%%", ImGuiSliderFlags.AlwaysClamp);
-        ImGui.BeginDisabled(audio.Busy || audioVolume <= 0);
-        if (ImGui.Button("直接路径播放")) audio.Queue(audioClip, audioVolume / 100, false);
+        ImGui.SliderFloat("试听音量", ref audio.Volume, 0, 100, "%.0f%%", ImGuiSliderFlags.AlwaysClamp);
+        Theme.Choice("followLabour", ["不跟随", "跟随 · 直接路径", "跟随 · 映射"], ref audio.FollowMode);
+        Theme.MutedWrapped("开启后自动播放本机宫缩、用力和出生音效，沙盒同样生效。重载后关闭。");
+        ImGui.BeginDisabled(audio.Busy || audio.Volume <= 0);
+        if (ImGui.Button("直接路径播放")) audio.Queue(audioClip, audio.Volume / 100, false);
         ImGui.SameLine();
-        if (ImGui.Button("Penumbra 映射播放")) audio.Queue(audioClip, audioVolume / 100, true);
+        if (ImGui.Button("Penumbra 映射播放")) audio.Queue(audioClip, audio.Volume / 100, true);
         ImGui.EndDisabled();
         Theme.MutedWrapped($"直接路径 · {audio.DirectResult}");
         Theme.MutedWrapped($"映射路径 · {audio.MappedResult}");

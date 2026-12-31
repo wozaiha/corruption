@@ -6,6 +6,30 @@ public class LabourTests
 {
     private static readonly DateTime T0 = EngineRig.T0;
 
+    [Fact]
+    public void SoundCuesOnlyFollowNewEventsInTheSameSession()
+    {
+        var p = Expecting.State(14, T0);
+        Labour.Start(p, 300);
+        var cues = new LabourCues();
+        Assert.Null(cues.Update(p));
+        Labour.Advance(p, 6);
+        Assert.Equal(LabourCue.Contraction, cues.Update(p));
+        Assert.Null(cues.Update(p));
+        Labour.Push(p);
+        Assert.Equal(LabourCue.Push, cues.Update(p));
+        Assert.Null(cues.Update(null));
+        Assert.Null(cues.Update(p));
+        Labour.Advance(p, 12);
+        Labour.Push(p);
+        Assert.Equal(LabourCue.Push, cues.Update(p));
+        Assert.Null(cues.Update(p));
+        p.LabourSecondsLeft = null;
+        p.BirthLog.Add(new BirthRecord());
+        Assert.Equal(LabourCue.Birth, cues.Update(p));
+        Assert.Null(cues.Update(p));
+    }
+
     [Theory]
     [InlineData(0, false, 0)]
     [InlineData(5.9, false, 0)]

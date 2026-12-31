@@ -267,7 +267,7 @@ public sealed class SceneService : IDisposable, IEngineHost
     private void OnUpdate(IFramework framework)
     {
 #if DEBUG
-        AudioPreview.Update();
+        AudioPreview.Update(Engine);
         if (PreviewPeer is { } preview && (Plugin.TargetManager.Target?.Address != preview.Address ||
             Plugin.TargetManager.Target?.EntityId != preview.Id)) PreviewPeer = null;
 #endif
