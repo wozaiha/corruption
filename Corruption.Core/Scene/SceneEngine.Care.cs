@@ -73,6 +73,8 @@ public sealed partial class SceneEngine
         var key = player.Player.Key;
         var allowed = p.RubbedBy switch
         {
+            MilkConsent.FatherOnly => IsFather(key),
+            MilkConsent.FatherAndBonds => IsCloseTo(key),
             MilkConsent.Anyone => true,
             MilkConsent.Partners => IsCloseTo(key)
                 || (verified && !solo && string.Equals(Status.Partner?.Key, key, StringComparison.OrdinalIgnoreCase)),

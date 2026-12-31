@@ -1751,8 +1751,9 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
 
     // ── Pregnancy ──────────────────────────────────────────────────────────────
 
-    private bool IsCloseTo(string key)
-        => string.Equals(save.Pregnancy.FatherKey, key, StringComparison.OrdinalIgnoreCase) || Bonds.IsBondedWith(key);
+    private bool IsFather(string key) => string.Equals(save.Pregnancy.FatherKey, key, StringComparison.OrdinalIgnoreCase);
+
+    private bool IsCloseTo(string key) => IsFather(key) || Bonds.IsBondedWith(key);
 
     private void UpdatePregnancy(DateTime now)
     {

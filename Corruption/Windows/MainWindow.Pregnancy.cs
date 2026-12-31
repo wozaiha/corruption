@@ -11,7 +11,9 @@ namespace Corruption.Windows;
 /// The cycle and pregnancy on Profile, and the Pregnancy section in Settings.
 public sealed partial class MainWindow
 {
-    private static readonly string[] RubPermissions = ["禁止", "仅伴侣", "任何人"];
+    private static readonly MilkConsent[] RubPermissionValues =
+        [MilkConsent.Nobody, MilkConsent.FatherOnly, MilkConsent.FatherAndBonds, MilkConsent.Partners, MilkConsent.Anyone];
+    private static readonly string[] RubPermissions = ["禁止", "仅父亲", "父亲和羁绊", "伴侣", "所有人"];
     private bool draftCarry = true;
     private bool draftBreed;
     private int draftCycleDay = PregnancyBook.DefaultStartDay;
@@ -393,11 +395,11 @@ public sealed partial class MainWindow
             Theme.MutedWrapped($"已分娩 {p.Births} 次");
             if (p.CanCarry)
             {
-                var permission = (int)p.RubbedBy;
+                var permission = Math.Max(0, Array.IndexOf(RubPermissionValues, p.RubbedBy));
                 ImGui.SetNextItemWidth(150 * Scale);
                 if (ImGui.Combo("允许谁抚摸孕腹", ref permission, RubPermissions, RubPermissions.Length))
-                    engine.SetRubbedBy((MilkConsent)permission);
-                Theme.MutedWrapped("仅伴侣包括孩子的父亲、已建立羁绊的玩家和当前有效场景的主搭档。距离须在 5 星码内，每人每天一次，每天最多接受三次。");
+                    engine.SetRubbedBy(RubPermissionValues[permission]);
+                Theme.MutedWrapped("「父亲和羁绊」允许孩子的父亲或已建立羁绊的玩家。「伴侣」还包括当前有效场景的主搭档。距离限 5 星码，每人每天一次，每天最多接受三次。");
                 var factor = (float)p.ChanceFactor;
                 ImGui.SetNextItemWidth(200 * Scale);
                 if (ImGui.SliderFloat("受孕概率", ref factor, (float)PregnancyBook.MinChanceFactor, (float)PregnancyBook.MaxChanceFactor, "×%.2f",

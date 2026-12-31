@@ -96,6 +96,35 @@ public class BellyRubTests
         Assert.Equal(1, r.Save.Pregnancy.RubsToday);
     }
 
+    [Theory]
+    [InlineData(MilkConsent.FatherOnly, true, false, true)]
+    [InlineData(MilkConsent.FatherOnly, false, true, false)]
+    [InlineData(MilkConsent.FatherOnly, false, false, false)]
+    [InlineData(MilkConsent.FatherAndBonds, true, false, true)]
+    [InlineData(MilkConsent.FatherAndBonds, false, true, true)]
+    [InlineData(MilkConsent.FatherAndBonds, false, false, false)]
+    [InlineData(MilkConsent.Partners, false, false, true)]
+    public void ScenePartnerStillNeedsTheSelectedRelationship(MilkConsent permission, bool father, bool bonded, bool allowed)
+    {
+        var r = Expecting.Rig(6, father: father ? "Bob B@W" : "Carl C@W");
+        if (bonded) r.Save.Bonds.Add(new BondEntry { Key = r.Bob.Key, Formed = true });
+        r.Engine.SetRubbedBy(permission);
+        r.Run(12);
+        Assert.Equal(r.Bob.Key, r.Engine.Status.Partner!.Key);
+        BobAsks(r);
+        Assert.Equal(allowed ? 1 : 0, r.Save.Pregnancy.RubsReceived);
+    }
+
+    [Theory]
+    [InlineData(0, MilkConsent.Nobody)]
+    [InlineData(1, MilkConsent.Partners)]
+    [InlineData(2, MilkConsent.Anyone)]
+    public void PreviousPermissionValuesKeepTheirMeaning(int value, MilkConsent expected)
+    {
+        var state = System.Text.Json.JsonSerializer.Deserialize<PregnancyState>($"{{\"RubbedBy\":{value}}}");
+        Assert.Equal(expected, state!.RubbedBy);
+    }
+
     [Fact]
     public void BondIsEnoughOutsideAScene()
     {

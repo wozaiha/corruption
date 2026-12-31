@@ -1,6 +1,7 @@
 namespace Corruption.Core;
 
-public enum MilkConsent { Nobody, Partners, Anyone }
+// Keep the original save values independent of the order in the settings menu.
+public enum MilkConsent { Nobody = 0, Partners = 1, Anyone = 2, FatherOnly = 3, FatherAndBonds = 4 }
 
 /// A birth, kept for the Profile's family record.
 public sealed class BirthRecord
