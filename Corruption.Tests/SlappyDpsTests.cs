@@ -248,7 +248,8 @@ public class SlappyDpsTests
         r.Save.SeenPartners.Add(r.Bob.Key);
         r.Save.Goals.Achievements.Add("first_taste");
         for (var i = 0; i <= 10; i++) r.Engine.Sample(r.Now.AddSeconds(i), sample);
-        Assert.Equal(6, r.Save.Xp, 6);
+        Assert.Equal(3, r.Engine.GroupSize);
+        Assert.Equal(6 * 1.15, r.Save.Xp, 6);
         Assert.Same(r.Act, r.Engine.Status.Act);
         Assert.Equal(r.Bob.Key, r.Engine.Status.Partner!.Key);
         Assert.Equal(r.Act.Pose, r.Host.LastTag!.Value.Pose);

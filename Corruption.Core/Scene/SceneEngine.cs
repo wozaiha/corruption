@@ -96,7 +96,7 @@ public interface IEngineHost
 /// last climax lands on someone, null for nothing.
 public readonly record struct VisiblePlayer(PeerRecord Player, double Distance, PoseKey? Pose, PresenceTag Tag, ExtraTag? Extra = null,
     BodyTag? Body = null, string? TitleId = null, PersonaTag? Persona = null, SignalTag? Signal = null,
-    LandingTag? Landing = null, BondsTag? Bonds = null, bool AnimLocked = false, bool OnStage = false);
+    LandingTag? Landing = null, BondsTag? Bonds = null, bool AnimLocked = false, bool OnStage = false, Vector3? Position = null);
 
 /// One second's worth of game state.
 /// <param name="LayersWorn">Cummy layer stages worn, 0 when Cummy can't say.</param>
@@ -313,7 +313,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     private double arousalAfterDecay = double.MaxValue;
 
     /// Run about once per second.
-    public void Sample(DateTime now, in SceneSample sample)
+    public void Sample(DateTime now, in SceneSample sample, Func<PeerRecord?, int>? countWatchers = null)
     {
         CountingSlappyDps = false;
         AnimationPartner = null;
@@ -356,7 +356,6 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             CheckIn(now);
             PartnerBook.Seed(save);
         }
-        watchers = sample.Watchers;
         selfKey = sample.SelfKey;
         layersWorn = Math.Max(0, sample.LayersWorn);
         stages = sample.Stages;
@@ -364,7 +363,6 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         partSizes = sample.PartSizes;
         creampies = sample.Creampies;
 #if DEBUG
-        if (DebugWatchers is { } simulatedWatchers) watchers = simulatedWatchers;
         if (DebugLayers is { } simulatedLayers)
         {
             layersWorn = simulatedLayers;
@@ -452,6 +450,11 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         verified = failure == SceneFailure.None;
         solo = verified && isSolo;
         verifiedAct = verified ? act : null;
+        UpdateGroup(sample, nearest);
+        watchers = countWatchers?.Invoke(solo ? null : nearest?.Player) ?? sample.Watchers;
+#if DEBUG
+        if (DebugWatchers is { } simulatedWatchers) watchers = simulatedWatchers;
+#endif
 
         if (verified)
         {
@@ -822,6 +825,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
                     : Progression.MarkedFactor(layersWorn, balance, title.MarkedCap, title.MarkedPerLayer),
                 Solo = partner is null ? SoloRules.TickXp * title.SoloTickXp : 1,
                 Indulgence = Indulgences.Factor(save.IndulgenceRank),
+                Group = GroupCheck.Factor(GroupSize, balance),
                 SlappyDps = halfDps ? 0.5 : 1,
             };
         LastRewardXp = balance.TickXp * lastFactors.Total * ticker.RewardSeconds / balance.TickSeconds;

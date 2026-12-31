@@ -123,6 +123,7 @@ public sealed class HudWindow : Window
         }
         if (engine.IsPentUp)
             Line(FontAwesomeIcon.Fire, $"压抑，剩余 {SceneSummaries.Length(save.PentUpSecondsLeft)}", Theme.Warning);
+        if (engine.IsGroupScene) Line(FontAwesomeIcon.Users, $"{engine.GroupSize} 人参与", Theme.PinkSoft);
         if (status.Watchers > 0) Line(FontAwesomeIcon.Eye, status.Watchers == 1 ? "1 人旁观" : $"{status.Watchers} 人旁观", Theme.Pink);
         if (status.SceneStartedUtc is { } started)
         {

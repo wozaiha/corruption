@@ -39,7 +39,11 @@ public sealed partial class MainWindow
             return ImGui.CollapsingHeader(title);
         }
 
-        if (Open("经验结算明细###debugXp")) Theme.MutedWrapped(engine.DebugXp);
+        if (Open("经验结算明细###debugXp"))
+        {
+            Theme.MutedText($"当前参与 {(engine.IsSolo ? 1 : engine.GroupSize)} 人 · 旁观 {engine.Status.Watchers} 人");
+            Theme.MutedWrapped(engine.DebugXp);
+        }
         if (Open("场景时间线###debugTimeline")) DrawTimeline(engine);
         if (Open("插件连接与耗时###debugPlugins")) DrawPluginChecks();
         if (Open("SimpleHeels 标签 · 自己与目标###debugTags")) DrawDebugTags();

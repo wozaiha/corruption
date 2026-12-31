@@ -9,9 +9,9 @@ public static class Crowd
     public static readonly PoseKey Pose = new(51, 0);
 
     public static VisiblePlayer Player(string name, double distance, bool inAct = true, int climaxes = 0, bool paused = false,
-        bool onStage = false)
+        bool onStage = false, Vector3? position = null)
         => new(new PeerRecord { Name = name, World = "W" }, distance, inAct ? Pose : null,
-            new PresenceTag(inAct ? Pose : null, 1, 0, climaxes, paused), OnStage: onStage);
+            new PresenceTag(inAct ? Pose : null, 1, 0, climaxes, paused), OnStage: onStage, Position: position);
 
     /// Shipped numbers, nothing left to unlock, and a level high enough that nothing levels up mid-test.
     public static EngineRig Rig()

@@ -214,10 +214,11 @@ public sealed class SceneService : IDisposable, IEngineHost
             engine.LayerSelfWhenAlone = settings.LayerSelfWhenAlone;
             engine.AllowFinishAsks = settings.AllowFinishAsks;
             engine.ChooseLanding = settings.ChooseClimaxLanding && PickerCanShow;
-            engine.Sample(now, new SceneSample(act, pose, me.Position, Nearby, CountWatchers(me, engine.Status.Partner),
+            engine.Sample(now, new SceneSample(act, pose, me.Position, Nearby, 0,
                 cummy.LayerCount, self, detector.Excluded,
                 cummy.HasV5 ? cummy.Stages : null, cummy.HasV5 ? cummy.Blocked : null, cummy.HasV5 ? cummy.PartSizes : null,
-                cummy.HasV6 ? cummy.Creampies : null, PoseReader.ExclusionOf(me), contact.State, acts.File.CountSlappyDps ? slappyPartner : null, loss, slappy.HeartState, slappy.Levels, performer));
+                cummy.HasV6 ? cummy.Creampies : null, PoseReader.ExclusionOf(me), contact.State, acts.File.CountSlappyDps ? slappyPartner : null, loss, slappy.HeartState, slappy.Levels, performer),
+                partner => CountWatchers(me, partner, engine));
             UpdateBellyTag(Sandbox ? null : engine, now);
             if (engine.CountingSlappyDps) DpsAnimation = detector.DpsAnimation(now);
             if (!Sandbox && !settings.UseCummy && settings.SlappyCumOnClimax && slappyPartner is { } link && engine.IsVerified
@@ -427,6 +428,7 @@ public sealed class SceneService : IDisposable, IEngineHost
         slappyPartner = null;
         slappyTargets.Clear();
         displayLinks.Clear();
+        var linkedPlayers = new List<PeerRecord>();
         var incoming = new List<(PeerRecord Giver, string Hole)>();
         var useSlappy = !settings.UseCummy;
 #if DEBUG
@@ -493,6 +495,7 @@ public sealed class SceneService : IDisposable, IEngineHost
             var player = new PeerRecord { Name = pc.Name.TextValue, World = pc.HomeWorld.Value.Name.ExtractText() };
             if (targets != null && linked && presence?.Paused != true)
             {
+                linkedPlayers.Add(player);
                 slappyTargets[pc.EntityId] = targets;
                 foreach (var link in targets.Links)
                     if (!link.Entering && link.Spot is 0 or 1) incoming.Add((player, link.Opening!));
@@ -501,7 +504,7 @@ public sealed class SceneService : IDisposable, IEngineHost
             if (presence is not { } tag)
             {
                 if (slappyPartner?.Partner is not { } prior || distance < prior.Distance)
-                    slappyPartner = new SlappyScene(new VisiblePlayer(player, distance, null, default), speed, Untagged: true);
+                    slappyPartner = new SlappyScene(new VisiblePlayer(player, distance, null, default, Position: pc.Position), speed, Untagged: true);
                 continue;
             }
             var onStage = heels.ReadStage(pc.ObjectIndex);
@@ -522,11 +525,12 @@ public sealed class SceneService : IDisposable, IEngineHost
                     .Any(link => link.Entering && link.Spot is 0 or 1) == true);
             var observed = PoseReader.Read(pc, out var animLocked);
             nearby.Add((pc.EntityId, new VisiblePlayer(player, distance, observed, tag, heels.ReadExtra(pc.ObjectIndex),
-                body, heels.ReadTitle(pc.ObjectIndex), heels.ReadPersona(pc.ObjectIndex), heels.ReadSignal(pc.ObjectIndex), heels.ReadLanding(pc.ObjectIndex), heels.ReadBonds(pc.ObjectIndex), AnimLocked: animLocked, OnStage: onStage)));
+                body, heels.ReadTitle(pc.ObjectIndex), heels.ReadPersona(pc.ObjectIndex), heels.ReadSignal(pc.ObjectIndex), heels.ReadLanding(pc.ObjectIndex), heels.ReadBonds(pc.ObjectIndex), AnimLocked: animLocked, OnStage: onStage, Position: pc.Position)));
             if (!linked || tag.Paused) continue;
             if (slappyPartner?.Partner is not { } best || distance < best.Distance)
                 slappyPartner = new SlappyScene(nearby[^1].Player, speed);
         }
+        if (slappyPartner is { } selected) slappyPartner = selected with { LinkedPlayers = linkedPlayers };
         if (slappyPartner is { } pair && links != null && !links.SelfSpots.Any(s => s is 0 or 1)
             && incoming.Count == links.Partners.Sum(i => links.ForPartner(i)!.Links.Count(l => !l.Entering && l.Spot is 0 or 1)))
             slappyPartner = pair with { Heart = slappy.HeartState, Incoming = incoming };
@@ -549,7 +553,7 @@ public sealed class SceneService : IDisposable, IEngineHost
     }
 
     /// Other players watching this scene. The scene partner doesn't count, and only the number is kept.
-    private int CountWatchers(IPlayerCharacter me, PeerRecord? partner)
+    private int CountWatchers(IPlayerCharacter me, PeerRecord? partner, SceneEngine engine)
     {
         var partnerId = ulong.MaxValue;
         var others = new List<IPlayerCharacter>();
@@ -557,7 +561,7 @@ public sealed class SceneService : IDisposable, IEngineHost
         {
             if (obj is not IPlayerCharacter pc || pc.Address == me.Address || PoseReader.ExclusionOf(pc) != Exclusion.None) continue;
             if (partner is not null && partner.Matches(pc.Name.TextValue, pc.HomeWorld.Value.Name.ExtractText())) partnerId = pc.GameObjectId;
-            else others.Add(pc);
+            else if (!engine.IsGroupScene || !engine.IsParticipant(pc.Name.TextValue, pc.HomeWorld.Value.Name.ExtractText())) others.Add(pc);
         }
 
         var count = 0;

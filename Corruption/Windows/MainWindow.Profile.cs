@@ -164,6 +164,7 @@ public sealed partial class MainWindow
         if (factors.SlappyDps < 1) Theme.NextPill("Slappy DPS ×0.5", Theme.Warning);
         Bonus("你的阶段", factors.Level, Theme.Violet);
         Bonus("伴侣的阶段", factors.Partner, Theme.PinkSoft);
+        Bonus("多人参与", factors.Group, Theme.PinkSoft);
         Bonus(status.Watchers == 1 ? "1 人旁观" : $"{status.Watchers} 人旁观", factors.Watchers, Theme.Pink);
         Bonus($"连续 {save.StreakDays} 天", factors.Streak, Theme.Good);
         Bonus("已缔结羁绊", factors.Bonded, Theme.Pink);
