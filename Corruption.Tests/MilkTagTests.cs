@@ -344,6 +344,24 @@ public class MilkingOthersTests
         Assert.Equal(1, r.Save.Pregnancy.MilkingsGiven);
     }
 
+    [Theory]
+    [InlineData(2, 2, true)]
+    [InlineData(16, 2, false)]
+    [InlineData(2, 6, false)]
+    public void HandAnimationRequiresARecentRequestAndANearbyResponse(int delay, int distance, bool plays)
+    {
+        var r = Near(KinTag.MilkFull);
+        r.Engine.SlappyOnly = true;
+        Assert.Null(r.Engine.MilkOther(r.Now, r.Bob));
+        r.Run(delay);
+        Assert.Empty(r.Host.SlappyGrabs);
+        r.Distance = distance;
+        r.BobKin = new KinTag(1, 0, 1, 0, KinTag.MilkLow);
+        r.Run(2);
+        if (plays) Assert.Equal(r.Bob.Key, Assert.Single(r.Host.SlappyGrabs)?.Key);
+        else Assert.Empty(r.Host.SlappyGrabs);
+    }
+
     [Fact]
     public void WithoutAnAskItDoesNot()
     {

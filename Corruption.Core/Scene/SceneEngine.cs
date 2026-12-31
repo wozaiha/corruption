@@ -91,6 +91,7 @@ public interface IEngineHost
     void SaveProgress();
     void SlappyPush();
     void SlappyMilk();
+    void SlappyGrope(PeerRecord? target);
 }
 
 /// A nearby player whose Corruption tag this client can read: distance, and the looping pose this client can see on

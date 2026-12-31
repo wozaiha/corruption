@@ -30,6 +30,16 @@ internal sealed class SlappyIpc
 
     internal List<(int Giver, int Receiver, int Spot, bool Mine)>? Live { get; private set; }
 
+    // A fresh read is required even when Corr's periodic DPS scene detection is off.
+    internal string? GrabBlocked()
+    {
+        if (!Plugin.Framework.IsInFrameworkUpdateThread) return "请在框架线程检查 DPS";
+        if (!enabled.HasFunction || !enabled.InvokeFunc()) return "Slappy 未启用";
+        if (!dps.HasFunction || !dps.InvokeFunc()) return "Slappy 的 DPS 未开启";
+        if (!pairs.HasFunction || pairs.InvokeFunc() is not { } links) return "无法确认 DPS 状态";
+        return links.Count > 0 ? "DPS 互动中" : null;
+    }
+
     internal string Start(int self, int partner, int spot)
     {
         try

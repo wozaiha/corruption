@@ -68,6 +68,7 @@ public sealed class SceneService : IDisposable, IEngineHost
         private set
         {
             if (currentEngine == value) return;
+            FinishMilkGrab();
             if (currentEngine != null) currentEngine.Climaxed -= OnOwnClimax;
             warmup = new();
             currentEngine = value;
@@ -193,6 +194,8 @@ public sealed class SceneService : IDisposable, IEngineHost
         if (PreviewPeer is { } preview && (Plugin.TargetManager.Target?.Address != preview.Address ||
             Plugin.TargetManager.Target?.EntityId != preview.Id)) PreviewPeer = null;
 #endif
+        if (milkGrab != null && (Environment.TickCount64 >= milkGrabUntil || Engine?.CanGropeOnMilk != true
+            || Sandbox || settings.UseCummy || Plugin.ClientState.IsGPosing)) FinishMilkGrab();
         CheckKeys();
         Belly.Update(Engine, settings, ScreenCleared, bridges.Visuals.PregnancyApplied);
 
@@ -434,6 +437,97 @@ public sealed class SceneService : IDisposable, IEngineHost
     // Resolve the IPC object indices during this sample, before they can be reused.
     private readonly Dictionary<uint, SlappyTargets> slappyTargets = new();
     private SlappyWarmup warmup = new();
+
+    private SlappyGrabReflection.Run? milkGrab;
+    private long milkGrabUntil;
+    internal string MilkGrabStatus { get; private set; } = "尚未尝试";
+
+    private static SlappyGrabReflection? ReadMilkGrab()
+        => Plugin.CommandManager.Commands.TryGetValue("/slappy", out var command)
+            ? SlappyGrabReflection.FromHandler(command.Handler.Target) : null;
+
+    public void SlappyGrope(PeerRecord? target)
+    {
+        var owner = Engine;
+        if (owner?.CanGropeOnMilk != true || Sandbox || settings.UseCummy) return;
+        if (Plugin.Framework.IsInFrameworkUpdateThread) StartMilkGrab(target);
+        else Plugin.Framework.RunOnFrameworkThread(() =>
+        {
+            if (Engine == owner) StartMilkGrab(target);
+        });
+    }
+
+    private void StartMilkGrab(PeerRecord? target)
+    {
+        if (Sandbox || settings.UseCummy || Plugin.ClientState.IsGPosing || Engine?.CanGropeOnMilk != true) return;
+
+        void Skip(string reason)
+        {
+            MilkGrabStatus = reason;
+            Notify($"{reason}，已跳过排乳挤压动作。");
+        }
+
+        try
+        {
+            if (Plugin.ObjectTable.LocalPlayer is not { } me || PoseReader.ExclusionOf(me) != Exclusion.None) return;
+            if (slappy.GrabBlocked() is { } reason) { Skip(reason); return; }
+            if (ReadMilkGrab() is not { } before) { Skip("无法读取 Slappy 挤压状态（反射）"); return; }
+            if (before.Target != 0 || before.HandsBusy) { Skip("Slappy 手部动作进行中"); return; }
+            var who = target == null ? me : Find(target, me);
+            if (who == null || PoseReader.ExclusionOf(who) != Exclusion.None ||
+                Vector3.Distance(me.Position, who.Position) > SceneEngine.MilkReachYalms)
+            {
+                Skip("目标不可用或距离过远");
+                return;
+            }
+
+            var expected = who.Address;
+            var previous = Plugin.TargetManager.Target;
+            try
+            {
+                Plugin.TargetManager.Target = target == null ? null : who;
+                if ((Plugin.TargetManager.Target?.Address ?? me.Address) != expected) { Skip("无法选中目标"); return; }
+                Plugin.CommandManager.ProcessCommand("/slappy grabtits");
+                if (ReadMilkGrab() is not { } after || !ReferenceEquals(before.Controller, after.Controller)
+                    || after.Target != expected || after.Started == before.Started)
+                {
+                    MilkGrabStatus = "未确认启动，不会再次切换";
+                    return;
+                }
+                milkGrab = new SlappyGrabReflection.Run(after);
+                milkGrabUntil = Environment.TickCount64 + 4000;
+                MilkGrabStatus = "已确认启动，4 秒后复查";
+            }
+            finally { Plugin.TargetManager.Target = previous; }
+        }
+        catch (Exception ex)
+        {
+            MilkGrabStatus = "Slappy 状态检查或动作调用失败";
+            Plugin.Log.Warning(ex, "Slappy milk grab failed");
+            Notify(MilkGrabStatus);
+        }
+    }
+
+    private void FinishMilkGrab()
+    {
+        if (milkGrab is not { } run) return;
+        milkGrab = null;
+        try
+        {
+            if (!Plugin.Framework.IsInFrameworkUpdateThread || !run.Matches(ReadMilkGrab()))
+            {
+                MilkGrabStatus = "动作已结束、改变或无法确认，未再次切换";
+                return;
+            }
+            Plugin.CommandManager.ProcessCommand("/slappy grabtits");
+            MilkGrabStatus = "已请求结束本次动作";
+        }
+        catch (Exception ex)
+        {
+            MilkGrabStatus = "结束动作失败，请手动检查 Slappy";
+            Plugin.Log.Warning(ex, "Slappy milk grab cleanup failed");
+        }
+    }
 
     public void SlappyPush()
     {

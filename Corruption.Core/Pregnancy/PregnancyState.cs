@@ -34,6 +34,7 @@ public sealed class BirthRecord
 public sealed class PregnancyState
 {
     public bool LactationEnabled { get; set; } = true;
+    public bool GropeOnMilk { get; set; } = true;
     public bool ShowMilk { get; set; } = true;
     public bool MilkComingTold { get; set; }
 

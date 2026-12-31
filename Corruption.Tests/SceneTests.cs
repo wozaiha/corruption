@@ -261,6 +261,8 @@ public class FakeHost : IEngineHost
     public void Celebrate(GoalReward reward) => Celebrated.Add(reward);
 
     public int Pushes;
+    public List<PeerRecord?> SlappyGrabs { get; } = [];
+    public void SlappyGrope(PeerRecord? target) => SlappyGrabs.Add(target);
     public int MilkShown;
     public void SlappyMilk() => MilkShown++;
     public void SlappyPush() => Pushes++;

@@ -69,6 +69,7 @@ public sealed partial class SceneEngine
         if (level < Lactation.MilkFrom) return $"乳汁不足，当前 {Math.Floor(level):0}%。";
         // Anywhere, any time: with a partner in a scene it's theirs, otherwise nobody's.
         TakeMilk(now, verified && !solo ? Status.Partner : null);
+        if (CanGropeOnMilk) host.SlappyGrope(null);
         return null;
     }
 
@@ -145,6 +146,9 @@ public sealed partial class SceneEngine
         if (lastMilkCredit.TryGetValue(key, out var credited) && (now - credited).TotalSeconds < balance.PartnerClimaxLimitSeconds) return;
         lastMilkCredit[key] = now;
         save.Pregnancy.MilkingsGiven++;
+        // KinTag has no actor attribution. Only animate a recent, published request for this nearby player.
+        if (askedThem && lastMilk?.Count == milkAsks && player.Distance <= MilkReachYalms && CanGropeOnMilk)
+            host.SlappyGrope(player.Player);
         dirty = true;
     }
 
@@ -179,6 +183,15 @@ public sealed partial class SceneEngine
         if (p.LactationEnabled == on) return;
         p.LactationEnabled = on;
         if (!on) Lactation.Clear(p);
+        host.SaveProgress();
+    }
+
+    public bool CanGropeOnMilk => SlappyOnly && save.Pregnancy.GropeOnMilk && !save.Hidden && !save.Paused && !IsExcluded;
+
+    public void SetGropeOnMilk(bool on)
+    {
+        if (save.Pregnancy.GropeOnMilk == on) return;
+        save.Pregnancy.GropeOnMilk = on;
         host.SaveProgress();
     }
 

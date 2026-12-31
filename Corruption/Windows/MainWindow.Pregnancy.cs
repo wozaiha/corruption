@@ -270,6 +270,10 @@ public sealed partial class MainWindow
         if (ImGui.SmallButton("测试 Slappy 排乳特效")) scene.SlappyMilk();
         ImGui.EndDisabled();
         Theme.MutedWrapped("仅播放一次，不消耗储量。其他 Slappy 玩家可见，会结束正在运行的泌乳循环。");
+        ImGui.BeginDisabled(!engine.CanGropeOnMilk || scene.Sandbox || Plugin.ClientState.IsGPosing);
+        if (ImGui.SmallButton("测试自身挤压动作（4 秒）")) scene.SlappyGrope(null);
+        ImGui.EndDisabled();
+        Theme.MutedWrapped($"Slappy 手部状态（只读反射） · {scene.MilkGrabStatus}");
         if (ImGui.TreeNode("家庭编辑"))
         {
             DrawFamilyEditor(engine);
@@ -494,6 +498,13 @@ public sealed partial class MainWindow
             {
                 settings.ShowPeerBellies = showOthers;
                 settings.Save();
+            }
+            if (!settings.UseCummy)
+            {
+                var grab = p.GropeOnMilk;
+                if (ImGui.Checkbox("手动排乳时播放 Slappy 挤压动作", ref grab)) engine.SetGropeOnMilk(grab);
+                if (ImGui.IsItemHovered())
+                    ImGui.SetTooltip("自己排乳或请求协助后检测到对方排乳时，临时切换目标并尝试播放 4 秒。需开启 DPS，对方需允许 Touch。\n有 DPS 连接、手部被占用或无法通过只读反射确认状态时跳过。不会影响排乳结算。");
             }
             if (!p.Enabled)
             {

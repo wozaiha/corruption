@@ -359,6 +359,7 @@ public class MilkingTests
         Assert.Null(r.Engine.MilkByHand(r.Now));
         Assert.NotNull(r.Engine.MilkByHand(r.Now));
         Assert.Equal(1, r.Host.MilkShown);
+        Assert.Null(Assert.Single(r.Host.SlappyGrabs));
     }
 
     [Theory]
@@ -376,7 +377,21 @@ public class MilkingTests
         r.Save.Arousal = 100;
         Assert.Equal(4, Paid(r, () => Assert.Null(r.Engine.TryManualClimax(r.Now))));
         Assert.Equal(expected, r.Host.MilkShown);
+        Assert.Empty(r.Host.SlappyGrabs);
         Assert.Equal(1, r.Save.Pregnancy.Milkings);
+    }
+
+    [Fact]
+    public void HandAnimationHasAnIndependentSwitchAndNeverAffectsPayment()
+    {
+        var r = Rig(80);
+        r.Engine.SlappyOnly = true;
+        r.SlappyHeart = 0;
+        r.Engine.SetGropeOnMilk(false);
+        r.Run(1);
+        Assert.Equal(4, Paid(r, () => Assert.Null(r.Engine.MilkByHand(r.Now))));
+        Assert.Empty(r.Host.SlappyGrabs);
+        Assert.Equal(1, r.Host.MilkShown);
     }
 
     [Fact]
