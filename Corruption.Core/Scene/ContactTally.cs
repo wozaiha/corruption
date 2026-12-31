@@ -62,3 +62,24 @@ public static class Rhythm
         return 1 + (Math.Max(1, b.RhythmArousalFactor) - 1) * share;
     }
 }
+
+// Slappy's UI scale (25 cm) is not anatomical length. Only goal tracking uses the 15 cm fallback.
+public readonly record struct SlappyDepth(string Partner, SlappyTarget Target, float Cm)
+{
+    public const float DeepCm = 15f;
+    public static ContactState ForGoals(ContactState bones, IReadOnlyList<SlappyDepth>? links, string? partner)
+    {
+        if (links == null || partner == null) return bones;
+        SlappyDepth? selected = null;
+        foreach (var link in links)
+        {
+            if (link.Partner != partner || link.Target.Opening == null || !float.IsFinite(link.Cm) || link.Cm < 0) continue;
+            if (bones.Contact is { } hit && !link.Target.Matches(hit)) continue;
+            if (selected == null || link.Cm > selected.Value.Cm) selected = link;
+        }
+        if (selected is not { } current) return bones;
+        if (current.Cm == 0) return ContactState.None;
+        var depth = current.Cm / DeepCm * ContactTick.DeepDepth;
+        return bones with { Contact = new Contact(current.Target.Entering, current.Target.Opening!, depth) };
+    }
+}

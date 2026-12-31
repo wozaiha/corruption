@@ -15,6 +15,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="../Corruption/Bridges/SlappyLandings.cs" Link="SlappyLandings.cs" />
+    <Compile Include="../Corruption/Bridges/SlappyRegions.cs" Link="SlappyRegions.cs" />
     <Compile Include="../Corruption/Bridges/SlappyDepthReflection.cs" Link="SlappyDepthReflection.cs" />
     <Compile Include="../Corruption/Bridges/SlappyShotReflection.cs" Link="SlappyShotReflection.cs" />
     <Compile Include="../Corruption/Bridges/SlappyGrabReflection.cs" Link="SlappyGrabReflection.cs" />

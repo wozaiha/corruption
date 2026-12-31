@@ -24,6 +24,9 @@ internal sealed class Climaxes
 internal sealed class KeptFluid
 {
     internal event Action<double>? BeforeDraw;
+    internal event Action<uint, KeptPiece>? Landed;
+    internal void Fire(uint owner, KeptPiece piece) => Landed?.Invoke(owner, piece);
+    internal bool Listening => Landed != null;
     internal void Frame() => BeforeDraw?.Invoke(0);
 }
 

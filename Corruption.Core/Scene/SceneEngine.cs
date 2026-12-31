@@ -122,7 +122,8 @@ public readonly record struct SceneSample(ActEntry? OwnAct, PoseKey? OwnPose, Ve
     IReadOnlyCollection<string>? Blocked = null, IReadOnlyDictionary<string, int>? PartSizes = null,
     IReadOnlyDictionary<string, int>? Creampies = null, Exclusion Exclusion = Exclusion.None,
     ContactState Contact = default, SlappyScene? Slappy = null, SignalLoss Loss = SignalLoss.None, int? SlappyHeart = null,
-    SlappyLevels? Levels = null, PeerRecord? Performer = null, IReadOnlyList<SlappyShot>? Shots = null, SkinCoverage? Coverage = null);
+    SlappyLevels? Levels = null, PeerRecord? Performer = null, IReadOnlyList<SlappyShot>? Shots = null, SkinCoverage? Coverage = null,
+    IReadOnlyDictionary<string, int>? Landings = null, IReadOnlyList<SlappyDepth>? Depths = null);
 
 public enum SceneState { Idle, Waiting, Earning, Paused }
 
@@ -167,6 +168,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     public double? VerificationSecondsLeft(DateTime now) => verified && !ticker.Qualified
         && ticker.NextReward(balance.TickSeconds) is { } first ? Math.Max(0, (first - now).TotalSeconds) : null;
     private readonly ContactTally contactTally = new();
+    private readonly ContactTally goalContact = new();
 
     /// The openings used for a tick or more in the running scene, by either partner, for Full Service.
     private readonly HashSet<string> sceneOpenings = [];
@@ -338,6 +340,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         {
             ObserveHeart(now, null, null);
             ResetFill("角色不可用");
+            ResetSurface();
             pendingShot = null;
             SampleExcluded(now, sample);
             return;
@@ -394,7 +397,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         NoteCreampies();
         ItemBook.Expire(save, now);
 
-        ObserveHeart(now, sample.SlappyHeart ?? sample.Slappy?.Heart, sample.Levels, sample.Coverage);
+        ObserveHeart(now, sample.SlappyHeart ?? sample.Slappy?.Heart, sample.Levels, sample.Coverage, sample.Landings != null);
         var climaxed = ReadTags(now, sample.Visible);
         LandWaiting(now);
         NoticeFatherhood(sample.SelfKey, sample.Visible);
@@ -546,10 +549,15 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             if (!verified || ticker.Started)
             {
                 contactTally.Reset();
+                goalContact.Reset();
                 tickXpSoFar = LastRewardXp = 0;
                 LastRhythmFactor = 1;
             }
-            if (verified && !solo) contactTally.Add(sample.Contact);
+            if (verified && !solo)
+            {
+                contactTally.Add(sample.Contact);
+                goalContact.Add(SlappyDepth.ForGoals(sample.Contact, SlappyOnly ? sample.Depths : null, partner?.Key));
+            }
             if (ticker.RewardSeconds > 0 || fullTick)
                 AwardProgress(now, act!, partner, fatigue, halfDps, fullTick);
         }
@@ -894,7 +902,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
                 if (Nurture.SceneSecondsToday(save.Pregnancy, now) >= Nurture.SettleSeconds) SettleMorning(now);
                 TryKick(now);
             }
-            RecordContact(contact);
+            RecordContact(goalContact.Take());
             CountFullMoon(now);
             if (partner is not null) GrowBond(partner);
             Sins.ForScene(save.Wallet, balance.TickSeconds * title.SceneSins * SceneSinsMoonFactor(now));
@@ -2201,6 +2209,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         source = null;
         ticker.Reset();
         contactTally.Reset();
+        goalContact.Reset();
         tickXpSoFar = LastRewardXp = 0;
     }
 

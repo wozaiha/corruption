@@ -101,7 +101,7 @@ public sealed partial class MainWindow
             if (!afford) ImGui.EndDisabled();
             if (!afford && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                 ImGui.SetTooltip($"还差 {price - save.Wallet.Sins} 枚罪币。");
-            Theme.MutedText(item.Effect);
+            Theme.MutedText(item.EffectFor(scene.UseSlappy));
         });
     }
 
@@ -172,7 +172,7 @@ public sealed partial class MainWindow
         }, stripe: Theme.Violet);
     }
 
-    private static void DrawActiveEffects(CharacterSave save, DateTime now)
+    private void DrawActiveEffects(CharacterSave save, DateTime now)
     {
         var active = save.Effects.Where(e => ItemBook.IsActive(save, e.Key, now)).ToList();
         if (active.Count == 0) return;
@@ -186,7 +186,7 @@ public sealed partial class MainWindow
                 ImGui.SameLine();
                 ImGui.TextUnformatted(item.Name);
                 ImGui.SameLine();
-                Theme.MutedWrapped($"{ItemIcons.Remaining(effect, now)}：{item.Effect}");
+                Theme.MutedWrapped($"{ItemIcons.Remaining(effect, now)}：{item.EffectFor(scene.UseSlappy)}");
             }
         }, stripe: Theme.Violet);
     }

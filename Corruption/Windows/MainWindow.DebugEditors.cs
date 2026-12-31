@@ -109,7 +109,7 @@ public sealed partial class MainWindow
                 Apply(value > 0 ? 0 : item.Duration?.TotalSeconds ?? item.Uses);
             ImGui.SameLine();
             DebugNumber(s, item.Name + (timed ? "（秒）" : "（次）"), Math.Ceiling(value), timed ? 2592000 : 9999, Apply);
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip(item.Effect);
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip(item.EffectFor(scene.UseSlappy));
             ImGui.PopID();
 
             void Apply(double amount)

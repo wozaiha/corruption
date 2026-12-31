@@ -74,7 +74,10 @@ public sealed record AchievementDef(string Id, string Name, string Text, double 
     public string TextFor(bool slappy) => !slappy ? Text : Id switch
     {
         "painted" or "cum_dump" => $"累计获得 {Target} 次体表覆盖",
-        "head_to_toe" or "glazed" or "drenched" => $"需使用 Cummy 解锁 · {Text}",
+        "head_to_toe" => "面部、躯干、左右臂和左右腿同时有覆盖",
+        "glazed" => "面部实际覆盖达到 15 分",
+        "drenched" => "60 秒内获得 3 次有效体表覆盖",
+        "balls_deep" => "深度达到 15 厘米（骨骼估算 80%）累计 30 分钟",
         "both_ways" => "前后穴同时处于内射状态",
         "seconds" => "同一部位仍有储量时再次被内射",
         _ => Text,

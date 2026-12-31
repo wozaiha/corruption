@@ -29,7 +29,7 @@ public readonly record struct SlappyFluidBonus(double Surface, double Front, dou
             double units = amount < 50 ? 50 * Math.Max(0, amount - 1d) / 49 : amount;
             return (baseLayers + Math.Min(3, units / step)) * perLayer;
         }
-        return new(marked ? (coverage?.Tier ?? 3) * perLayer : 0, Inside(levels.Front.Amount, 50), Inside(levels.Rear.Amount, 100),
+        return new(marked ? (coverage?.BonusTier(mods) ?? 3) * perLayer : 0, Inside(levels.Front.Amount, 50), Inside(levels.Rear.Amount, 100),
             (mods.MarkedCap ?? balance.MarkedFactorCap) - 1);
     }
 }
@@ -77,6 +77,7 @@ public sealed partial class SceneEngine
         SlappyOnly = source != FluidSource.Cummy;
         pendingShot = null;
         wasMarked = null;
+        ResetSurface();
         slappyFill.Clear();
         ResetFill("切换来源，重新采样");
         SlappyEventStatus = "暂无事件";
@@ -90,7 +91,7 @@ public sealed partial class SceneEngine
     private readonly SlappyFill slappyFill = new();
     private int? slappyHeart;
     private SlappyLevels? levels;
-    private bool SlappyInUse => SlappyOnly && (slappyHeart.HasValue || levels.HasValue);
+    private bool SlappyInUse => SlappyOnly && (slappyHeart.HasValue || levels.HasValue || Coverage.HasValue);
     public SkinCoverage? Coverage { get; private set; }
     public bool IsMarked => Coverage is { } surface ? surface.Score > 0 : (slappyHeart & 4) is > 0;
     public bool IsFilled => levels?.Any ?? ((slappyHeart & Filled) is > 0);
@@ -106,11 +107,11 @@ public sealed partial class SceneEngine
         _ => Coverage?.Label ?? "无覆盖或填充",
     };
 
-    private void ObserveHeart(DateTime now, int? heart, SlappyLevels? sample, SkinCoverage? coverage = null)
+    private void ObserveHeart(DateTime now, int? heart, SlappyLevels? sample, SkinCoverage? coverage = null, bool hasLandings = false)
     {
         slappyHeart = SlappyOnly ? heart : null;
         levels = SlappyOnly && sample is { Valid: true } ? sample : null;
-        Coverage = SlappyInUse ? coverage : null;
+        Coverage = SlappyOnly ? coverage : null;
         FluidBonus = levels is { } current
             ? SlappyFluidBonus.Calculate(IsMarked, current, balance, ModifierBook.For(save), Coverage)
             : Coverage.HasValue
@@ -128,7 +129,13 @@ public sealed partial class SceneEngine
             }
         }
         else slappyFill.Clear();
-        NotePainted(now);
+        if (Coverage is { Regions: { } regions } skin && save.Setup != null && !save.Hidden && !save.Paused)
+        {
+            if (regions == SkinRegion.All && save.HeadToToe == 0) { save.HeadToToe = 1; dirty = true; }
+            if (skin.Face >= 15 && save.Glazed == 0) { save.Glazed = 1; dirty = true; }
+        }
+        if (hasLandings) wasMarked = null;
+        else NotePainted(now);
     }
 
     private bool? wasMarked;
@@ -192,6 +199,7 @@ public sealed partial class SceneEngine
         if (!SlappyOnly || !verified || partner == null || save.Paused || save.Hidden)
         {
             pendingShot = null;
+            ResetSurface();
             ResetFill("等待有效场景");
             return;
         }
@@ -210,6 +218,7 @@ public sealed partial class SceneEngine
             return;
 
         var corr = climaxed.Count > 0 && climaxed.Any(p => p.Key == partner.Key);
+        ObserveSurface(now, partner.Key, sample, climaxed);
         if (pendingShot is { } old && now - old.At > MergeWindow)
         {
             if (!old.Resolved) ResolveShot(now, partner, old, null, null);

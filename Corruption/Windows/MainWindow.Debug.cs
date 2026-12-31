@@ -422,6 +422,23 @@ public sealed partial class MainWindow
             Theme.MutedWrapped($"填充检测　{engine.SlappyFillStatus}");
             Theme.MutedWrapped($"上次判定　{engine.SlappyEventStatus}");
             Theme.MutedWrapped(surface);
+            if (ImGui.TreeNode("覆盖成就与接触计时"))
+            {
+                Theme.MutedWrapped($"{scene.DebugSurfaceStatus}　{engine.SurfaceStatus}　60 秒内 {engine.RecentCoats}/3 次");
+                if (engine.Status.Partner is { } partner)
+                    Theme.MutedWrapped($"当前搭档覆盖经验冷却 {engine.SurfaceCooldown(partner.Key, DateTime.UtcNow):0} 秒");
+                if (engine.Coverage is { Regions: { } regions } mapped)
+                {
+                    Theme.MutedWrapped($"面部 {mapped.Face}/15 分　经验档位 {mapped.BonusTier(ModifierBook.For(engine.Save))}/5");
+                    string Mark(SkinRegion part, string label) => (regions.HasFlag(part) ? "✓ " : "· ") + label;
+                    Theme.MutedWrapped(string.Join("　", Mark(SkinRegion.Face, "面部"), Mark(SkinRegion.Torso, "躯干"),
+                        Mark(SkinRegion.LeftArm, "左臂"), Mark(SkinRegion.RightArm, "右臂"),
+                        Mark(SkinRegion.LeftLeg, "左腿"), Mark(SkinRegion.RightLeg, "右腿")));
+                }
+                else Theme.MutedWrapped("无体表快照或未能定位附着区域");
+                Theme.MutedWrapped($"深度门槛 {SlappyDepth.DeepCm:0} cm，缺少读数时按骨骼 80%　{scene.DebugGoalDepth}");
+                ImGui.TreePop();
+            }
             Theme.MutedWrapped($"体液状态　{engine.SlappyFluidStatus}　经验加成 +{engine.FluidBonus.Factor - 1:0.##%}");
             if (ImGui.IsItemHovered()) ImGui.SetTooltip("体表覆盖值 1 / 10 / 25 / 50 / 100 分别对应 3% / 6% / 9% / 12% / 15%。体内优先按 Heart.Fill 各部位余量判断，排出中仍有余量就算填充。缺少有效读数时回退到 Heart.State 的标志值 8。旧版只有标记时固定 +9%。");
             if (engine.SlappyMarked) Theme.MutedWrapped(FluidDetails(engine.FluidBonus));

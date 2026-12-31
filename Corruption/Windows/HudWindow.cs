@@ -167,7 +167,7 @@ public sealed class HudWindow : Window
     }
 
     /// One icon per item working now, with what's left on hover.
-    private static void DrawEffects(CharacterSave save)
+    private void DrawEffects(CharacterSave save)
     {
         var now = DateTime.UtcNow;
         var first = true;
@@ -177,7 +177,7 @@ public sealed class HudWindow : Window
             if (!first) ImGui.SameLine();
             first = false;
             Theme.Icon(ItemIcons.Of(id), Theme.PinkSoft);
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"{item.Name}：{ItemIcons.Remaining(effect, now)}\n{item.Effect}");
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"{item.Name}：{ItemIcons.Remaining(effect, now)}\n{item.EffectFor(scene.UseSlappy)}");
         }
     }
 

@@ -9,7 +9,11 @@ public enum ItemRole { Anyone, Carry, Breed }
 public enum ItemCategory { Scene, Climax, Solo, Fertility, PregnancyCare }
 
 public sealed record ItemDef(string Id, string Name, int Price, ItemKind Kind, ItemRole Role, string Effect,
-    TimeSpan? Duration = null, int Uses = 0, string? Opposite = null);
+    TimeSpan? Duration = null, int Uses = 0, string? Opposite = null)
+{
+    public string EffectFor(bool slappy) => slappy && Id == ItemIds.CumMagnet
+        ? "有效体表覆盖获得经验时额外奖励一次覆盖经验和计数，冷却期间不消耗" : Effect;
+}
 
 /// An item working now: until a time, or for a number of uses.
 public sealed class ActiveEffect

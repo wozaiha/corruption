@@ -38,7 +38,7 @@ public class LocalizationTests
         }
         Assert.Contains("12%", TitleCatalog.Find("head_to_toe")!.EffectFor(true));
         Assert.Contains("12%", TitleCatalog.Find("both_ways")!.EffectFor(true));
-        Assert.Contains("Cummy", TitleCatalog.Find("glazed")!.EffectFor(true));
+        Assert.Contains("三倍", TitleCatalog.Find("glazed")!.EffectFor(true));
         Assert.Contains("10 次", TitleCatalog.HowTo(TitleCatalog.Find("painted")!, true));
         var messy = PersonaCatalog.FindTrait(PersonaIds.Messy)!;
         Assert.Contains("13.5%", messy.UpsideFor(true));

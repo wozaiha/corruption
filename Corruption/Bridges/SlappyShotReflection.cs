@@ -24,15 +24,23 @@ internal sealed class SlappyShotReflection
         return null;
     }
 
-    // READ-ONLY REFLECTION, c27d43eb CumKeep.cs and CumKeepSync.cs. BeforeDraw links the
-    // skin store to its sync writer. Never invoke the delegate or enumerate live pose-thread pieces.
-    internal static SkinCoverage? ReadCoverage(object? handler, uint territory)
+    internal static object? Fluid(object? handler)
     {
         try
         {
-            if (handler?.GetType().FullName != "GrabbySlappy.SlashCommands" || territory == 0
-                || Capture(handler, "GrabbySlappy.ClimaxHearts") is not { } hearts
-                || Capture(hearts, "GrabbySlappy.KeptFluid") is not { } fluid
+            return handler?.GetType().FullName == "GrabbySlappy.SlashCommands" &&
+                Capture(handler, "GrabbySlappy.ClimaxHearts") is { } hearts ? Capture(hearts, "GrabbySlappy.KeptFluid") : null;
+        }
+        catch (Exception) { return null; }
+    }
+
+    // READ-ONLY REFLECTION, c27d43eb CumKeep.cs and CumKeepSync.cs. BeforeDraw links the
+    // skin store to its sync writer. Never invoke the delegate or enumerate live pose-thread pieces.
+    internal static SkinCoverage? ReadCoverage(object? handler, uint territory, SlappyRegions? regions = null, nint self = 0)
+    {
+        try
+        {
+            if (territory == 0 || Fluid(handler) is not { } fluid
                 || fluid.GetType().GetField("BeforeDraw", Fields)?.GetValue(fluid) is not Delegate draw) return null;
             foreach (var callback in draw.GetInvocationList())
             {
@@ -44,7 +52,8 @@ internal sealed class SlappyShotReflection
                     || snapshot.GetType().GetField("Blobs")?.GetValue(snapshot) is not int blobs || blobs is < 0 or > 300
                     || snapshot.GetType().GetField("Strands")?.GetValue(snapshot) is not int strands || strands is < 0 or > 60)
                     return null;
-                return new(blobs, strands);
+                var counts = new SkinCoverage(blobs, strands);
+                return regions?.Read(snapshot, self, counts) ?? counts;
             }
         }
         catch (Exception) { /* A changed private layout must not interrupt Heart.Fill or shot detection. */ }

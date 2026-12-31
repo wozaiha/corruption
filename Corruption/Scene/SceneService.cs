@@ -122,6 +122,11 @@ public sealed class SceneService : IDisposable, IEngineHost
     internal BellyRenderer Belly { get; } = new();
 
     private readonly ContactService contact = new();
+    private readonly SlappyLandings landings = new();
+    private readonly SlappyRegions regions = new();
+    private readonly Dictionary<string, int> landed = new();
+    private readonly List<SlappyDepth> depths = [];
+    private bool listening;
     private readonly SlappyShotReflection shotReader = new();
     private readonly List<SlappyShot> shots = [];
 
@@ -204,6 +209,7 @@ public sealed class SceneService : IDisposable, IEngineHost
     public void Dispose()
     {
         Plugin.Framework.Update -= OnUpdate;
+        landings.Dispose();
 #if DEBUG
         AudioPreview.ClearMapping();
 #endif
@@ -337,7 +343,7 @@ public sealed class SceneService : IDisposable, IEngineHost
             engine.Sample(now, new SceneSample(act, pose, me.Position, Nearby, 0,
                 cummy.LayerCount, self, detector.Excluded,
                 cummy.HasV5 ? cummy.Stages : null, cummy.HasV5 ? cummy.Blocked : null, cummy.HasV5 ? cummy.PartSizes : null,
-                cummy.HasV6 ? cummy.Creampies : null, PoseReader.ExclusionOf(me), contact.State, acts.File.CountSlappyDps ? slappyPartner : null, loss, slappy.HeartState, slappy.Levels, performer, shots, coverage),
+                cummy.HasV6 ? cummy.Creampies : null, PoseReader.ExclusionOf(me), contact.State, acts.File.CountSlappyDps ? slappyPartner : null, loss, slappy.HeartState, slappy.Levels, performer, shots, coverage, listening ? landed : null, depths),
                 partner => CountWatchers(me, partner, engine));
             UpdateBellyTag(Sandbox ? null : engine, now);
             if (engine.CountingSlappyDps) DpsAnimation = detector.DpsAnimation(now);
@@ -468,6 +474,7 @@ public sealed class SceneService : IDisposable, IEngineHost
         Belly.EndPreview();
         slappy.ResetDiagnostics();
 #endif
+        landings.Dispose();
         contentId = id;
         Engine = null;
         ScreenCleared = false;
@@ -698,7 +705,12 @@ public sealed class SceneService : IDisposable, IEngineHost
         var handler = slappy.Available && Plugin.CommandManager.Commands.TryGetValue("/slappy", out var command)
             ? command.Handler.Target : null;
         var starts = shotReader.Sample(handler);
-        coverage = SlappyShotReflection.ReadCoverage(handler, Plugin.ClientState.TerritoryType);
+        var zone = Plugin.ClientState.TerritoryType;
+        var hits = landings.Sample(SlappyShotReflection.Fluid(handler), me.EntityId, me.Address, zone);
+        listening = hits != null;
+        landed.Clear();
+        depths.Clear();
+        coverage = SlappyShotReflection.ReadCoverage(handler, zone, regions, me.Address);
         Belly.ObserveSlappy(links?.ReceivingBelly == true, slappy.Available);
         var dpsLoss = !engine.TrackingDps || !acts.File.CountSlappyDps ? SignalLoss.None
             : priority.Waiting ? SignalLoss.SlappyError : slappy.ReadLoss;
@@ -752,6 +764,8 @@ public sealed class SceneService : IDisposable, IEngineHost
             var linked = useSlappy && distance <= balance.SceneRangeYalms && targets != null;
             if ((presence is null && !linked) || PoseReader.ExclusionOf(pc) != Exclusion.None) continue;
             var player = new PeerRecord { Name = pc.Name.TextValue, World = pc.HomeWorld.Value.Name.ExtractText() };
+            if (hits != null && distance <= balance.SceneRangeYalms && presence?.Paused != true
+                && hits.TryGetValue(pc.Address, out var points)) landed[player.Key] = points;
             if (starts != null && distance <= balance.SceneRangeYalms && presence?.Paused != true
                 && starts.TryGetValue(pc.Address, out var inside))
                 shots.Add(new(player, inside));
@@ -796,6 +810,13 @@ public sealed class SceneService : IDisposable, IEngineHost
             if (!linked || tag.Paused) continue;
             if (slappyPartner?.Partner is not { } best || distance < best.Distance)
                 slappyPartner = new SlappyScene(nearby[^1].Player, speed);
+        }
+        foreach (var link in displayLinks)
+        {
+            if (link.EntityId == me.EntityId || link.Target.Opening == null || DepthCm(link) is not { } cm) continue;
+            var peer = Plugin.ObjectTable.SearchById(link.EntityId) as IPlayerCharacter;
+            if (peer == null || peer.Address != link.Partner) continue;
+            depths.Add(new($"{peer.Name.TextValue}@{peer.HomeWorld.Value.Name.ExtractText()}", link.Target, cm));
         }
         if (slappyPartner is { } selected) slappyPartner = selected with { LinkedPlayers = linkedPlayers };
         if (slappyPartner is { } pair && links != null && !links.SelfSpots.Any(s => s is 0 or 1)
@@ -1139,6 +1160,8 @@ public sealed class SceneService : IDisposable, IEngineHost
     public string DebugSlappyPress => slappy.LastPress;
     public bool DebugWarmupSent => warmup.Submitted(DateTime.UtcNow);
     public bool DebugSlappyRequested { private get; set; }
+    public string DebugSurfaceStatus => listening ? "Landed 已连接" : "Landed 不可用，沿用首次覆盖判定";
+    public string DebugGoalDepth => string.Join("、", depths.Select(d => $"{d.Partner} {SlappyTarget.PartName(d.Target.Spot)} {d.Cm:0.0} cm"));
     public string DebugShotStatus => shotReader.Status;
     public string DebugSlappyStatus { get; private set; } = "等待检测";
     public SlappyScene? DebugSlappyPartner { get; private set; }

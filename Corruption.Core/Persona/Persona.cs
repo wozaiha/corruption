@@ -12,7 +12,7 @@ public sealed record PersonaDef(string Id, string Name, PersonaKind Kind, string
     ItemRole Role = ItemRole.Anyone)
 {
     public string UpsideFor(bool slappy) => slappy && Id == PersonaIds.Messy
-        ? "体表覆盖加成提高至 13.5%，前后穴各按储量加成 13.5%～27%"
+        ? "体表每档加成提高至 4.5%，前后穴各按储量加成 13.5%～27%"
         : Upside;
 }
 
