@@ -262,6 +262,8 @@ public class FakeHost : IEngineHost
 
     public int Pushes;
     public List<PeerRecord?> SlappyGrabs { get; } = [];
+    public int BellyRubs;
+    public void BellyRubbed() => BellyRubs++;
     public void SlappyGrope(PeerRecord? target) => SlappyGrabs.Add(target);
     public int MilkShown;
     public void SlappyMilk() => MilkShown++;

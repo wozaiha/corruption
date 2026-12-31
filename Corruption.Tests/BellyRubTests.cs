@@ -77,7 +77,9 @@ public class BellyRubTests
         Assert.Equal(2, r.Save.Pregnancy.Nurture);
         Assert.Equal("今天已抚摸过自己的孕腹。", r.Engine.RubOwnBelly(r.Now));
         Assert.Equal(2, r.Save.Pregnancy.Nurture);
+        Assert.Equal(1, r.Host.BellyRubs);
         Assert.Null(r.Engine.RubOwnBelly(r.Now.AddDays(1)));
+        Assert.Equal(2, r.Host.BellyRubs);
         Assert.Equal(4, r.Save.Pregnancy.Nurture);
         Assert.Equal(PregnancyBook.NeedsConfirmed, Expecting.Rig(2, confirmed: false).Engine.RubOwnBelly(EngineRig.T0));
     }

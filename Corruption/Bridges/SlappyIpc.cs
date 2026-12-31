@@ -40,6 +40,19 @@ internal sealed class SlappyIpc
         return links.Count > 0 ? "DPS 互动中" : null;
     }
 
+    // Live.Pairs only exposes links involving the local player.
+    internal bool ReadPoseLinks(HashSet<int> linked)
+    {
+        if (!enabled.HasFunction || !enabled.InvokeFunc()) return false;
+        if (dps.HasFunction && dps.InvokeFunc())
+            foreach (var pair in pairs.InvokeFunc())
+            {
+                linked.Add(pair.Giver);
+                linked.Add(pair.Receiver);
+            }
+        return true;
+    }
+
     internal string Start(int self, int partner, int spot)
     {
         try

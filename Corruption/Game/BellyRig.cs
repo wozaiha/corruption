@@ -81,14 +81,9 @@ internal sealed unsafe class BellyRig(int peerIndex = -1, uint peerId = 0)
         var skeleton = body->Skeleton;
         if (skeleton == null || skeleton->PartialSkeletonCount == 0 || skeleton->PartialSkeletons == null) return null;
         var pose = skeleton->PartialSkeletons[0].GetHavokPose(0);
-        if (pose == null || pose->Skeleton == null || pose->ModelInSync == 0) return null;
+        if (!Usable(pose)) return null;
         var rig = pose->Skeleton;
         int count = rig->Bones.Length;
-        if (count is <= 0 or > 4096 || rig->Bones.Data == null || rig->ReferencePose.Data == null ||
-            rig->ParentIndices.Data == null || pose->ModelPose.Data == null || pose->LocalPose.Data == null ||
-            pose->BoneFlags.Data == null || pose->LocalPose.Length < count ||
-            pose->ModelPose.Length < count || rig->ReferencePose.Length < count ||
-            rig->ParentIndices.Length < count || pose->BoneFlags.Length < count) return null;
         var key = new Identity((nint)body, (nint)skeleton, (nint)pose, (nint)rig, (nint)pose->ModelPose.Data, (nint)rig->Bones.Data, count);
         if (key != identity)
         {
@@ -100,7 +95,20 @@ internal sealed unsafe class BellyRig(int peerIndex = -1, uint peerId = 0)
         return bones.Count == 0 ? null : pose;
     }
 
-    private static Quaternion Rest(hkaSkeleton* rig, int index)
+    internal static bool Usable(hkaPose* pose)
+    {
+        if (pose == null || pose->Skeleton == null || pose->ModelInSync == 0) return false;
+        var rig = pose->Skeleton;
+        int count = rig->Bones.Length;
+        if (count is <= 0 or > 4096 || rig->Bones.Data == null || rig->ReferencePose.Data == null ||
+            rig->ParentIndices.Data == null || pose->ModelPose.Data == null || pose->LocalPose.Data == null ||
+            pose->BoneFlags.Data == null || pose->LocalPose.Length < count ||
+            pose->ModelPose.Length < count || rig->ReferencePose.Length < count ||
+            rig->ParentIndices.Length < count || pose->BoneFlags.Length < count) return false;
+        return true;
+    }
+
+    internal static Quaternion Rest(hkaSkeleton* rig, int index)
     {
         var turn = Quaternion.Identity;
         for (int depth = 0; index >= 0; depth++)

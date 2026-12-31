@@ -37,6 +37,8 @@ public readonly record struct BellyAdjustment(BellyChange Main, BellyChange Spin
 public sealed record BellyFit(bool Special, BellyChange Main, BellyChange Spine, BellyEstimate Peaks,
     BellyEstimate MainWeights, bool Sparse)
 {
+    internal BellySurface Surface { get; init; }
+    public float WristReach(BellyAdjustment change) => Surface.Reach(Special, change);
     internal BellyCurve? Curve { get; init; }
     public BellyProfile Profile => Curve?.Profile ?? BellyProfile.Generic;
 
@@ -86,6 +88,7 @@ public sealed class BellyFitter(BellyJoint hip, BellyJoint spine, BellyJoint? bu
     private readonly float[] depth = new float[3];
     private readonly int[] skinCount = new int[3];
     private float maxBulge, maxLower;
+    private BellySurface surface;
 
     public void Add(Vector3 vertex, float s, float h, float b, float lower = 0, bool skin = false)
     {
@@ -103,6 +106,10 @@ public sealed class BellyFitter(BellyJoint hip, BellyJoint spine, BellyJoint? bu
             samples[band]++;
             if (skin)
             {
+                // A front skin sample near the centre of the hand path, in model space.
+                if (band == 2 && p.Y < .085f && x < .025f && vertex.Z - hip.Origin.Z > surface.Depth)
+                    surface = new(vertex.Z - hip.Origin.Z, hip.Forward(vertex).Z, spine.Forward(vertex).Z,
+                        bulge?.Forward(vertex).Z ?? 0, h, s, b, lower);
                 depth[band] = Math.Max(depth[band], p.Z);
                 skinCount[band]++;
                 maxBulge = Math.Max(maxBulge, b);
@@ -177,11 +184,11 @@ public sealed class BellyFitter(BellyJoint hip, BellyJoint spine, BellyJoint? bu
     public BellyFit Fit(bool special, bool lowerCompatible = false)
     {
         var profile = Identify(special, lowerCompatible);
-        if (profile == BellyProfile.Generic) return Generic(special);
+        if (profile == BellyProfile.Generic) return Generic(special) with { Surface = surface };
         var curve = new BellyCurve(profile, height, (m,s,y) => Measure(special,m,s,false,y));
         var weights = Measure(special, default, default, true);
         var full = curve.Adjust(1, BellyTuning.Default, Quaternion.Identity, weights, false);
-        return new(special, full.Main, full.Spine, full.Estimate, weights, false) { Curve = curve };
+        return new(special, full.Main, full.Spine, full.Estimate, weights, false) { Curve = curve, Surface = surface };
     }
 
     private BellyFit Generic(bool special)

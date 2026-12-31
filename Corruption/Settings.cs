@@ -35,6 +35,9 @@ public sealed class Settings : IPluginConfiguration
 
     public bool ShowInCutscenesAndGpose { get; set; }
 
+    public bool LieInLabour { get; set; } = true;
+    public bool ShowOthersLabour { get; set; } = true;
+    public bool ShowBellyRub { get; set; } = true;
     public bool ShareBoneBelly { get; set; }
     public bool ShowPeerBellies { get; set; } = true;
     // Legacy preview setting, migrated to each character’s Belly slot.

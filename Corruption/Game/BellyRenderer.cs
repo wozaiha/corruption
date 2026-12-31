@@ -23,6 +23,7 @@ internal sealed class BellyRenderer : IDisposable
     internal string Order { get; private set; } = "未检测";
     internal int Hooks => hooks.Count;
     internal BellyRig Rig => rig;
+    internal FamilyPoses Poses { get; } = new();
     internal PeerBellies Peers { get; } = new();
     internal BellyOutfit Outfit { get; } = new();
     internal float Progress => progress;
@@ -85,6 +86,7 @@ internal sealed class BellyRenderer : IDisposable
         rig.BypassRue = TestToy = BypassPulse = PreviewTwins = false;
         Preview = null;
         PreviewTuning = null;
+        Poses.EndPreview();
     }
 #endif
 
@@ -98,7 +100,7 @@ internal sealed class BellyRenderer : IDisposable
         var nowUtc = DateTime.UtcNow;
         var visual = engine == null ? null : PregnancyVisualPlan.Wanted(engine.Save, nowUtc,
             settings.RemoveVisualWhilePaused, settings.TierVisualsEnabled);
-        if (visual?.Kind != VisualKind.BoneBelly && !rig.Pending && active == null && Peers.Count == 0
+        if (visual?.Kind != VisualKind.BoneBelly && !rig.Pending && active == null && Peers.Count == 0 && !Poses.Active
 #if DEBUG
             && Preview == null
 #endif
@@ -161,7 +163,7 @@ internal sealed class BellyRenderer : IDisposable
         {
             rig.ResetPulse();
             if (Status is "已应用" or "已恢复残留并应用") Status = "孕期进度为零";
-            if (Peers.Count == 0) return;
+            if (Peers.Count == 0 && !Poses.Active) return;
         }
         var now = Environment.TickCount64;
         if (active != null && (!behind || now < retryAt || hooks.Count >= 4)) return;
@@ -202,7 +204,7 @@ internal sealed class BellyRenderer : IDisposable
 
     private nint Run(Hook<Render> hook, nint a, nint b, nint c, int d)
     {
-        if (hook != active || busy || failed || (progress <= 0 && !rig.Pending && Peers.Count == 0))
+        if (hook != active || busy || failed || (progress <= 0 && !rig.Pending && Peers.Count == 0 && !Poses.Active))
             return hook.Original(a,b,c,d);
         if (!Plugin.Framework.IsInFrameworkUpdateThread)
         {
@@ -221,6 +223,7 @@ internal sealed class BellyRenderer : IDisposable
             {
                 if (First() && !Plugin.ClientState.IsGPosing)
                 {
+                    Poses.Finish(restore: true);
                     if (progress > 0)
                     {
                         capture = rig.Apply(player, progress);
@@ -228,11 +231,14 @@ internal sealed class BellyRenderer : IDisposable
                     }
                     else if (rig.Pending) rig.Restore(player);
                     Peers.Apply();
+                    Poses.Apply(rig, capture);
                 }
             }
             catch (Exception ex) { Fail(ex); }
             var result = hook.Original(a,b,c,d);
             // Keep the rendered pose intact for Slappy's later UI measurements.
+            try { Poses.Finish(restore: false); }
+            catch (Exception ex) { Fail(ex); }
             Peers.Capture();
             if (capture)
             {
@@ -264,6 +270,7 @@ internal sealed class BellyRenderer : IDisposable
         {
             if (!behind && Plugin.Framework.IsInFrameworkUpdateThread && !Plugin.ClientState.IsGPosing)
             {
+                Poses.Finish(restore: true);
                 if (rig.Pending) rig.Restore(player);
                 Peers.Apply(restore: true);
             }

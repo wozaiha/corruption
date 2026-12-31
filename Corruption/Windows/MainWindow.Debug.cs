@@ -91,6 +91,11 @@ public sealed partial class MainWindow
     {
         var belly = scene.Belly;
         var rig = belly.Rig;
+        var poses = belly.Poses;
+        if (ImGui.SmallButton(poses.PreviewLie ? "测试起身" : "测试躺下")) poses.PreviewLie = !poses.PreviewLie;
+        ImGui.SameLine();
+        if (ImGui.SmallButton("测试抚摸（4.5 秒）")) poses.PreviewRub = true;
+        Theme.MutedWrapped($"姿势 · {poses.Status} · 其他玩家躺下 {poses.Others} 人。仅本机预览，不计照护。");
         var mode = (int)rig.Mode;
         ImGui.SetNextItemWidth(220 * Scale);
         if (ImGui.Combo("骨骼模式", ref mode, BellyModes, BellyModes.Length)) rig.Mode = (BellyMode)mode;

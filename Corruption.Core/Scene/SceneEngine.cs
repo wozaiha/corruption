@@ -91,6 +91,7 @@ public interface IEngineHost
     void SaveProgress();
     void SlappyPush();
     void SlappyMilk();
+    void BellyRubbed();
     void SlappyGrope(PeerRecord? target);
 }
 

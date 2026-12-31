@@ -69,6 +69,8 @@ public sealed class SceneService : IDisposable, IEngineHost
         {
             if (currentEngine == value) return;
             FinishMilkGrab();
+            Belly.Poses.Reset();
+            nextPoseCheck = 0;
             if (currentEngine != null) currentEngine.Climaxed -= OnOwnClimax;
             warmup = new();
             currentEngine = value;
@@ -188,6 +190,49 @@ public sealed class SceneService : IDisposable, IEngineHost
         bridges.EndSession();
     }
 
+    public void BellyRubbed()
+    {
+        if (!Sandbox && settings.ShowBellyRub) Belly.Poses.Rub();
+    }
+
+    private readonly HashSet<int> poseLinks = [];
+    private long nextPoseCheck;
+    private string? handBlock;
+    private bool checkingHands;
+
+    private void UpdateFamilyPoses()
+    {
+        var poses = Belly.Poses;
+        if (!poses.NeedsCheck(Engine, settings)) return;
+        var hands = poses.NeedsRubCheck;
+        var now = Environment.TickCount64;
+        if (now >= nextPoseCheck || hands && !checkingHands || !poses.Active)
+        {
+            nextPoseCheck = now + 100;
+            checkingHands = hands;
+            poseLinks.Clear();
+            handBlock = null;
+            try
+            {
+                // IPC has no hand ownership gate. Reuse the marked read-only fallback for rubs only.
+                if (slappy.ReadPoseLinks(poseLinks) && hands)
+                    handBlock = ReadMilkGrab() switch
+                    {
+                        null => "无法确认 Slappy 手部状态（反射）",
+                        { HandsBusy: true } or { Target: not 0 } => "Slappy 手部占用",
+                        _ => null,
+                    };
+            }
+            catch
+            {
+                handBlock = "Slappy 状态读取失败";
+                if (Plugin.ObjectTable.LocalPlayer is { } local) poseLinks.Add(local.ObjectIndex);
+            }
+        }
+        poses.Update(Engine, settings, ScreenCleared, BusyFlags.Any(flag => Plugin.Condition[flag]),
+            poseLinks, handBlock);
+    }
+
     private void OnUpdate(IFramework framework)
     {
 #if DEBUG
@@ -197,6 +242,7 @@ public sealed class SceneService : IDisposable, IEngineHost
         if (milkGrab != null && (Environment.TickCount64 >= milkGrabUntil || Engine?.CanGropeOnMilk != true
             || Sandbox || settings.UseCummy || Plugin.ClientState.IsGPosing)) FinishMilkGrab();
         CheckKeys();
+        UpdateFamilyPoses();
         Belly.Update(Engine, settings, ScreenCleared, bridges.Visuals.PregnancyApplied);
 
         var now = DateTime.UtcNow;
@@ -260,6 +306,7 @@ public sealed class SceneService : IDisposable, IEngineHost
             if (plates.Current.Count > 0) plates.Current = new Dictionary<uint, RenderedPlate>();
             Nearby = [];
         }
+        Belly.Poses.Sample();
     }
 
     private BellyTag? publishedBelly;
@@ -667,10 +714,13 @@ public sealed class SceneService : IDisposable, IEngineHost
                 && heels.ReadBelly(pc.ObjectIndex) is { } visual)
                 Belly.Peers.See(pc, visual, links?.ForPartner(pc.ObjectIndex)?.Links
                     .Any(link => link.Entering && link.Spot is 0 or 1) == true);
+            var bump = heels.ReadBump(pc.ObjectIndex);
+            if (settings.ShowOthersLabour && !tag.Paused && bump is { Labour: true })
+                Belly.Poses.Candidates.Add((pc, distance));
             var observed = PoseReader.Read(pc, out var animLocked);
             nearby.Add((pc.EntityId, new VisiblePlayer(player, distance, observed, tag, heels.ReadExtra(pc.ObjectIndex),
                 body, heels.ReadTitle(pc.ObjectIndex), heels.ReadPersona(pc.ObjectIndex), heels.ReadSignal(pc.ObjectIndex), heels.ReadLanding(pc.ObjectIndex), heels.ReadBonds(pc.ObjectIndex), AnimLocked: animLocked, OnStage: onStage, Position: pc.Position,
-                Kin: heels.ReadKin(pc.ObjectIndex), Bump: heels.ReadBump(pc.ObjectIndex), Rub: heels.ReadRub(pc.ObjectIndex),
+                Kin: heels.ReadKin(pc.ObjectIndex), Bump: bump, Rub: heels.ReadRub(pc.ObjectIndex),
                 Milk: heels.ReadMilk(pc.ObjectIndex))));
             if (!linked || tag.Paused) continue;
             if (slappyPartner?.Partner is not { } best || distance < best.Distance)

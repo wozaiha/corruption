@@ -207,6 +207,7 @@ public sealed partial class SceneEngine
         p.SelfRubDay = today;
         Nurture.Add(p, Nurture.SelfRub);
         host.Notify("你抚摸了自己的孕腹。");
+        host.BellyRubbed();
         host.SaveProgress();
         return null;
     }

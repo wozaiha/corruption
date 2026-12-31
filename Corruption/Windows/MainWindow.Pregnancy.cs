@@ -493,6 +493,13 @@ public sealed partial class MainWindow
         Theme.CardBox("pregnancy", () =>
         {
             Theme.Heading(FontAwesomeIcon.Seedling, "怀孕");
+            var showLabour = settings.ShowOthersLabour;
+            if (ImGui.Checkbox("显示其他玩家的分娩姿势", ref showLabour))
+            {
+                settings.ShowOthersLabour = showLabour;
+                settings.Save();
+            }
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("显示 50 星码内最近的 8 名分娩玩家。移动或播放其他动作时暂停。Slappy 仅能识别涉及本人的 DPS 连接。");
             var showOthers = settings.ShowPeerBellies;
             if (ImGui.Checkbox("显示同步玩家分享的骨骼孕腹", ref showOthers))
             {
@@ -551,6 +558,20 @@ public sealed partial class MainWindow
                         engine.SetMilkedBy(CarePermissionValues[milkPermission]);
                     Theme.MutedWrapped("父亲指本次泌乳对应的孩子父亲。「伴侣」还包括羁绊伴侣和当前有效场景的主搭档。距离限 5 星码。选中泌乳中的玩家后，/corr milk 会向对方发出请求。");
                 }
+                var lie = settings.LieInLabour;
+                if (ImGui.Checkbox("分娩时自动躺下", ref lie))
+                {
+                    settings.LieInLabour = lie;
+                    settings.Save();
+                }
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip("仅改变本机看到的姿势。移动、其他动作或 DPS 互动时暂停。");
+                var rubHand = settings.ShowBellyRub;
+                if (ImGui.Checkbox("抚摸自己孕腹时播放右手动作", ref rubHand))
+                {
+                    settings.ShowBellyRub = rubHand;
+                    settings.Save();
+                }
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip("持续 4.5 秒。手部占用或动作冲突时跳过，不影响照护结算。");
                 var labour = p.LabourEnabled;
                 if (ImGui.Checkbox("互动分娩", ref labour)) engine.SetLabour(labour);
                 Theme.MutedWrapped($"到期后在主页、HUD 或用 /corr labour 开始。每 {Labour.Every} 秒宫缩一次，后 {Labour.Open} 秒可点击用力或输入 /corr push，每次照护 +{Nurture.Push}。独自需 {Labour.Pushes} 次，{Labour.ReachYalms} 星码内有玩家陪伴时需 {Labour.PushesWithCompany} 次。陪伴照护 +{Nurture.Companion}，父亲或羁绊伴侣共 +{Nurture.CloseCompanion}。在线 {balance.LabourSeconds / 60:0.#} 分钟后自动完成，离线暂停。关闭后到期自动分娩，进行中的分娩会立即完成。");
