@@ -19,6 +19,36 @@ public static class GroupCheck
         => Math.Min(b.GroupFactorCap, 1 + b.XpPerGroupMember * Math.Max(0, participants - 2));
 }
 
+/// Several players nearby climaxing together. Each client decides for itself from the climax counts it sees.
+public sealed class SharedMoment
+{
+    private readonly List<(string Key, DateTime At)> rises = [];
+    private DateTime? own;
+
+    /// A nearby player's climax count went up.
+    public void NoteRise(string key, DateTime now) => rises.Add((key, now));
+
+    /// The local character climaxed in a scene with a partner. One moment at a time.
+    public void OwnClimax(DateTime now) => own ??= now;
+
+    /// Once the window after the local climax has passed: how many others climaxed within it, before or after. Null
+    /// while there's nothing to settle.
+    public int? Settle(DateTime now, double windowSeconds)
+    {
+        rises.RemoveAll(r => (now - r.At).TotalSeconds > windowSeconds * 2 + 5);
+        if (own is not { } mine || (now - mine).TotalSeconds < windowSeconds) return null;
+        own = null;
+        return rises.Where(r => Math.Abs((r.At - mine).TotalSeconds) <= windowSeconds)
+            .Select(r => r.Key).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+    }
+
+    public void Reset()
+    {
+        rises.Clear();
+        own = null;
+    }
+}
+
 public sealed partial class SceneEngine
 {
     private readonly HashSet<string> groupKeys = new(StringComparer.OrdinalIgnoreCase);
@@ -65,5 +95,28 @@ public sealed partial class SceneEngine
         if (tally is not null) tally.GroupClimaxes++;
         GiveXp(balance.ClimaxXp * (ModifierBook.For(save).PartnerClimaxShare ?? balance.PartnerClimaxShare) * balance.GroupClimaxShare);
         host.Notify($"{peer.Name} 在你身边高潮了。");
+    }
+
+    private readonly SharedMoment shared = new();
+
+    /// Twenty seconds after the local climax: enough others climaxing around it makes a shared moment.
+    private void SettleSharedMoment(DateTime now)
+    {
+        if (shared.Settle(now, balance.SharedMomentSeconds) is not { } others || others < balance.SharedMomentMinOthers) return;
+        save.SharedMoments++;
+        save.PeakShared = Math.Max(save.PeakShared, others);
+        if (tally is not null) tally.SharedMoments++;
+        var message = $"你与另外 {others} 人共同高潮。";
+        var pays = !save.Paused && (now - save.LastSharedPaidUtc).TotalMinutes >= balance.SharedMomentGapMinutes;
+        if (pays)
+        {
+            save.LastSharedPaidUtc = now;
+            var sins = (int)balance.SharedMomentSins;
+            GiveXp(balance.SharedMomentXp * Math.Min(others, balance.SharedMomentMaxOthers));
+            Sins.Earn(save.Wallet, sins);
+            host.Notify($"{message}+{sins} 罪币。");
+        }
+        else host.Notify(message);
+        host.SaveProgress();
     }
 }

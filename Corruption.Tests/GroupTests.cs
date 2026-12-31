@@ -237,3 +237,204 @@ public class GroupSceneTests
         Assert.Equal((factors with { Group = 1 }).Total * 1.15, factors.Total, 9);
     }
 }
+
+public class SharedMomentTests
+{
+    private static readonly DateTime T = EngineRig.T0;
+
+    [Fact]
+    public void BothWindowEdgesCountAndResetClearsPendingEvents()
+    {
+        var moment = new SharedMoment();
+        moment.NoteRise("A", T.AddSeconds(-20));
+        moment.OwnClimax(T);
+        moment.NoteRise("B", T.AddSeconds(20));
+        Assert.Equal(2, moment.Settle(T.AddSeconds(20), 20));
+        moment.OwnClimax(T.AddSeconds(21));
+        moment.Reset();
+        Assert.Null(moment.Settle(T.AddSeconds(41), 20));
+    }
+
+    [Fact]
+    public void ParticipantAndPartnerCreditsDoNotConsumeTheSharedReward()
+    {
+        var r = Rig(1);
+        r.Others = [Crowd.Player("Near 0", 2)];
+        Together(r);
+        Assert.Equal(1, r.Save.SharedMoments);
+        Assert.Equal(1, r.Save.GroupClimaxes);
+        Assert.Equal(1, Crowd.Stat(r, GoalKind.PartnerClimaxes));
+    }
+
+    [Fact]
+    public void ThreeTogether()
+    {
+        var moment = new SharedMoment();
+        moment.NoteRise("Bob B@W", T.AddSeconds(-5));
+        moment.OwnClimax(T);
+        moment.NoteRise("Carol C@W", T.AddSeconds(12));
+        Assert.Null(moment.Settle(T.AddSeconds(19), 20));
+        Assert.Equal(2, moment.Settle(T.AddSeconds(20), 20));
+        Assert.Null(moment.Settle(T.AddSeconds(21), 20));
+    }
+
+    [Fact]
+    public void TooEarlyOrTooLateDoesNotCount()
+    {
+        var moment = new SharedMoment();
+        moment.NoteRise("Early E@W", T.AddSeconds(-30));
+        moment.NoteRise("Bob B@W", T);
+        moment.OwnClimax(T);
+        moment.NoteRise("Late L@W", T.AddSeconds(40));
+        Assert.Equal(1, moment.Settle(T.AddSeconds(41), 20));
+    }
+
+    [Fact]
+    public void OnePlayerCountsOnce()
+    {
+        var moment = new SharedMoment();
+        moment.OwnClimax(T);
+        moment.NoteRise("Bob B@W", T.AddSeconds(1));
+        moment.NoteRise("Bob B@W", T.AddSeconds(15));
+        Assert.Equal(1, moment.Settle(T.AddSeconds(20), 20));
+    }
+
+    /// By hand, at the top, with people around who aren't in the scene.
+    private static EngineRig Rig(int around)
+    {
+        var r = Crowd.Rig();
+        r.Save.Setup!.AutoClimax = false;
+        r.Save.Arousal = 100;
+        r.Others = Enumerable.Range(0, around).Select(i => Crowd.Player($"Near {i}", 10, inAct: false)).ToList();
+        r.Run(11);
+        return r;
+    }
+
+    /// The local climax, with Bob and everyone around climaxing a few seconds later.
+    private static void Together(EngineRig r, bool bob = true)
+    {
+        r.Save.Arousal = 100;
+        Assert.Null(r.Engine.TryManualClimax(r.Now));
+        r.Run(3);
+        if (bob) r.BobTag = r.BobTag with { ClimaxCount = r.BobTag.ClimaxCount + 1 };
+        r.Others = r.Others.Select(p => p.Climaxed()).ToList();
+        r.Run(25);
+    }
+
+    [Fact]
+    public void ThePartnerAndOneMoreMakeAMoment()
+    {
+        var r = Rig(1);
+        var sins = r.Save.Wallet.Sins;
+        Together(r);
+        Assert.Equal(1, r.Save.SharedMoments);
+        Assert.Equal(2, r.Save.PeakShared);
+        Assert.Contains("你与另外 2 人共同高潮。+10 罪币。", r.Host.Notes);
+        Assert.True(r.Save.Wallet.Sins - sins >= 10);
+    }
+
+    [Theory]
+    [InlineData(1, 30)]
+    [InlineData(3, 60)]
+    [InlineData(5, 60)]
+    public void ItPaysForEachOtherUpToFour(int around, double xp)
+    {
+        var paid = Rig(around);
+        Together(paid);
+        var unpaid = Rig(around);
+        unpaid.Balance.SharedMomentXp = 0;
+        Together(unpaid);
+        Assert.Equal(xp, Crowd.Total(paid) - Crowd.Total(unpaid), 6);
+        Assert.Equal(around + 1, paid.Save.PeakShared);
+    }
+
+    [Fact]
+    public void OnlyThePartnerIsNoMoment()
+    {
+        var r = Rig(0);
+        Together(r);
+        Assert.Equal(0, r.Save.SharedMoments);
+        Assert.DoesNotContain(r.Host.Notes, n => n.StartsWith("你与另外"));
+    }
+
+    [Fact]
+    public void SomeoneJustSeenIsNotARise()
+    {
+        var r = Rig(0);
+        r.Save.Arousal = 100;
+        Assert.Null(r.Engine.TryManualClimax(r.Now));
+        r.BobTag = r.BobTag with { ClimaxCount = 1 };
+        r.Others = [Crowd.Player("New N", 10, inAct: false, climaxes: 9)];
+        r.Run(25);
+        Assert.Equal(0, r.Save.SharedMoments);
+    }
+
+    [Fact]
+    public void FartherThanFifteenYalmsDoesNotCount()
+    {
+        var r = Crowd.Rig();
+        r.Save.Setup!.AutoClimax = false;
+        r.Others = [Crowd.Player("Far F", 20, inAct: false)];
+        r.Run(11);
+        Together(r);
+        Assert.Equal(0, r.Save.SharedMoments);
+    }
+
+    [Fact]
+    public void ASoloClimaxStartsNone()
+    {
+        var r = Crowd.Rig();
+        r.Save.Setup!.AutoClimax = false;
+        r.BobVisible = false;
+        r.Act.Solo = true;
+        r.Others = [Crowd.Player("Near 0", 10, inAct: false), Crowd.Player("Near 1", 11, inAct: false)];
+        r.Run(11);
+        Together(r, bob: false);
+        Assert.Equal(0, r.Save.SharedMoments);
+    }
+
+    [Fact]
+    public void AgainWithinFifteenMinutesIsCountedAndPaysNothing()
+    {
+        var r = Rig(1);
+        Together(r);
+        r.Run(120);
+        var before = r.Host.Notes.Count;
+        Together(r);
+        Assert.Equal(2, r.Save.SharedMoments);
+        Assert.Contains("你与另外 2 人共同高潮。", r.Host.Notes.Skip(before));
+        Assert.Single(r.Host.Notes, n => n.StartsWith("你与另外") && n.Contains("罪币"));
+
+        r.Run(15 * 60);
+        Together(r);
+        Assert.Equal(3, r.Save.SharedMoments);
+        Assert.Equal(2, r.Host.Notes.Count(n => n.StartsWith("你与另外") && n.Contains("罪币")));
+    }
+
+    [Fact]
+    public void PausedItIsCountedAndPaysNothing()
+    {
+        var r = Rig(1);
+        r.Save.Arousal = 100;
+        Assert.Null(r.Engine.TryManualClimax(r.Now));
+        r.Run(3);
+        r.BobTag = r.BobTag with { ClimaxCount = 1 };
+        r.Others = r.Others.Select(p => p.Climaxed()).ToList();
+        r.Run(2);
+        r.Engine.Pause();
+        r.Run(25);
+        Assert.Equal(1, r.Save.SharedMoments);
+        Assert.Contains("你与另外 2 人共同高潮。", r.Host.Notes);
+    }
+
+    [Fact]
+    public void TheSummaryListsIt()
+    {
+        var r = Rig(1);
+        Together(r);
+        r.Playing = false;
+        r.Run(40);
+        Assert.Equal(1, r.Save.LastScene!.SharedMoments);
+        Assert.Contains(SceneSummaries.Lines(r.Save.LastScene), l => l.Contains("共同高潮 1 次"));
+    }
+}

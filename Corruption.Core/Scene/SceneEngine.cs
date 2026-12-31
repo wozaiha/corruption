@@ -530,6 +530,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         }
 
         UpdateEdge(now);
+        SettleSharedMoment(now);
         UpdateAudience(now, sample, holding);
 
         // Corr counts were processed by ReadTags first. Both sources share the same cooldown.
@@ -580,6 +581,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         landingWait.Clear();
         finish.Reset();
         heldClimax = false;
+        shared.Reset();
         ReadTags(now, []);
         ClearEdge();
         if (sceneStarted is not null)
@@ -748,6 +750,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             if (climaxCounts.TryGetValue(player.Player.Key, out var last) && count != last && count > 0)
             {
                 climaxed.Add(player.Player);
+                if (player.Distance <= balance.SharedMomentYalms) shared.NoteRise(player.Player.Key, now);
                 if (player.Distance <= balance.SceneRangeYalms && player.Tag.Pose is not null) groupClimaxes.Add(now);
             }
             climaxCounts[player.Player.Key] = count;
@@ -1166,7 +1169,11 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         // The partner's own client layers them when it credits this climax, so nothing is sent from here. Alone, this
         // client layers its own character.
         host.Notify("你高潮了。");
-        if (partner is not null) CheckTogether(now, partner);
+        if (partner is not null)
+        {
+            CheckTogether(now, partner);
+            shared.OwnClimax(now);
+        }
         OpenPicker(now, partner);
         // Aftercare: with Cummy version 5, the partner can be licked clean for a while.
         // With version 6, a climax inside them is licked up from that hole.

@@ -74,6 +74,9 @@ public sealed class CharacterSave
 
     /// The most watchers at once during a verified scene. For Crowd Pleaser.
     public int GroupClimaxes { get; set; }
+    public int SharedMoments { get; set; }
+    public int PeakShared { get; set; }
+    public DateTime LastSharedPaidUtc { get; set; }
     public int PeakWatchers { get; set; }
 
     /// The game day solo time is counted for, the verified solo seconds spent that day, and extra seconds from Do Not
@@ -162,6 +165,9 @@ public sealed class CharacterSave
         LastSceneDayUtc = default;
         LongestVerifiedSceneSeconds = 0;
         GroupClimaxes = 0;
+        SharedMoments = 0;
+        PeakShared = 0;
+        LastSharedPaidUtc = default;
         PeakWatchers = 0;
         FullMoonsSeen = 0;
         PentUpSecondsLeft = 0;

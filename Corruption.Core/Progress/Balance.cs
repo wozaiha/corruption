@@ -15,6 +15,13 @@ public sealed class Balance
     public double GroupFactorCap { get; set; } = 1.45;
     public double GroupClimaxShare { get; set; } = 0.5;
     public int GroupClimaxesPerMinute { get; set; } = 4;
+    public double SharedMomentYalms { get; set; } = 15;
+    public double SharedMomentSeconds { get; set; } = 20;
+    public int SharedMomentMinOthers { get; set; } = 2;
+    public int SharedMomentMaxOthers { get; set; } = 4;
+    public double SharedMomentXp { get; set; } = 15;
+    public double SharedMomentSins { get; set; } = 10;
+    public double SharedMomentGapMinutes { get; set; } = 15;
     public double XpPerWatcher { get; set; } = 0.1;
     public double WatcherFactorCap { get; set; } = 1.5;
     public double XpPerStreakDay { get; set; } = 0.05;
