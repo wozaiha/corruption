@@ -235,7 +235,7 @@ public sealed partial class MainWindow
         var p = s.Pregnancy;
         DebugNumber(s, "受孕次数", p.Conceptions, 99999, v => { p.Conceptions = (int)v; engine.Flush(); });
         DebugNumber(s, "分娩次数", p.Births, 99999, v => { p.Births = (int)v; engine.Flush(); });
-        DebugNumber(s, "使人受孕次数", p.Fathered, 99999, v => { p.Fathered = (int)v; engine.Flush(); });
+        DebugNumber(s, "作为父亲的子女数", p.Fathered, 99999, v => { p.Fathered = (int)v; engine.Flush(); });
         Theme.MutedWrapped("编辑记录不会触发分娩奖励。增删记录会同步增减分娩数，其他统计独立。");
         if (ImGui.SmallButton("新增记录")) Load(null);
         ImGui.SameLine();

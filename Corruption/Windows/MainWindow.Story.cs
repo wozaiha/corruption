@@ -65,7 +65,7 @@ public sealed partial class MainWindow
                     (p.Conceptions.ToString(), "受孕次数"),
                     (p.Births.ToString(), "分娩次数"),
                     (p.ChildrenBorn.ToString(), "生育子女数"),
-                    (p.Fathered.ToString(), "使人受孕次数"),
+                    (p.Fathered.ToString(), "作为父亲的子女数"),
                     (Stat(GoalKind.CravingsSatisfied).ToString(), "满足渴求次数"));
                 DrawBirthLog(engine, p);
             }

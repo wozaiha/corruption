@@ -7,7 +7,7 @@ namespace Corruption.Core;
 
 /// <param name="TitleId">The equipped title's id, or null. It may be one this version doesn't know, which shows nothing.</param>
 /// <param name="Personality">The personality's id, or null when unknown or not sent.</param>
-public readonly record struct PlateValues(int Level, double Arousal, int Prestige = 0, string? TitleId = null, string? Personality = null, bool OnStage = false)
+public readonly record struct PlateValues(int Level, double Arousal, int Prestige = 0, string? TitleId = null, string? Personality = null, bool OnStage = false, int Born = 0, int Fathered = 0)
 {
     public Tier Tier => Progression.TierOf(Level);
 
@@ -53,7 +53,7 @@ public static partial class PlateComposer
 
     private static readonly Vector3 Red = new(0.95f, 0.1f, 0.15f);
 
-    private static readonly string[] KnownTokens = ["tier", "level", "arousal", "arousalBar", "prestige", "title", "personality"];
+    private static readonly string[] KnownTokens = ["tier", "level", "arousal", "arousalBar", "prestige", "title", "personality", "children"];
 
     [GeneratedRegex(@"\{([A-Za-z]+)\}")]
     private static partial Regex TokenPattern();
@@ -68,6 +68,7 @@ public static partial class PlateComposer
             "prestige" => PrestigeRules.Label(values.Prestige),
             "title" => values.Title?.Name ?? "",
             // Easygoing is the plain choice, so it shows nothing, like an unknown one.
+            "children" => KinTag.Describe(values.Born, values.Fathered),
             "personality" => PersonaCatalog.FindPersonality(values.Personality) is { } p && p.Id != PersonaIds.Easygoing ? p.Name : "",
             _ => match.Value,
         });

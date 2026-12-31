@@ -24,6 +24,7 @@ public interface IEngineHost
     bool PublishSignalTag(string? value);
 
     bool PublishStageTag(string? value);
+    bool PublishKinTag(string? value);
 
     /// Writes the bonds tag, or removes it when null. False when it couldn't be written.
     bool PublishBondsTag(string? value);
@@ -96,7 +97,7 @@ public interface IEngineHost
 /// last climax lands on someone, null for nothing.
 public readonly record struct VisiblePlayer(PeerRecord Player, double Distance, PoseKey? Pose, PresenceTag Tag, ExtraTag? Extra = null,
     BodyTag? Body = null, string? TitleId = null, PersonaTag? Persona = null, SignalTag? Signal = null,
-    LandingTag? Landing = null, BondsTag? Bonds = null, bool AnimLocked = false, bool OnStage = false, Vector3? Position = null);
+    LandingTag? Landing = null, BondsTag? Bonds = null, bool AnimLocked = false, bool OnStage = false, Vector3? Position = null, KinTag? Kin = null);
 
 /// One second's worth of game state.
 /// <param name="LayersWorn">Cummy layer stages worn, 0 when Cummy can't say.</param>
@@ -262,13 +263,15 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     /// What a nearby player's tag says about them, for their nameplate. Null when no tag can be read.
     public PlateValues? PlateOf(PeerRecord player)
         => tags.TryGetValue(player.Key, out var tag)
-            ? new PlateValues(tag.Level, tag.Arousal, StarsOf(player), TitleOf(player), PersonaOf(player)?.Personality, onStage.Contains(player.Key))
+            ? new PlateValues(tag.Level, tag.Arousal, StarsOf(player), TitleOf(player), PersonaOf(player)?.Personality, onStage.Contains(player.Key),
+                KinOf(player)?.Born ?? 0, KinOf(player)?.Fathered ?? 0)
             : null;
 
     /// A nearby player's stars, from their extra tag; 0 when they have none.
     public int StarsOf(PeerRecord player) => extras.TryGetValue(player.Key, out var extra) ? extra.Stars : 0;
 
-    public PlateValues OwnPlate => new(save.Level, save.Arousal, save.Prestige, TitleBook.Equipped(save)?.Id, PersonaBook.Personality(save).Id, OnStage);
+    public PlateValues OwnPlate => new(save.Level, save.Arousal, save.Prestige, TitleBook.Equipped(save)?.Id, PersonaBook.Personality(save).Id, OnStage,
+        save.Pregnancy.Enabled ? save.Pregnancy.ChildrenBorn : 0, save.Pregnancy.Enabled ? save.Pregnancy.Fathered : 0);
 
     public PlateScene OwnPlateScene => new(Status.Act is not null && !save.Paused, lastOwnClimax);
 
@@ -279,6 +282,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     /// The tag has to be written again, such as when SimpleHeels has just appeared.
     public void RepublishTag()
     {
+        refreshKin = true;
         publisher.Forget();
         extraPublisher.Forget();
         bodyPublisher.Forget();
@@ -552,6 +556,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         if (picker.Update(now) is { Alone: true }) LayerSelfAlone(null);
         PublishTag(now, sample.OwnAct is null ? null : sample.OwnPose ?? sample.OwnAct.Pose);
         PublishStage();
+        PublishKin();
         PayRewards();
         SyncTitles();
         NoteApiTransitions(now);
@@ -596,6 +601,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         PublishTag(now, null);
         OnStage = false;
         PublishStage();
+        PublishKin();
     }
 
     /// The scene has ended: its summary becomes the last scene and goes to the host.
@@ -724,6 +730,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     private List<PeerRecord> ReadTags(DateTime now, IReadOnlyList<VisiblePlayer> visible)
     {
         onStage.Clear();
+        kins.Clear();
         tags.Clear();
         extras.Clear();
         bodies.Clear();
@@ -732,6 +739,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         landings.Clear();
         foreach (var player in visible)
         {
+            if (player.Kin is { } kin) kins[player.Player.Key] = kin;
             if (player.OnStage) onStage.Add(player.Player.Key);
             if (player.Landing is { } landing) landings[player.Player.Key] = landing;
             if (player.Persona is { } persona) personas[player.Player.Key] = persona;
@@ -1768,17 +1776,25 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         if (selfKey is null || save.Setup is null) return;
         var myHash = BondHashes.Of(selfKey);
         var told = save.Pregnancy.ToldFather;
+        var credited = save.Pregnancy.ToldChildren;
         foreach (var player in visible)
         {
             if (player.Body is not { } body) continue;
             if (!body.IsPregnant || body.FatherHash != myHash)
             {
                 told.Remove(player.Player.Key);
+                credited.Remove(player.Player.Key);
                 continue;
             }
-            if (!told.Add(player.Player.Key)) continue;
-            save.Pregnancy.Fathered++;
-            host.Notify($"{player.Player.Name} 怀着你的孩子。");
+            // Older clients and saves only know that one child has been credited.
+            var key = player.Player.Key;
+            var children = Math.Max(1, player.Kin?.Expecting ?? 1);
+            var already = told.Contains(key) ? credited.GetValueOrDefault(key, 1) : 0;
+            if (children <= already) continue;
+            told.Add(key);
+            credited[key] = children;
+            save.Pregnancy.Fathered += children - already;
+            host.Notify(children >= ChildTraits.TwinCount ? $"{player.Player.Name} 怀着你的双胞胎。" : $"{player.Player.Name} 怀着你的孩子。");
             host.SaveProgress();
         }
     }

@@ -61,7 +61,7 @@ public sealed class PregnancyState
     [System.Text.Json.Serialization.JsonIgnore]
     public int ChildrenBorn => BirthLog.Sum(b => b.ChildCount);
 
-    /// Times this player was told they fathered a child.
+    /// Children fathered, including both twins once the family tag arrives.
     public int Fathered { get; set; }
 
     /// Today's craving while pregnant.
@@ -75,6 +75,7 @@ public sealed class PregnancyState
 
     /// Carriers this player has been told they fathered, while those carriers stay pregnant.
     public HashSet<string> ToldFather { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, int> ToldChildren { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// The chosen look per trimester, keyed First, Second and Third.
     public Dictionary<string, TierVisual> Visuals { get; set; } = new(StringComparer.OrdinalIgnoreCase);

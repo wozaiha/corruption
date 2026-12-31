@@ -174,7 +174,8 @@ public sealed partial class MainWindow
         }
 
         var stage = PregnancyBook.StageOf(p, now);
-        Theme.MutedText($"角色：{(p.CanCarry ?  "可怀孕 " : "")}{(p.CanBreed ? "可使人受孕" : "")}  阶段：{TrimesterNames[(int)stage]}  分娩：{p.Births}  受孕：{p.Conceptions}  使人受孕：{p.Fathered}");
+        Theme.MutedText($"角色：{(p.CanCarry ?  "可怀孕 " : "")}{(p.CanBreed ? "可使人受孕" : "")}  阶段：{TrimesterNames[(int)stage]}  分娩：{p.Births}  受孕：{p.Conceptions}  作为父亲的子女数：{p.Fathered}");
+        Theme.MutedText($"家庭标签　{engine.OwnKin()?.Format() ?? "无"}");
         if (PregnancyBook.IsSecret(p))
         {
             Theme.MutedText($"隐性怀孕（来源：{(p.ConceivedSource == "scene" ? "场景" : p.ConceivedSource ?? "?")}）：验孕或第 {PregnancyBook.RevealDay:0} 天后才会显示。");

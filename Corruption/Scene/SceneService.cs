@@ -350,6 +350,7 @@ public sealed class SceneService : IDisposable, IEngineHost
         heels.PublishLanding(null);
         heels.PublishBonds(null);
         heels.PublishStage(null);
+        heels.PublishKin(null);
         if (id == 0) return;
         cummy.ReadLayerCount();
 
@@ -525,7 +526,8 @@ public sealed class SceneService : IDisposable, IEngineHost
                     .Any(link => link.Entering && link.Spot is 0 or 1) == true);
             var observed = PoseReader.Read(pc, out var animLocked);
             nearby.Add((pc.EntityId, new VisiblePlayer(player, distance, observed, tag, heels.ReadExtra(pc.ObjectIndex),
-                body, heels.ReadTitle(pc.ObjectIndex), heels.ReadPersona(pc.ObjectIndex), heels.ReadSignal(pc.ObjectIndex), heels.ReadLanding(pc.ObjectIndex), heels.ReadBonds(pc.ObjectIndex), AnimLocked: animLocked, OnStage: onStage, Position: pc.Position)));
+                body, heels.ReadTitle(pc.ObjectIndex), heels.ReadPersona(pc.ObjectIndex), heels.ReadSignal(pc.ObjectIndex), heels.ReadLanding(pc.ObjectIndex), heels.ReadBonds(pc.ObjectIndex), AnimLocked: animLocked, OnStage: onStage, Position: pc.Position,
+                Kin: heels.ReadKin(pc.ObjectIndex))));
             if (!linked || tag.Paused) continue;
             if (slappyPartner?.Partner is not { } best || distance < best.Distance)
                 slappyPartner = new SlappyScene(nearby[^1].Player, speed);
@@ -627,6 +629,8 @@ public sealed class SceneService : IDisposable, IEngineHost
     public bool PublishSignalTag(string? value) => Sandbox || heels.PublishSignal(value);
 
     public bool PublishLandingTag(string? value) => Sandbox || heels.PublishLanding(value);
+
+    public bool PublishKinTag(string? value) => Sandbox || heels.PublishKin(value);
 
     public bool PublishStageTag(string? value) => Sandbox || heels.PublishStage(value);
 
