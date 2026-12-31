@@ -1,0 +1,18 @@
+The sounds in this folder are edited from recordings by other people, used under
+Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/).
+They were cut, mixed, resampled to 32 kHz mono and levelled for Corruption.
+The Chinese edition converted the three WAV files to single-play SCD (MS ADPCM, 32 kHz mono).
+
+contraction.scd
+  "Sexy Female Voice Sound Effect: Panting" by MagicalMysticVA
+  https://freesound.org/s/713145/
+
+push.scd
+  "Gasp: Female Voice Sound Effect" by MagicalMysticVA
+  https://freesound.org/s/719167/
+
+birth.scd
+  "Cute and Lewd Soft Breath Noises" by MagicalMysticVA
+  https://freesound.org/s/721833/
+  Wet Insertion Long 004 and 006
+  SFX: OpenNSFW Sound Pack | @SquishSuccubus

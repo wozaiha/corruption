@@ -23,6 +23,8 @@
   <ItemGroup>
     <!-- Packed next to the plugin so the installer shows it for dev builds too; images/icon.svg is the source. -->
     <Content Include="images\icon.png" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <Content Include="sounds\*.scd" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="sounds\CREDITS.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
