@@ -13,7 +13,7 @@ namespace Corruption.Ipc;
 public sealed partial class CorruptionApi : IDisposable
 {
     /// Version 1. Later versions only add gates.
-    public const int Version = 2;
+    public const int Version = 3;
 
     private readonly SceneService scene;
     private readonly List<Action> unregister = [];

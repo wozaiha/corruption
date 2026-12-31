@@ -11,6 +11,7 @@ public sealed partial class CorruptionApi
 {
     private ICallGateProvider<object> onClimax = null!;
     private ICallGateProvider<string, string, object> onPartnerClimax = null!;
+    private ICallGateProvider<string, string, string, string, object> onCreampie = null!;
     private ICallGateProvider<string, string, bool, object> onSceneStarted = null!;
     private ICallGateProvider<double, double, object> onSceneEnded = null!;
     private ICallGateProvider<int, object> onLevelUp = null!;
@@ -30,6 +31,7 @@ public sealed partial class CorruptionApi
         var pi = Plugin.PluginInterface;
         onClimax = pi.GetIpcProvider<object>("Corruption.OnClimax");
         onPartnerClimax = pi.GetIpcProvider<string, string, object>("Corruption.OnPartnerClimax");
+        onCreampie = pi.GetIpcProvider<string, string, string, string, object>("Corruption.OnCreampie");
         onSceneStarted = pi.GetIpcProvider<string, string, bool, object>("Corruption.OnSceneStarted");
         onSceneEnded = pi.GetIpcProvider<double, double, object>("Corruption.OnSceneEnded");
         onLevelUp = pi.GetIpcProvider<int, object>("Corruption.OnLevelUp");
@@ -59,6 +61,7 @@ public sealed partial class CorruptionApi
         {
             old.Climaxed -= OnClimax;
             old.PartnerClimaxed -= OnPartnerClimax;
+            old.Creampied -= OnCreampie;
             old.SceneStarted -= OnSceneStarted;
             old.SceneFinished -= OnSceneEnded;
             old.LeveledUp -= OnLevelUp;
@@ -75,6 +78,7 @@ public sealed partial class CorruptionApi
         if (engine is null) return;
         engine.Climaxed += OnClimax;
         engine.PartnerClimaxed += OnPartnerClimax;
+        engine.Creampied += OnCreampie;
         engine.SceneStarted += OnSceneStarted;
         engine.SceneFinished += OnSceneEnded;
         engine.LeveledUp += OnLevelUp;
@@ -89,6 +93,9 @@ public sealed partial class CorruptionApi
     private void OnClimax() => Send("Corruption.OnClimax", () => onClimax.SendMessage());
 
     private void OnPartnerClimax(PeerRecord peer) => Send("Corruption.OnPartnerClimax", () => onPartnerClimax.SendMessage(peer.Name, peer.World));
+
+    private void OnCreampie(PeerRecord giver, string hole, string outcome)
+        => Send("Corruption.OnCreampie", () => onCreampie.SendMessage(giver.Name, giver.World, hole, outcome));
 
     private void OnSceneStarted(PeerRecord? partner, bool solo)
         => Send("Corruption.OnSceneStarted", () => onSceneStarted.SendMessage(partner?.Name ?? "", partner?.World ?? "", solo));

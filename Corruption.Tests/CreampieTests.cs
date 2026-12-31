@@ -59,6 +59,36 @@ public class CreampieTests
     }
 
     [Fact]
+    public void ACountedCreampieIsToldToOtherPlugins()
+    {
+        var r = Inside(CreampieAim.Ass);
+        var told = new List<string>();
+        r.Engine.Creampied += (giver, hole, outcome) => told.Add($"{giver.Key} {hole} {outcome}");
+        r.BobClimaxes();
+        Assert.Equal([$"{r.Bob.Key} ass creampied"], told);
+
+        var again = Inside();
+        again.Host.CreampieOutcome = "refreshed";
+        again.Engine.Creampied += (giver, hole, outcome) => told.Add($"{hole} {outcome}");
+        again.BobClimaxes();
+        Assert.Equal("pussy refreshed", told[^1]);
+    }
+
+    [Theory]
+    [InlineData("blocked")]
+    [InlineData("blacklisted")]
+    [InlineData("error")]
+    public void ACreampieThatDidNotLandIsNotTold(string outcome)
+    {
+        var r = Inside();
+        r.Host.CreampieOutcome = outcome;
+        var told = 0;
+        r.Engine.Creampied += (_, _, _) => told++;
+        r.BobClimaxes();
+        Assert.Equal(0, told);
+    }
+
+    [Fact]
     public void ARefreshIsACreampieToo()
     {
         var r = Inside(CreampieAim.Ass);

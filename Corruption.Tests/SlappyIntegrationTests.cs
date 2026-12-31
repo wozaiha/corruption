@@ -223,17 +223,40 @@ public class SlappyIntegrationTests
     }
 
     [Fact]
+    public void SlappyReportsEachConfirmedLandingAfterThePartnerEvent()
+    {
+        var r = new EngineRig();
+        r.Engine.SlappyOnly = true;
+        r.Host.InsideHole = Front;
+        r.Balance.PartnerClimaxLimitSeconds = 1;
+        var events = new List<string>();
+        r.Engine.PartnerClimaxed += _ => events.Add("partner");
+        r.Engine.Creampied += (giver, hole, outcome) => events.Add($"{giver.Key} {hole} {outcome}");
+        for (int i = 0; i <= 15 + LandingWait.TagWithin.TotalSeconds + 1; i++)
+        {
+            var tag = r.BobTag with { ClimaxCount = i < 15 ? 0 : 1 };
+            var bob = new VisiblePlayer(r.Bob, 1, null, tag, Body: r.BobBody);
+            r.Engine.Sample(r.Now.AddSeconds(i), new SceneSample(null, null, default, [bob],
+                Slappy: new(bob, 1, Heart: i < 13 ? 0 : 8, Incoming: [(r.Bob, Front)])));
+        }
+        Assert.Equal(["partner", $"{r.Bob.Key} pussy creampied", "partner", $"{r.Bob.Key} pussy refreshed"], events);
+    }
+
+    [Fact]
     public void BlockedOpeningStillCreditsTheClimaxOnly()
     {
         var r = new EngineRig();
         r.Engine.SlappyOnly = true;
         r.Engine.TakePussyCreampies = false;
+        var told = 0;
+        r.Engine.Creampied += (_, _, _) => told++;
         var bob = new VisiblePlayer(r.Bob, 1, null, r.BobTag);
         for (int i = 0; i <= 12; i++)
             r.Engine.Sample(r.Now.AddSeconds(i), new SceneSample(null, null, default, [bob],
                 Slappy: new(bob, 1, Heart: i < 11 ? 0 : 8, Incoming: [(r.Bob, Front)])));
         Assert.Equal(1, r.Save.Goals.Stats["PartnerClimaxes"]);
         Assert.Empty(r.Save.CreampiePartners);
+        Assert.Equal(0, told);
         Assert.Empty(r.Host.Creampies);
         Assert.Empty(r.Host.Layers);
     }

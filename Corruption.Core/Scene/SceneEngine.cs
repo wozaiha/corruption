@@ -1597,7 +1597,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         if (SlappyOnly)
         {
             if (!SlappyInUse || !(hole == CreampieAim.Pussy ? TakePussyCreampies : TakeAssCreampies)) return false;
-            RewardCreampie(now, peer, hole, slappyFill.Creampie(now, hole) == "refreshed");
+            RewardCreampie(now, peer, hole, slappyFill.Creampie(now, hole));
             if (slappyFill.Holes.Count >= 2) save.BothWays = 1;
             return true;
         }
@@ -1608,20 +1608,21 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         // Blacklisted, an unknown hole, no character, or Cummy unusable: nothing lands, and the credit still stands.
         if (outcome is not ("creampied" or "refreshed")) return true;
 
-        RewardCreampie(now, peer, hole, outcome == "refreshed");
+        RewardCreampie(now, peer, hole, outcome);
         // Only a Cummy landing can add an extra Cummy layer.
         if (ItemBook.IsActive(save, ItemIds.CumMagnet, DateTime.MaxValue) && LayerOutside(peer, parts, except: [CummyParts.Groin, CummyParts.Butt]))
             ItemBook.TrySpendUse(save, ItemIds.CumMagnet);
         return true;
     }
 
-    private void RewardCreampie(DateTime now, PeerRecord peer, string hole, bool refreshed)
+    private void RewardCreampie(DateTime now, PeerRecord peer, string hole, string outcome)
     {
+        Creampied?.Invoke(peer, hole, outcome);
         var mods = ModifierBook.For(save);
         GiveXp(CreampieRules.Xp * mods.CreampieXp);
         goals.Record(GoalKind.Creampies);
         save.CreampiePartners.Add(BondHashes.Of(peer.Key));
-        if (refreshed)
+        if (outcome == "refreshed")
         {
             save.CreampieRefreshes++;
             if (mods.RefreshArousal > 0) save.Arousal = Math.Min(100, save.Arousal + mods.RefreshArousal);

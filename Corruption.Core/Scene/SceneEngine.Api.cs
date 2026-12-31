@@ -12,6 +12,10 @@ public sealed partial class SceneEngine
     /// A partner's climax was credited.
     public event Action<PeerRecord>? PartnerClimaxed;
 
+    /// (giver, hole, outcome): a creampie in this character was counted. Hole is "pussy" or "ass"; outcome is "creampied",
+    /// or "refreshed" when that hole was still filled.
+    public event Action<PeerRecord, string, string>? Creampied;
+
     /// A verified scene started: the partner (null alone), and whether it's solo.
     public event Action<PeerRecord?, bool>? SceneStarted;
 

@@ -126,6 +126,10 @@ public sealed class CorruptionIpc : IDisposable
     /// The API version this file was written for.
     public const int ClientVersion = 2;
 
+    /// The API version OnCreampie first exists in. On an older Corruption the Creampie event never fires, so keep your
+    /// own fallback while ApiVersion() is below this.
+    public const int CreampieVersion = 3;
+
     public static readonly CorruptionProfile NoProfile = new(false, "", "", 0, "", 0, 0, 0, "", "", "", 0, 0, false, false);
     public static readonly CorruptionArousal NoArousal = new(false, 0, 0, false, "");
     public static readonly CorruptionScene NoScene = new(false, "", false, "", "", 0, 0);
@@ -144,6 +148,13 @@ public sealed class CorruptionIpc : IDisposable
 
     /// (name, world): a scene partner's climax was credited.
     public event Action<string, string>? PartnerClimax;
+
+    /// (giver name, giver world, hole, outcome): Corruption counted a creampie in the local character. Hole is "pussy" or
+    /// "ass". Outcome is "creampied", or "refreshed" when that hole was still filled from before. It follows Corruption's
+    /// own judgment: the player's anatomy and which holes they take, for any pair of bodies, with Cummy or Slappy &
+    /// Grabby. It fires only for the one who took it, right after PartnerClimax for the same climax, and never for a
+    /// climax that landed outside or a creampie made directly in Cummy. From API version 3 (CreampieVersion).
+    public event Action<string, string, string, string>? Creampie;
 
     /// (partner name, partner world, solo): a verified scene started. The partner is empty alone.
     public event Action<string, string, bool>? SceneStarted;
@@ -193,6 +204,7 @@ public sealed class CorruptionIpc : IDisposable
     private readonly ICallGateSubscriber<string, string> climax;
     private readonly ICallGateSubscriber<object> onClimax;
     private readonly ICallGateSubscriber<string, string, object> onPartnerClimax;
+    private readonly ICallGateSubscriber<string, string, string, string, object> onCreampie;
     private readonly ICallGateSubscriber<string, string, bool, object> onSceneStarted;
     private readonly ICallGateSubscriber<double, double, object> onSceneEnded;
     private readonly ICallGateSubscriber<int, object> onLevelUp;
@@ -225,6 +237,7 @@ public sealed class CorruptionIpc : IDisposable
         climax = pi.GetIpcSubscriber<string, string>("Corruption.Climax");
         onClimax = pi.GetIpcSubscriber<object>("Corruption.OnClimax");
         onPartnerClimax = pi.GetIpcSubscriber<string, string, object>("Corruption.OnPartnerClimax");
+        onCreampie = pi.GetIpcSubscriber<string, string, string, string, object>("Corruption.OnCreampie");
         onSceneStarted = pi.GetIpcSubscriber<string, string, bool, object>("Corruption.OnSceneStarted");
         onSceneEnded = pi.GetIpcSubscriber<double, double, object>("Corruption.OnSceneEnded");
         onLevelUp = pi.GetIpcSubscriber<int, object>("Corruption.OnLevelUp");
@@ -240,6 +253,7 @@ public sealed class CorruptionIpc : IDisposable
         disposing.Subscribe(OnDisposing);
         onClimax.Subscribe(OnClimax);
         onPartnerClimax.Subscribe(OnPartnerClimax);
+        onCreampie.Subscribe(OnCreampie);
         onSceneStarted.Subscribe(OnSceneStarted);
         onSceneEnded.Subscribe(OnSceneEnded);
         onLevelUp.Subscribe(OnLevelUp);
@@ -258,6 +272,7 @@ public sealed class CorruptionIpc : IDisposable
         disposing.Unsubscribe(OnDisposing);
         onClimax.Unsubscribe(OnClimax);
         onPartnerClimax.Unsubscribe(OnPartnerClimax);
+        onCreampie.Unsubscribe(OnCreampie);
         onSceneStarted.Unsubscribe(OnSceneStarted);
         onSceneEnded.Unsubscribe(OnSceneEnded);
         onLevelUp.Unsubscribe(OnLevelUp);
@@ -275,6 +290,7 @@ public sealed class CorruptionIpc : IDisposable
     private void OnDisposing() => Disposing?.Invoke();
     private void OnClimax() => Climax?.Invoke();
     private void OnPartnerClimax(string name, string world) => PartnerClimax?.Invoke(name, world);
+    private void OnCreampie(string name, string world, string hole, string outcome) => Creampie?.Invoke(name, world, hole, outcome);
     private void OnSceneStarted(string name, string world, bool solo) => SceneStarted?.Invoke(name, world, solo);
     private void OnSceneEnded(double seconds, double xp) => SceneEnded?.Invoke(seconds, xp);
     private void OnLevelUp(int level) => LevelUp?.Invoke(level);
