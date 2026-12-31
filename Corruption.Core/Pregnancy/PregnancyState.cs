@@ -76,6 +76,7 @@ public sealed class PregnancyState
     public double CloseSceneSecondsToday { get; set; }
     public double OtherSceneSecondsToday { get; set; }
     public MilkConsent RubbedBy { get; set; } = MilkConsent.FatherAndBonds;
+    public HashSet<string> CheckUps { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public string SettledDay { get; set; } = "";
     public string SelfRubDay { get; set; } = "";
     public int RubsToday { get; set; }

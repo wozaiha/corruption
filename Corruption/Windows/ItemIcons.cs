@@ -24,6 +24,7 @@ public static class ItemIcons
         ItemIds.MorningAfter => FontAwesomeIcon.Sun,
         ItemIds.HormoneTea => FontAwesomeIcon.MugHot,
         ItemIds.SwiftLabour => FontAwesomeIcon.Forward,
+        ItemIds.CheckUp => FontAwesomeIcon.Stethoscope,
         ItemIds.CravingTreat => FontAwesomeIcon.Cookie,
         ItemIds.Toy => FontAwesomeIcon.Magic,
         ItemIds.DoNotDisturb => FontAwesomeIcon.DoorClosed,

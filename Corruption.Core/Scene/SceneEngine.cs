@@ -2100,8 +2100,8 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     public string? UseItem(string id, DateTime now)
     {
         if (ItemBook.Use(save, id, now, item => UseInstant(item, now)) is { } refusal) return refusal;
-        // The test and the pill say what happened themselves.
-        if (id is not (ItemIds.PregnancyTest or ItemIds.MorningAfter)) host.Notify($"已使用「{ItemCatalog.Find(id)!.Name}」。");
+        // These items report their own results.
+        if (id is not (ItemIds.PregnancyTest or ItemIds.MorningAfter or ItemIds.CheckUp)) host.Notify($"已使用「{ItemCatalog.Find(id)!.Name}」。");
         goals.Record(GoalKind.ItemsUsed);
         host.SaveProgress();
         return null;
@@ -2125,6 +2125,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     private string? UseInstant(ItemDef item, DateTime now) => item.Id switch
     {
         ItemIds.PregnancyTest => TakeTest(now),
+        ItemIds.CheckUp => HaveCheckUp(now),
         ItemIds.MorningAfter => PregnancyBook.MorningAfter(save.Pregnancy, now) is { } tooLate ? tooLate : Said(PregnancyBook.PillTaken),
         ItemIds.HormoneTea => PregnancyBook.HormoneTea(save.Pregnancy, now),
         ItemIds.SwiftLabour => PregnancyBook.SwiftLabour(save.Pregnancy),

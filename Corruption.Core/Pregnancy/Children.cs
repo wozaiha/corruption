@@ -9,6 +9,9 @@ public sealed class ChildRecord
     /// One from each parent's side.
     public List<string> Traits { get; set; } = [];
 
+    /// Traits revealed by check-ups, starting with the mother’s side.
+    public int Known { get; set; }
+
     public const int MaxNameLength = 20;
 }
 

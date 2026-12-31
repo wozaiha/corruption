@@ -20,7 +20,7 @@ public class ItemTests
     }
 
     [Fact]
-    public void TwentyOneItems() => Assert.Equal(21, ItemCatalog.All.Count);
+    public void TwentyTwoItems() => Assert.Equal(22, ItemCatalog.All.Count);
 
     [Fact]
     public void BuyingTakesThePrice()
@@ -49,7 +49,7 @@ public class ItemTests
         save.Pregnancy = new PregnancyState { Enabled = true, CanBreed = true };
         Assert.Equal([ItemIds.VirilityTonic], ItemBook.Offered(save).Where(i => i.Role != ItemRole.Anyone).Select(i => i.Id));
         save.Pregnancy.CanCarry = true;
-        Assert.Equal(21, ItemBook.Offered(save).Count());
+        Assert.Equal(22, ItemBook.Offered(save).Count());
     }
 
     [Fact]
@@ -256,6 +256,7 @@ public class ShopCategoryTests
     [InlineData(ItemIds.StreakCharm, ItemCategory.Climax)]
     [InlineData(ItemIds.VirilityTonic, ItemCategory.Fertility)]
     [InlineData(ItemIds.CravingTreat, ItemCategory.PregnancyCare)]
+    [InlineData(ItemIds.CheckUp, ItemCategory.PregnancyCare)]
     [InlineData(ItemIds.Toy, ItemCategory.Solo)]
     [InlineData(ItemIds.DoNotDisturb, ItemCategory.Solo)]
     [InlineData(ItemIds.VanityMirror, ItemCategory.Solo)]

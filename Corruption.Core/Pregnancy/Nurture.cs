@@ -8,6 +8,7 @@ public static class Nurture
 {
     public const double Max = 100;
 
+    public const double CheckUp = 5;
     public const double Kick = 1;
     public const double Craving = 8;
     public const double Settled = 2;
@@ -119,6 +120,7 @@ public static class Nurture
     {
         p.Kicks = 0;
         p.LastKickUtc = default;
+        p.CheckUps.Clear();
         p.Nurture = 0;
         p.NurtureDay = "";
         p.SettledDay = "";

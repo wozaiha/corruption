@@ -133,6 +133,7 @@ public sealed partial class MainWindow
             var next = Nurture.Next(p.Nurture);
             var milestone = next is { } n ? $"{n.From} 点达到「{Nurture.Name(n.Outcome)}」" : "万般呵护 · 每个孩子额外获得一个特征";
             Theme.MutedWrapped($"今日场景照护 {p.SceneNurtureToday}/{Nurture.SceneADay} · {milestone}");
+            Theme.MutedText(p.CheckUps.Contains(stage.ToString()) ? "本阶段已产检" : "本阶段未产检 · 可在商店购买「产检」");
             if (p.Expecting is { } children) DrawChildren(engine, children, "expecting", born: false);
         }, stripe: Theme.Pink);
     }
@@ -243,6 +244,11 @@ public sealed partial class MainWindow
             if (PregnancyBook.IsConfirmed(p))
             {
                 Theme.MutedText($"今天接受抚摸 {p.RubsToday}/{Nurture.RubsADay} · 累计接受 {p.RubsReceived} · 累计抚摸他人 {p.RubsGiven}");
+                if (ImGui.SmallButton("重置本阶段产检次数"))
+                {
+                    p.CheckUps.Remove(stage.ToString());
+                    engine.Flush();
+                }
                 if (ImGui.SmallButton("强制胎动")) engine.DebugKick(now);
                 if (ImGui.IsItemHovered()) ImGui.SetTooltip("跳过天数、概率、间隔和次数限制。会增加照护和统计，并重置胎动间隔。");
                 ImGui.SameLine();

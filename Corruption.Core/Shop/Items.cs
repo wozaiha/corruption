@@ -36,6 +36,7 @@ public static class ItemIds
     public const string MorningAfter = "morning_after";
     public const string HormoneTea = "hormone_tea";
     public const string SwiftLabour = "swift_labour";
+    public const string CheckUp = "check_up";
     public const string CravingTreat = "craving_treat";
     public const string Toy = "toy";
     public const string DoNotDisturb = "do_not_disturb";
@@ -59,7 +60,7 @@ public static class ItemCatalog
     {
         ItemIds.Aphrodisiac or ItemIds.NumbingBalm or ItemIds.LustIncense or ItemIds.Perfume or ItemIds.FatigueSalve => ItemCategory.Scene,
         ItemIds.FertilityCharm or ItemIds.VirilityTonic or ItemIds.Contraceptive => ItemCategory.Fertility,
-        ItemIds.PregnancyTest or ItemIds.MorningAfter or ItemIds.HormoneTea or ItemIds.SwiftLabour or ItemIds.CravingTreat => ItemCategory.PregnancyCare,
+        ItemIds.PregnancyTest or ItemIds.MorningAfter or ItemIds.HormoneTea or ItemIds.SwiftLabour or ItemIds.CravingTreat or ItemIds.CheckUp => ItemCategory.PregnancyCare,
         ItemIds.Toy or ItemIds.DoNotDisturb or ItemIds.VanityMirror or ItemIds.AfterglowCandle => ItemCategory.Solo,
         _ => ItemCategory.Climax,
     };
@@ -84,6 +85,7 @@ public static class ItemCatalog
         new(ItemIds.MorningAfter, "事后药", 100, ItemKind.Instant, ItemRole.Carry, "终止过去 24 小时内发生的妊娠"),
         new(ItemIds.HormoneTea, "激素茶", 75, ItemKind.Instant, ItemRole.Carry, "将周期推进至易孕期第一天"),
         new(ItemIds.SwiftLabour, "催产剂", 150, ItemKind.Instant, ItemRole.Carry, "剩余孕期缩短 2 天"),
+        new(ItemIds.CheckUp, "产检", 40, ItemKind.Instant, ItemRole.Carry, "孕早、中、晚期各限一次。照护 +5，揭晓每个孩子的一项未知特征"),
         new(ItemIds.CravingTreat, "解馋点心", 30, ItemKind.Instant, ItemRole.Carry, "满足今天的渴求"),
         new(ItemIds.Toy, "玩具", 65, ItemKind.Timed, ItemRole.Anyone, "单人场景中的兴奋度增长速度 ×1.3", Minutes(30)),
         new(ItemIds.DoNotDisturb, "请勿打扰门牌", 75, ItemKind.Instant, ItemRole.Anyone, "今日单人时长增加 20 分钟"),

@@ -122,7 +122,9 @@ public sealed partial class MainWindow
             if (ImGui.IsItemDeactivatedAfterEdit()) engine.NameChild(child, name);
             if (child.Traits.Count == 0) continue;
             ImGui.SameLine();
-            Theme.MutedWrapped(born ? string.Join(" · ", child.Traits) : "出生后揭晓特征");
+            var known = born ? child.Traits.Count : child.Known;
+            Theme.MutedWrapped(known == 0 ? "产检或出生后揭晓特征"
+                : string.Join(" · ", child.Traits.Take(known)) + (known < child.Traits.Count ? " · ？" : ""));
         }
     }
 

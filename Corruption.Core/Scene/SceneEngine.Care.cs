@@ -27,6 +27,27 @@ public sealed partial class SceneEngine
 
     public BumpTag? BumpOf(PeerRecord player) => bumps.TryGetValue(player.Key, out var bump) ? bump.Tag : null;
 
+    private string? HaveCheckUp(DateTime now)
+    {
+        var p = save.Pregnancy;
+        if (!PregnancyBook.IsConfirmed(p)) return PregnancyBook.NeedsConfirmed;
+        if (save.Paused) return "当前已暂停。";
+        if (!p.CheckUps.Add(PregnancyBook.StageOf(p, now).ToString())) return "本阶段已完成产检。";
+
+        Nurture.Add(p, Nurture.CheckUp);
+        var learned = new List<string>();
+        if (p.Expecting is { } children)
+            foreach (var child in children)
+                if (child.Known < child.Traits.Count) learned.Add(child.Traits[child.Known++]);
+        host.Notify(learned.Count switch
+        {
+            0 => "产检顺利，一切正常。",
+            1 => $"产检顺利，孩子表现出「{learned[0]}」的特征。",
+            _ => $"产检顺利，双胞胎分别表现出「{learned[0]}」和「{learned[1]}」的特征。",
+        });
+        return null;
+    }
+
     private void TryKick(DateTime now)
     {
         var p = save.Pregnancy;
