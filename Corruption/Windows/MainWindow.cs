@@ -57,7 +57,13 @@ public sealed partial class MainWindow : Window
         if (!Enum.TryParse<Page>(name, out var target)) return;
         page = target;
         if (page == Page.Settings)
-            settingsTab = anchor == TourAnchors.Card("cummy") ? SettingsTab.Integration : SettingsTab.General;
+            settingsTab = anchor switch
+            {
+                "card:cummy" => SettingsTab.Integration,
+                "card:pregnancy" => SettingsTab.Pregnancy,
+                "card:visuals" => SettingsTab.Visuals,
+                _ => SettingsTab.General,
+            };
     }
 
     private string filter = "";
