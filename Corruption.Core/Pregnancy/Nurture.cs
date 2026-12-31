@@ -122,6 +122,7 @@ public static class Nurture
     public static void Clear(PregnancyState p)
     {
         Labour.Clear(p);
+        p.MilkComingTold = false;
         p.Kicks = 0;
         p.LastKickUtc = default;
         p.CheckUps.Clear();

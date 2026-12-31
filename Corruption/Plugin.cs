@@ -36,7 +36,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private const string CommandName = "/corr";
 
-    private const string Usage = "/corr, /corr hud, /corr climax, /corr close, /corr together, /corr stage, /corr rub, /corr labour, /corr push, /corr plate, /corr hide, /corr clear, /corr pause, /corr resume, /corr prestige, /corr changelog, /corr tour";
+    private const string Usage = "/corr, /corr hud, /corr climax, /corr close, /corr together, /corr stage, /corr rub, /corr labour, /corr push, /corr milk, /corr plate, /corr hide, /corr clear, /corr pause, /corr resume, /corr prestige, /corr changelog, /corr tour";
 
     private readonly WindowSystem windows = new("Corruption");
     private readonly Settings settings;
@@ -260,6 +260,9 @@ public sealed class Plugin : IDalamudPlugin
             case "labour":
             case "labor":
                 if (scene.Engine?.StartLabour(DateTime.UtcNow) is { } reason) Notifier.Info(reason);
+                break;
+            case "milk":
+                if (scene.Engine?.MilkByHand(DateTime.UtcNow) is { } milkReason) Notifier.Info(milkReason);
                 break;
             case "push":
                 if (scene.Engine?.Push(DateTime.UtcNow) is { } refusal) Notifier.Info(refusal);

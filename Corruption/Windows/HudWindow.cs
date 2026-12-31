@@ -138,6 +138,7 @@ public sealed class HudWindow : Window
 
         ImGui.PopTextWrapPos();
 
+        MainWindow.DrawMilk(engine, DateTime.UtcNow, width);
         DrawBaby(save, width);
         MainWindow.DrawLabour(engine);
         if (PregnancyBook.IsConfirmed(save.Pregnancy)) MainWindow.DrawSelfRub(engine, DateTime.UtcNow);

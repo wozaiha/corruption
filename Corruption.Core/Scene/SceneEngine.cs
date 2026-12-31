@@ -932,7 +932,8 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     {
         var mods = ModifierBook.For(save);
         return (bondLevel >= BondLevels.InTuneLevel ? balance.InTuneArousalFactor : 1) * ItemBook.ArousalFactor(save, now)
-               * PregnancyBook.ArousalFactor(save.Pregnancy, now) * ArousalMoonFactor(now)
+               * PregnancyBook.ArousalFactor(save.Pregnancy, now) * Lactation.ArousalFactor(save.Pregnancy, now)
+               * ArousalMoonFactor(now)
                * mods.Arousal * (save.Arousal >= TitleRules.HighArousal ? mods.HighArousal : 1)
                * (watchers == 0 ? mods.QuietArousal : 1);
     }
@@ -1199,6 +1200,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             CheckTogether(now, partner);
             shared.OwnClimax(now);
         }
+        TakeMilk(now, partner);
         OpenPicker(now, partner);
         // Aftercare: with Cummy version 5, the partner can be licked clean for a while.
         // With version 6, a climax inside them is licked up from that hole.
@@ -1808,7 +1810,9 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
                     foreach (var newborn in birth.Children) ChildTraits.AddThird(random, newborn);
                 var child = birth.ChildCount == 2 ? "双胞胎" : "孩子";
                 var father = birth.FatherKey.Length > 0 ? $"{birth.FatherKey.Split('@')[0]} 的{child}" : child;
-                host.Notify($"你已分娩，生下了{father}。+{birthSins} 罪币。休息两天后周期重新开始。");
+                Lactation.Start(save.Pregnancy, now, Nurture.LactationDays(birth.Outcome), PregnancyBook.MilkAtBirth);
+                host.Notify($"你已分娩，生下了{father}。+{birthSins} 罪币。休息两天后周期重新开始。"
+                    + (IsLactating(now) ? "已进入泌乳期。" : ""));
                 host.SaveProgress();
                 var (fatherName, fatherWorld) = ApiSnapshots.Split(birth.FatherKey);
                 Born?.Invoke(fatherName, fatherWorld);

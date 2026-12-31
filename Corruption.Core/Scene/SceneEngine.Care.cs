@@ -34,6 +34,14 @@ public sealed partial class SceneEngine
         var gap = lastCareSample == DateTime.MinValue ? 0 : (now - lastCareSample).TotalSeconds;
         var elapsed = gap is > 0 and <= 5 ? gap : 0;
         lastCareSample = now;
+        UpdateLactation(now, elapsed);
+        if (p.LactationEnabled && !p.MilkComingTold && PregnancyBook.IsConfirmed(p)
+            && now < p.DueUtc && PregnancyBook.DaysPregnant(p, now) >= PregnancyBook.MilkComingDay)
+        {
+            p.MilkComingTold = true;
+            host.Notify("即将进入泌乳期，分娩时会有一半乳汁储量。");
+            host.SaveProgress();
+        }
         labourCompany = Labour.Alone;
         if (!Labour.IsOn(p) || p.LabourSecondsLeft <= 0) return;
 

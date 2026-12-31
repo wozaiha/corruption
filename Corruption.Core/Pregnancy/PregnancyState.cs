@@ -33,6 +33,25 @@ public sealed class BirthRecord
 /// Stored in the save.
 public sealed class PregnancyState
 {
+    public bool LactationEnabled { get; set; } = true;
+    public bool MilkComingTold { get; set; }
+
+    /// Lactation: the birth it started from, when it ends, and when the milk was last emptied, which the level counts
+    /// from. All default when not lactating.
+    public DateTime LactationStartUtc { get; set; }
+    public DateTime LactatingUntilUtc { get; set; }
+    public DateTime MilkEmptiedUtc { get; set; }
+
+    /// The reset day lactation was last looked at, and the last day with a milking in it.
+    public string MilkDay { get; set; } = "";
+    public string LastMilkedDay { get; set; } = "";
+
+    /// A day ended full and unmilked: arousal builds slower until the next milking.
+    public bool Aching { get; set; }
+
+    public int Milkings { get; set; }
+    public string? LastMilkedBy { get; set; }
+
     /// Whether a birth comes with labour. Off, the baby is simply born when it's due, as before labour existed.
     public bool LabourEnabled { get; set; } = true;
 

@@ -49,6 +49,8 @@ public static class PregnancyBook
     public const double VirileFactor = 1.5;
     public const double FertileBondFactor = 1.5;
     public const double KickDay = 7;
+    public const double MilkComingDay = 12;
+    public const double MilkAtBirth = 50;
     public const double PregnantTickXp = 1.1;
     public const double SettledFactor = 1.1;
     public const double GlowTickXp = 1.1;
@@ -145,6 +147,7 @@ public static class PregnancyBook
     public static void Disable(PregnancyState p)
     {
         p.Enabled = false;
+        Lactation.Clear(p);
         EndPregnancy(p, default);
         p.RecoveryUntilUtc = default;
         ClearCraving(p);

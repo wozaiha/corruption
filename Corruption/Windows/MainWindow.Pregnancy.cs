@@ -61,6 +61,14 @@ public sealed partial class MainWindow
         if (!p.Enabled) return;
         var now = DateTime.UtcNow;
 
+        if (engine.IsLactating(now))
+            Theme.CardBox("lactating", () =>
+            {
+                Theme.Heading(FontAwesomeIcon.Tint, "泌乳期");
+                DrawMilk(engine, now);
+                Theme.MutedWrapped($"剩余 {ProfileTimers.Describe(p.LactatingUntilUtc - now)}。每日首次排乳延长 1 天，最长 {Lactation.MaxDays} 天。");
+            }, stripe: Theme.PinkSoft);
+
         // A secret pregnancy shows nothing here; the header cycle carries on as if it weren't there.
         if (PregnancyBook.IsConfirmed(p)) DrawPregnant(engine, now);
         else if (PregnancyBook.IsRecovering(p, now))
@@ -77,6 +85,20 @@ public sealed partial class MainWindow
                     ? "活力补剂生效中：你的高潮更容易使可怀孕的伴侣受孕。"
                     : "你可以使人受孕：场景中有效的高潮可能使可怀孕的伴侣受孕。");
             }, stripe: Theme.Violet);
+    }
+
+    internal static void DrawMilk(SceneEngine engine, DateTime now, float width = -1)
+    {
+        if (!engine.IsLactating(now)) return;
+        var p = engine.Save.Pregnancy;
+        var amount = engine.MilkLevel(now);
+        Theme.GradientBar((float)(amount / Lactation.Full), Theme.VioletDeep, p.Aching ? Theme.Warning : Theme.PinkSoft,
+            $"乳汁 {Math.Floor(amount):0}% · {(p.Aching ? "胀痛 · 兴奋" : "兴奋")} ×{Lactation.ArousalFactor(p, now):0.#}", width: width);
+        ImGui.BeginDisabled(amount < Lactation.MilkFrom || engine.Save.Paused || engine.Save.Hidden);
+        if (ImGui.SmallButton("排乳") && engine.MilkByHand(now) is { } reason) Notifier.Info(reason);
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        Theme.MutedText(amount < Lactation.MilkFrom ? $"需 {Lactation.MilkFrom}%" : $"+{Lactation.SinsFor(amount)} 罪币");
     }
 
     internal static void DrawLabour(SceneEngine engine)
@@ -142,6 +164,7 @@ public sealed partial class MainWindow
             if (p.Unsatisfied) ImGui.TextColored(Theme.Warning, "渴求未满足：在满足之前，兴奋度增长减慢。");
             Theme.MutedText($"兴奋度增长 ×{PregnancyBook.ArousalFactor(p, now):0.####} · 场景经验 ×{PregnancyBook.PregnantTickXp}");
             ImGui.EndGroup();
+            if (p.MilkComingTold && p.LactationEnabled) Theme.MutedText($"即将泌乳 · 分娩时储量 {PregnancyBook.MilkAtBirth}%");
             DrawLabour(engine);
             if (!PregnancyBook.IsConfirmed(p)) return;
             Theme.MutedWrapped(stage switch
@@ -257,6 +280,22 @@ public sealed partial class MainWindow
             return;
         }
 
+        if (p.LactationEnabled && ImGui.TreeNode("泌乳测试"))
+        {
+            Theme.MutedText($"储量 {engine.MilkLevel(now):0.0}% · 累计排乳 {p.Milkings} 次 · 胀痛 {(p.Aching ? "是" : "否")}");
+            if (ImGui.SmallButton("模拟产后泌乳")) Lactation.Start(p, now, startLevel: PregnancyBook.MilkAtBirth);
+            if (engine.IsLactating(now))
+            {
+                ImGui.SameLine();
+                if (ImGui.SmallButton("填满乳汁")) p.MilkEmptiedUtc = now.AddHours(-Lactation.HoursToFull);
+                ImGui.SameLine();
+                if (ImGui.SmallButton("模拟胀痛")) p.Aching = true;
+                ImGui.SameLine();
+                if (ImGui.SmallButton("结束泌乳")) Lactation.Clear(p);
+                DrawMilk(engine, now);
+            }
+            ImGui.TreePop();
+        }
         var stage = PregnancyBook.StageOf(p, now);
         Theme.MutedText($"角色：{(p.CanCarry ?  "可怀孕 " : "")}{(p.CanBreed ? "可使人受孕" : "")}  阶段：{TrimesterNames[(int)stage]}  分娩：{p.Births}  受孕：{p.Conceptions}  作为父亲的子女数：{p.Fathered}");
         Theme.MutedText($"家庭标签　{engine.OwnKin()?.Format() ?? "无"}");
@@ -466,6 +505,10 @@ public sealed partial class MainWindow
             Theme.MutedWrapped($"已分娩 {p.Births} 次");
             if (p.CanCarry)
             {
+                var lactation = p.LactationEnabled;
+                if (ImGui.Checkbox("产后泌乳", ref lactation)) engine.SetLactation(lactation);
+                Theme.MutedWrapped($"分娩后泌乳 {Lactation.Days} 天，照护达到 70 / 100 点额外延长 1 / 2 天。初始储量 {PregnancyBook.MilkAtBirth}%，{Lactation.HoursToFull} 小时从空到满。满 {Lactation.MilkFrom}% 后可在主页、HUD 或用 /corr milk 排乳，场景中高潮也会自动排乳。满量奖励 {Lactation.SinsWhenFull} 罪币。");
+                Theme.MutedWrapped($"泌乳时兴奋增长 ×{Lactation.ArousalWhile}。北京时间 23 点结算时若满量且当日未排乳，胀痛期间改为 ×{Lactation.ArousalAching}，排乳后恢复。关闭会立即结束当前泌乳期。");
                 var labour = p.LabourEnabled;
                 if (ImGui.Checkbox("互动分娩", ref labour)) engine.SetLabour(labour);
                 Theme.MutedWrapped($"到期后在主页、HUD 或用 /corr labour 开始。每 {Labour.Every} 秒宫缩一次，后 {Labour.Open} 秒可点击用力或输入 /corr push，每次照护 +{Nurture.Push}。独自需 {Labour.Pushes} 次，{Labour.ReachYalms} 星码内有玩家陪伴时需 {Labour.PushesWithCompany} 次。陪伴照护 +{Nurture.Companion}，父亲或羁绊伴侣共 +{Nurture.CloseCompanion}。在线 {balance.LabourSeconds / 60:0.#} 分钟后自动完成，离线暂停。关闭后到期自动分娩，进行中的分娩会立即完成。");
