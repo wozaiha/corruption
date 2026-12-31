@@ -472,7 +472,7 @@ public sealed partial class MainWindow
                 settings.ShareBoneBelly = share;
                 settings.Save();
             }
-            Theme.MutedWrapped("双方需更新 Corruption 并同步 SimpleHeels 标签。分享已确认的孕期进度、尺寸和方向，暂停或隐藏时停止分享。调试预览仅自己可见。");
+            Theme.MutedWrapped("通过 SimpleHeels 的 G1 标签仅分享当前隆起幅度，方向和调试预览仅自己可见。暂停或隐藏时停止分享。双胞胎隆起为同期的 1.25 倍，不超过设定的最大尺寸。");
             var tuning = settings.BoneBellyTuning;
             if (DrawBellySliders(ref tuning, out var finished)) settings.BoneBellyTuning = tuning;
             if (ImGui.SmallButton("恢复默认尺寸和方向"))
@@ -499,6 +499,7 @@ public sealed partial class MainWindow
                 settings.ShowPeerBellies = showOthers;
                 settings.Save();
             }
+            if (showOthers) Theme.MutedWrapped("优先读取上游 G1，兼容旧版中文 B1。G1 尺寸最高按 150% 显示。");
             if (!settings.UseCummy)
             {
                 var grab = p.GropeOnMilk;

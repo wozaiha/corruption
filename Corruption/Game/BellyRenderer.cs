@@ -77,12 +77,12 @@ internal sealed class BellyRenderer : IDisposable
         Record("start", false);
     }
 
-    internal bool TestToy, BypassPulse;
+    internal bool TestToy, BypassPulse, PreviewTwins;
     internal float? Preview;
     internal BellyTuning? PreviewTuning;
     internal void EndPreview()
     {
-        rig.BypassRue = TestToy = BypassPulse = false;
+        rig.BypassRue = TestToy = BypassPulse = PreviewTwins = false;
         Preview = null;
         PreviewTuning = null;
     }
@@ -132,13 +132,13 @@ internal sealed class BellyRenderer : IDisposable
 #if DEBUG
         else if (Preview is { } preview)
         {
-            progress = preview;
+            progress = BellyTag.GrowthProgress(preview, PreviewTwins);
             rig.Tuning = PreviewTuning?.Clamped() ?? rig.Tuning;
             if (progress == 0) Status = "预览进度为零";
         }
 #endif
         else if (visual?.Kind != VisualKind.BoneBelly) Status = "未选择骨骼孕腹或尚未确认怀孕";
-        else progress = (float)(PregnancyBook.DaysPregnant(engine.Save.Pregnancy, nowUtc) / PregnancyBook.DaysLong);
+        else progress = BellyTag.GrowthProgress(engine.Save.Pregnancy, nowUtc);
         Peers.Update(settings.ShowPeerBellies && me != null && engine != null && !engine.IsExcluded &&
             !hidden && !Plugin.ClientState.IsGPosing && !Plugin.PluginInterface.UiBuilder.CutsceneActive);
         if (progress > 0)

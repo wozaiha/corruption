@@ -94,7 +94,12 @@ public sealed partial class MainWindow
             nextPeerRead = now.AddSeconds(1);
             var tag = heels.ReadBelly(pc.ObjectIndex);
             peerSnapshot = $"#{pc.ObjectIndex} {pc.Name.TextValue} · 标签 {heels.Read(pc.ObjectIndex)?.Paused switch { true => "暂停", false => "正常", null => "无" }} · 孕期 {heels.ReadBody(pc.ObjectIndex)?.Stage.ToString() ?? "未知"}\n" +
-                (tag is { } t ? $"同步进度 {t.Progress:P1} · 大小 {t.Size}% · 上下 {t.Pitch}° · 左右 {t.Yaw}°" : "未收到孕腹参数");
+                (tag switch
+                {
+                    { Percent: { } size } g => $"G1 · 收到 {size}% · 折算进度 {g.Progress:P1} · 尺寸倍率 {g.Tuning.Size:P0}",
+                    { } b => $"B1 · 同步进度 {b.Progress:P1} · 大小 {b.Tuning.Size:P0} · 上下 {b.Tuning.Pitch}° · 左右 {b.Tuning.Yaw}°",
+                    null => "未收到孕腹参数",
+                });
         }
         Theme.MutedWrapped(peerSnapshot);
         Theme.MutedWrapped(scene.Belly.Peers.Describe(pc));
@@ -105,8 +110,7 @@ public sealed partial class MainWindow
         DrawBellySliders(ref peerTuning, out _);
         var active = scene.PreviewPeer?.Id == pc.EntityId;
         if (ImGui.SmallButton(active ? "停止目标预览" : "开始目标预览")) active = !active;
-        var (size, pitch, yaw) = peerTuning.Clamped();
-        scene.PreviewPeer = active ? (pc.EntityId, pc.Address, new BellyTag(peerProgress * 10, (int)Math.Round(size * 100), (int)pitch, (int)yaw)) : null;
+        scene.PreviewPeer = active ? (pc.EntityId, pc.Address, new BellyTag(peerProgress / 100f, peerTuning.Clamped())) : null;
         ImGui.PopID();
     }
 }

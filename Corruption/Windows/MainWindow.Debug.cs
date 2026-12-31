@@ -108,6 +108,8 @@ public sealed partial class MainWindow
         ImGui.SetNextItemWidth(220 * Scale);
         if (ImGui.SliderFloat("孕期进度", ref preview, 0, 100, "%.0f%%", ImGuiSliderFlags.AlwaysClamp))
             belly.Preview = preview / 100;
+        if (ImGui.Checkbox("双胞胎预览（隆起 ×1.25，受最大尺寸限制）", ref belly.PreviewTwins))
+            belly.Preview ??= .60f;
         var tuning = belly.PreviewTuning ?? settings.BoneBellyTuning;
         if (DrawBellySliders(ref tuning, out _))
         {
@@ -116,6 +118,7 @@ public sealed partial class MainWindow
         }
         if (ImGui.SmallButton("重置预览参数"))
         {
+            belly.PreviewTwins = false;
             belly.PreviewTuning = BellyTuning.Default;
             belly.Preview = 1;
         }
@@ -140,7 +143,7 @@ public sealed partial class MainWindow
         if (ImGui.Checkbox("预览对照 · 保留 SLP 原强度", ref belly.BypassPulse)) belly.Preview ??= 1;
         if (ImGui.Checkbox("测试玩具 · 预览时允许无受方连接", ref belly.TestToy)) belly.Preview ??= 1;
         Theme.MutedWrapped("仅预览生效。测试玩具仍需开启 Slappy 并检测到膨起。结束预览清除对照选项。");
-        Theme.MutedText($"孕腹分享 · {(scene.SharingBelly ? "已发布" : "未发布")}    其他角色已应用 {belly.Peers.Applied} / {belly.Peers.Count}");
+        Theme.MutedText($"孕腹分享 · {scene.PublishedBelly ?? "未发布"}    其他角色已应用 {belly.Peers.Applied} / {belly.Peers.Count}");
         var trace = belly.Trace;
         if (ImGui.SmallButton("重新校准膨起##belly")) rig.Pulses.Reset("手动重新校准");
         if (trace.Running)
@@ -186,7 +189,7 @@ public sealed partial class MainWindow
         }
         if (belly.Outfit.Coverage is { } fit)
             Theme.MutedText($"跟随区域 {fit.Following}    衣物不跟随 {fit.Covered}    皮肤接缝风险 {fit.Split}");
-        Theme.MutedText($"{(belly.Preview.HasValue ? "预览" : "跟随存档")}  {belly.Progress:P0}   {belly.Status}");
+        Theme.MutedText($"{(belly.Preview.HasValue ? "预览" : "跟随存档")} · 曲线进度 {belly.Progress:P0}   {belly.Status}");
         Theme.MutedText($"SLP 膨起 · {belly.PulseGate}    目标保留 {rig.Keep:P0}");
         Theme.MutedText($"SLP 采样 · {rig.Pulses.Status}    连续补偿 {rig.Pulses.Consecutive} 帧    累计 {rig.Pulses.Total} 帧");
         if (rig.Pulses.Sample is { Forward: > 0 } detected && rig.Sample is { } frame)

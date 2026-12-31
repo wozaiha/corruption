@@ -16,6 +16,23 @@ internal sealed class BellyCurve
     private static ReadOnlySpan<float> Amount =>
         [0,.0005833f,.002f,.0053884f,.012f,.0277039f,.055f,.1033404f,.17f,.2500121f,.336f,
          .413354f,.49f,.5705329f,.65f,.725322f,.796f,.8628906f,.92f,.96f,1];
+
+    internal static float AmountAt(float progress)
+    {
+        var x = Math.Clamp(progress, 0, 1) * 20;
+        var i = Math.Min((int)x, 19);
+        return float.Lerp(Amount[i], Amount[i + 1], x - i);
+    }
+
+    internal static float ProgressAt(float amount)
+    {
+        var keys = Amount;
+        for (int i = 1; i < keys.Length; i++)
+            if (amount <= keys[i])
+                return (i - 1 + (Math.Max(0, amount) - keys[i - 1]) / (keys[i] - keys[i - 1])) / 20;
+        return 1;
+    }
+
     private static ReadOnlySpan<float> Rise =>
         [.4f,.403223f,.412069f,.425303f,.441691f,.46f,.487442f,.528496f,.577829f,.630109f,.68f,
          .729515f,.781788f,.833167f,.88f,.928287f,.978171f,1.017221f,1.033f,1.025188f,1];

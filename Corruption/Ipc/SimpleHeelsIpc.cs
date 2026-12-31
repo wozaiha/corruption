@@ -71,12 +71,18 @@ public sealed class SimpleHeelsIpc : IDisposable
     /// Writes the local player's body tag (pregnancy and the self-layering marker), or removes it when null.
     public bool PublishBody(string? value) => Write(BodyTag.Key, value);
 
+    public void ClearLegacyBelly() => Write(BellyTag.LegacyKey, null);
+
     public bool PublishBelly(BellyTag? value) => Write(BellyTag.Key, value?.Format());
 
     public BellyTag? ReadBelly(int objectIndex)
     {
         if (!IsAvailable) return null;
-        try { return BellyTag.Parse(getTag.InvokeFunc(objectIndex, BellyTag.Key)); }
+        try
+        {
+            return BellyTag.Parse(getTag.InvokeFunc(objectIndex, BellyTag.Key))
+                ?? BellyTag.ParseLegacy(getTag.InvokeFunc(objectIndex, BellyTag.LegacyKey));
+        }
         catch { return null; }
     }
 
@@ -185,6 +191,7 @@ public sealed class SimpleHeelsIpc : IDisposable
         ReadTag(ExtraTag.Key, ExtraTag.Parse);
         ReadTag(BodyTag.Key, BodyTag.Parse);
         ReadTag(BellyTag.Key, BellyTag.Parse);
+        ReadTag(BellyTag.LegacyKey, BellyTag.ParseLegacy);
         ReadTag(TitleTag.Key, TitleTag.Parse);
         ReadTag(PersonaTag.Key, PersonaTag.Parse);
         ReadTag(SignalTag.Key, SignalTag.Parse);

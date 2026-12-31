@@ -264,7 +264,9 @@ public sealed class SceneService : IDisposable, IEngineHost
 
     private BellyTag? publishedBelly;
     private bool refreshBelly = true;
-    internal bool SharingBelly => publishedBelly != null && heels.IsAvailable;
+#if DEBUG
+    internal string? PublishedBelly => heels.IsAvailable ? publishedBelly?.Format() : null;
+#endif
 
     private void UpdateBellyTag(SceneEngine? engine, DateTime now)
     {
@@ -273,6 +275,7 @@ public sealed class SceneService : IDisposable, IEngineHost
             engine.Save.Setup != null && !engine.Save.Hidden && !engine.Save.Paused && !engine.IsExcluded
             ? BellyTag.From(engine.Save.Pregnancy, now, settings.BoneBellyTuning) : null;
         if (!refreshBelly && publishedBelly == wanted) return;
+        if (refreshBelly) heels.ClearLegacyBelly();
         if (!heels.PublishBelly(wanted)) return;
         publishedBelly = wanted;
         refreshBelly = false;
