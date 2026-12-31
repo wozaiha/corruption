@@ -380,7 +380,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         ItemBook.Expire(save, now);
 
         ObserveHeart(now, sample.SlappyHeart ?? sample.Slappy?.Heart, sample.Levels);
-        ReadTags(now, sample.Visible);
+        var climaxed = ReadTags(now, sample.Visible);
         LandWaiting(now);
         NoticeFatherhood(sample.SelfKey, sample.Visible);
         var bondNews = Bonds.Observe(sample.SelfKey, sample.Visible.Select(v => (v.Player, v.Extra, v.Bonds)));
@@ -451,6 +451,9 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         solo = verified && isSolo;
         verifiedAct = verified ? act : null;
         UpdateGroup(sample, nearest);
+        foreach (var participant in climaxed)
+            if (groupKeys.Contains(participant.Key) && !string.Equals(lastTickPartner, participant.Key, StringComparison.OrdinalIgnoreCase))
+                CreditParticipantClimax(now, participant);
         watchers = countWatchers?.Invoke(solo ? null : nearest?.Player) ?? sample.Watchers;
 #if DEBUG
         if (DebugWatchers is { } simulatedWatchers) watchers = simulatedWatchers;
@@ -716,7 +719,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
 
     /// Takes in what nearby players' tags say. A climax shows as their count going up. The first time a player is seen
     /// doesn't count, since the count could be from earlier.
-    private void ReadTags(DateTime now, IReadOnlyList<VisiblePlayer> visible)
+    private List<PeerRecord> ReadTags(DateTime now, IReadOnlyList<VisiblePlayer> visible)
     {
         onStage.Clear();
         tags.Clear();
@@ -754,6 +757,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             partnerClimaxes[player.Key] = now;
             CreditPartnerClimax(now, player);
         }
+        return climaxed;
     }
 
     /// Times of climaxes from nearby players in acts, credited or not, for Full Body.
@@ -1495,8 +1499,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         if (save.Paused) return;
         if (!string.Equals(lastTickPartner, peer.Key, StringComparison.OrdinalIgnoreCase)
             || (now - lastTickUtc).TotalSeconds > balance.PartnerClimaxRecencySeconds) return;
-        if (lastClimaxCredit.TryGetValue(peer.Key, out var last)
-            && (now - last).TotalSeconds < balance.PartnerClimaxLimitSeconds) return;
+        if (ClimaxOnCooldown(now, peer.Key)) return;
 
         lastClimaxCredit[peer.Key] = now;
         PartnerClimaxed?.Invoke(peer);

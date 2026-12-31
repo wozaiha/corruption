@@ -37,6 +37,119 @@ public class GroupCheckTests
 public class GroupSceneTests
 {
     [Fact]
+    public void ParticipantPausingOnTheSameSampleDoesNotEarn()
+    {
+        var r = Crowd.Rig();
+        r.Others = [Crowd.Player("Carol C", 2)];
+        r.Run(11);
+        r.Others = [Crowd.Player("Carol C", 2, climaxes: 1, paused: true)];
+        r.Run(1);
+        Assert.Equal(0, r.Save.GroupClimaxes);
+    }
+
+    [Fact]
+    public void BecomingThePartnerDoesNotResetTheCooldown()
+    {
+        var r = Crowd.Rig();
+        r.Others = [Crowd.Player("Carol C", 2)];
+        r.Run(11);
+        r.Others = [r.Others[0].Climaxed()];
+        r.Run(1);
+        r.BobVisible = false;
+        r.Run(12);
+        Assert.Equal("Carol C", r.Engine.Status.Partner!.Name);
+        r.Others = [r.Others[0].Climaxed()];
+        r.Run(1);
+        Assert.Equal(1, r.Save.GroupClimaxes);
+        Assert.Equal(0, Crowd.Stat(r, GoalKind.PartnerClimaxes));
+    }
+
+    [Fact]
+    public void AParticipantsClimaxPaysHalfAndNothingLands()
+    {
+        var r = Crowd.Rig();
+        r.Others = [Crowd.Player("Carol C", 2)];
+        r.Run(11);
+        var before = Crowd.Total(r);
+        r.Others = [r.Others[0].Climaxed()];
+        r.Run(1);
+        Assert.Equal(15, Crowd.Total(r) - before - r.Engine.LastRewardXp, 6);
+        Assert.Contains("Carol C 在你身边高潮了。", r.Host.Notes);
+        Assert.DoesNotContain("Carol C 高潮了。", r.Host.Notes);
+        Assert.Empty(r.Host.Layers);
+        Assert.Equal(0, Crowd.Stat(r, GoalKind.PartnerClimaxes));
+        Assert.Equal(1, r.Save.GroupClimaxes);
+        Assert.Equal(0, r.Save.Pregnancy.Conceptions);
+    }
+
+    [Fact]
+    public void ThePartnersClimaxIsStillAPartners()
+    {
+        var r = Crowd.Rig();
+        r.Others = [Crowd.Player("Carol C", 2)];
+        r.Run(11);
+        var before = Crowd.Total(r);
+        r.BobTag = r.BobTag with { ClimaxCount = 1 };
+        r.Run(1);
+        Assert.Equal(30, Crowd.Total(r) - before - r.Engine.LastRewardXp, 6);
+        Assert.Contains("Bob B 高潮了。", r.Host.Notes);
+        Assert.Equal(1, Crowd.Stat(r, GoalKind.PartnerClimaxes));
+        Assert.Equal(0, r.Save.GroupClimaxes);
+    }
+
+    [Fact]
+    public void SomeoneJustSeenIsNotCredited()
+    {
+        var r = Crowd.Rig();
+        r.Run(11);
+        r.Others = [Crowd.Player("Carol C", 2, climaxes: 7)];
+        r.Run(3);
+        Assert.Equal(0, r.Save.GroupClimaxes);
+    }
+
+    [Fact]
+    public void OnePerParticipantAMinute()
+    {
+        var r = Crowd.Rig();
+        r.Others = [Crowd.Player("Carol C", 2)];
+        r.Run(11);
+        r.Others = [r.Others[0].Climaxed()];
+        r.Run(5);
+        r.Others = [r.Others[0].Climaxed()];
+        r.Run(5);
+        Assert.Equal(1, r.Save.GroupClimaxes);
+        r.Run(60);
+        r.Others = [r.Others[0].Climaxed()];
+        r.Run(1);
+        Assert.Equal(2, r.Save.GroupClimaxes);
+    }
+
+    [Fact]
+    public void FourAtMostInAMinute()
+    {
+        var r = Crowd.Rig();
+        r.Others = Enumerable.Range(0, 6).Select(i => Crowd.Player($"Extra {i}", 2 + i * 0.1)).ToList();
+        r.Run(11);
+        Assert.Equal(8, r.Engine.GroupSize);
+        Assert.Equal(1.45, r.Engine.Status.Factors.Group, 9);
+        r.Others = r.Others.Select(p => p.Climaxed()).ToList();
+        r.Run(1);
+        Assert.Equal(4, r.Save.GroupClimaxes);
+    }
+
+    [Fact]
+    public void PausedCreditsNothing()
+    {
+        var r = Crowd.Rig();
+        r.Others = [Crowd.Player("Carol C", 2)];
+        r.Run(11);
+        r.Engine.Pause();
+        r.Others = [r.Others[0].Climaxed()];
+        r.Run(1);
+        Assert.Equal(0, r.Save.GroupClimaxes);
+    }
+
+    [Fact]
     public void AThirdInAnActMakesAGroupAndThePartnerStays()
     {
         var r = Crowd.Rig();

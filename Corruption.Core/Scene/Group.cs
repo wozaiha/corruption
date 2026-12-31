@@ -43,4 +43,27 @@ public sealed partial class SceneEngine
         groupKeys.Remove(partner.Player.Key);
         if (sample.SelfKey != null) groupKeys.Remove(sample.SelfKey);
     }
+
+    // Keep these separate from the partner credits used by Slappy's layer detection.
+    private readonly List<(string Key, DateTime At)> groupCredits = [];
+
+    private bool ClimaxOnCooldown(DateTime now, string key)
+    {
+        groupCredits.RemoveAll(c => (now - c.At).TotalSeconds >= Math.Max(60, balance.PartnerClimaxLimitSeconds));
+        return lastClimaxCredit.TryGetValue(key, out var last) && (now - last).TotalSeconds < balance.PartnerClimaxLimitSeconds
+            || groupCredits.Any(c => string.Equals(c.Key, key, StringComparison.OrdinalIgnoreCase)
+                && (now - c.At).TotalSeconds < balance.PartnerClimaxLimitSeconds);
+    }
+
+    private void CreditParticipantClimax(DateTime now, PeerRecord peer)
+    {
+        if (lastTickPartner is null || (now - lastTickUtc).TotalSeconds > balance.PartnerClimaxRecencySeconds) return;
+        if (ClimaxOnCooldown(now, peer.Key) || groupCredits.Count(c => (now - c.At).TotalSeconds < 60) >= balance.GroupClimaxesPerMinute) return;
+
+        groupCredits.Add((peer.Key, now));
+        save.GroupClimaxes++;
+        if (tally is not null) tally.GroupClimaxes++;
+        GiveXp(balance.ClimaxXp * (ModifierBook.For(save).PartnerClimaxShare ?? balance.PartnerClimaxShare) * balance.GroupClimaxShare);
+        host.Notify($"{peer.Name} 在你身边高潮了。");
+    }
 }

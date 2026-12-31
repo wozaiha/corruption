@@ -7,6 +7,8 @@
   "PartnerFactorCap": 1.3,
   "XpPerGroupMember": 0.15,
   "GroupFactorCap": 1.45,
+  "GroupClimaxShare": 0.5,
+  "GroupClimaxesPerMinute": 4,
   "XpPerWatcher": 0.1,
   "WatcherFactorCap": 1.5,
   "XpPerStreakDay": 0.05,

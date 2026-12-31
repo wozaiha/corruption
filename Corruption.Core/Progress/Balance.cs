@@ -13,6 +13,8 @@ public sealed class Balance
     public double PartnerFactorCap { get; set; } = 1.3;
     public double XpPerGroupMember { get; set; } = 0.15;
     public double GroupFactorCap { get; set; } = 1.45;
+    public double GroupClimaxShare { get; set; } = 0.5;
+    public int GroupClimaxesPerMinute { get; set; } = 4;
     public double XpPerWatcher { get; set; } = 0.1;
     public double WatcherFactorCap { get; set; } = 1.5;
     public double XpPerStreakDay { get; set; } = 0.05;

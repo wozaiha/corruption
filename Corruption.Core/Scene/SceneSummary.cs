@@ -13,6 +13,7 @@ public sealed class SceneSummary
     public double Xp { get; set; }
     public long Sins { get; set; }
     public int OwnClimaxes { get; set; }
+    public int GroupClimaxes { get; set; }
     public int PartnerClimaxes { get; set; }
     public double BestEdge { get; set; }
     public double EdgeXp { get; set; }
@@ -48,6 +49,7 @@ public static class SceneSummaries
         var events = new List<string>();
         if (summary.OwnClimaxes > 0) events.Add(Count(summary.OwnClimaxes, "次高潮", "次高潮"));
         if (summary.PartnerClimaxes > 0) events.Add(Count(summary.PartnerClimaxes, "次伴侣高潮", "次伴侣高潮"));
+        if (summary.GroupClimaxes > 0) events.Add($"其他参与者高潮 {summary.GroupClimaxes} 次");
         if (summary.PeakWatchers > 0) events.Add($"最多 {Count(summary.PeakWatchers, "人旁观", "人旁观")}");
         if (events.Count > 0) lines.Add(string.Join(" · ", events));
         if (summary.BestEdge > 0) lines.Add($"最高蓄力 {summary.BestEdge * 100:0}% · 额外获得 {summary.EdgeXp:0} 经验");

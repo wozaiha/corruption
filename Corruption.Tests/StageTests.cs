@@ -13,6 +13,8 @@ public static class Crowd
         => new(new PeerRecord { Name = name, World = "W" }, distance, inAct ? Pose : null,
             new PresenceTag(inAct ? Pose : null, 1, 0, climaxes, paused), OnStage: onStage, Position: position);
 
+    public static VisiblePlayer Climaxed(this VisiblePlayer p) => p with { Tag = p.Tag with { ClimaxCount = p.Tag.ClimaxCount + 1 } };
+
     /// Shipped numbers, nothing left to unlock, and a level high enough that nothing levels up mid-test.
     public static EngineRig Rig()
     {
