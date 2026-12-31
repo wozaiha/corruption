@@ -49,6 +49,9 @@ public static class PregnancyBook
     public const double VirileFactor = 1.5;
     public const double FertileBondFactor = 1.5;
     public const double PregnantTickXp = 1.1;
+    public const double SettledFactor = 1.1;
+    public const double GlowTickXp = 1.1;
+    public const double ClosenessTickXp = 1.15;
     public const double UnsatisfiedFactor = 0.85;
     public const int DefaultStartDay = 3;
     public const double MinChanceFactor = 0.1;
@@ -256,6 +259,7 @@ public static class PregnancyBook
             PregnancyStage.Recovering => 0.8,
             _ => HasCycle(p, now) ? CycleClock.PhaseOf(CycleClock.DayAt(p.CycleStartUtc, now)).ArousalFactor : 1,
         };
+        if (Nurture.IsSettled(p, now)) factor *= SettledFactor;
         return p.Unsatisfied ? factor * UnsatisfiedFactor : factor;
     }
 

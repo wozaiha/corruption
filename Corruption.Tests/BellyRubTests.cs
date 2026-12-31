@@ -212,9 +212,21 @@ public class BellyRubTests
     }
 
     [Fact]
+    public void DefaultRequiresFatherOrBondEvenInAScene()
+    {
+        var r = Expecting.Rig(6, father: "Carl C@W");
+        Assert.Equal(MilkConsent.FatherAndBonds, r.Save.Pregnancy.RubbedBy);
+        Assert.Equal(MilkConsent.FatherAndBonds, System.Text.Json.JsonSerializer.Deserialize<PregnancyState>("{}")!.RubbedBy);
+        r.Run(15);
+        BobAsks(r);
+        Assert.Equal(0, r.Save.Pregnancy.RubsReceived);
+    }
+
+    [Fact]
     public void TheScenePartnerIsAllowedUnderPartners()
     {
         var r = Expecting.Rig(6, father: "Carl C@W");
+        r.Engine.SetRubbedBy(MilkConsent.Partners);
         r.Run(15);
         BobAsks(r);
         Assert.Equal(3, r.Save.Pregnancy.Nurture);

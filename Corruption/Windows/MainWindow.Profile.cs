@@ -166,6 +166,11 @@ public sealed partial class MainWindow
         Bonus("你的阶段", factors.Level, Theme.Violet);
         Bonus("伴侣的阶段", factors.Partner, Theme.PinkSoft);
         Bonus("多人参与", factors.Group, Theme.PinkSoft);
+        if (PregnancyBook.IsConfirmed(save.Pregnancy))
+        {
+            Bonus("怀孕", factors.Pregnancy, Theme.PinkSoft);
+            Bonus(PregnancyBook.StageOf(save.Pregnancy, DateTime.UtcNow) == PregnancyStage.Third ? "孕晚期陪伴" : "孕中期瞩目", factors.Trimester, Theme.Pink);
+        }
         Bonus(status.Watchers == 1 ? "1 人旁观" : $"{status.Watchers} 人旁观", factors.Watchers, Theme.Pink);
         Bonus($"连续 {save.StreakDays} 天", factors.Streak, Theme.Good);
         Bonus("已缔结羁绊", factors.Bonded, Theme.Pink);

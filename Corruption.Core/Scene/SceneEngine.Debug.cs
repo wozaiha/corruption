@@ -40,7 +40,7 @@ public sealed partial class SceneEngine
         var total = xp * profile;
         DebugXp = $"{now.ToLocalTime():HH:mm:ss}  基础 {balance.TickXp} × {ticker.RewardSeconds}/{balance.TickSeconds} 秒\n" +
             $"阶段 {f.Level} · 搭档 {f.Partner} · 多人 {f.Group} · 旁观 {f.Watchers} · 连续 {f.Streak} · 疲劳 {f.Fatigue:0.####}\n" +
-            $"羁绊 {f.Bonded} · 体液 {f.Marked:0.####} · 星级 {f.Prestige} · 物品 {f.Items} · 怀孕 {f.Pregnancy}\n" +
+            $"羁绊 {f.Bonded} · 体液 {f.Marked:0.####} · 星级 {f.Prestige} · 物品 {f.Items} · 怀孕 {f.Pregnancy} · 孕期加成 {f.Trimester}\n" +
             $"称号 {f.Title} · 性格 {f.Persona} · 单人 {f.Solo} · 放纵 {f.Indulgence} · DPS {f.SlappyDps}\n" +
             $"({balance.TickXp * ticker.RewardSeconds / (double)balance.TickSeconds:0.###} × {f.Total:0.#####} + 首次奖励 {xp - LastRewardXp:0.###}) × 资料 {profile} = {total:0.####} XP" +
             (save.Level >= balance.LevelCap ? "（满级不入账）" : "");

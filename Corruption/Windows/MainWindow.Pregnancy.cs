@@ -107,13 +107,16 @@ public sealed partial class MainWindow
             }
             Theme.MutedWrapped($"每日渴求 · {DailyResetText(now)}");
             if (p.Unsatisfied) ImGui.TextColored(Theme.Warning, "渴求未满足：在满足之前，兴奋度增长减慢。");
-            Theme.MutedText(stage switch
-            {
-                PregnancyStage.First => "兴奋度增长稍慢。场景经验 ×1.1。",
-                PregnancyStage.Second => "欲望高涨：兴奋度增长速度 ×1.25，场景经验 ×1.1。",
-                _ => "兴奋度增长速度 ×1.1，场景经验 ×1.1。",
-            });
+            Theme.MutedText($"兴奋度增长 ×{PregnancyBook.ArousalFactor(p, now):0.####} · 场景经验 ×{PregnancyBook.PregnantTickXp}");
             ImGui.EndGroup();
+            Theme.MutedWrapped(stage switch
+            {
+                PregnancyStage.First when Nurture.IsQueasy(p, now) =>
+                    $"孕吐中 · 今日有效互动 {Nurture.SceneSecondsToday(p, now) / 60:0.#}/5 分钟，或满足渴求即可缓解。缓解后照护 +2，今日兴奋度增长额外 ×1.1。",
+                PregnancyStage.First => "孕吐已缓解 · 今日兴奋度增长额外 ×1.1。",
+                PregnancyStage.Second => "有旁观者或参与多人场景时，场景经验额外 ×1.1。",
+                _ => "与孩子的父亲或羁绊伴侣互动时，场景经验额外 ×1.15。",
+            });
             DrawSelfRub(engine, now);
             ImGui.SameLine();
             Theme.MutedText($"今日接受抚摸 {p.RubsToday}/{Nurture.RubsADay}");

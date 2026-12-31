@@ -841,6 +841,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             {
                 Items = ItemBook.TickXpFactor(save, now),
                 Pregnancy = PregnancyBook.TickXpFactor(save.Pregnancy),
+                Trimester = TrimesterFactor(now, partner),
                 Persona = PersonaTickFactor(partner, title),
                 // Cummy version 5 knows each part, so the marked factor can weigh the face and a full coat.
                 Marked = SlappyOnly ? FluidBonus.Factor : stages is not null
@@ -871,7 +872,10 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             tickXpSoFar = 0;
             RecordTick(now, act, partner);
             if (!save.Paused && PregnancyBook.IsConfirmed(save.Pregnancy))
+            {
                 Nurture.SceneTime(save.Pregnancy, now, balance.TickSeconds, partner is not null && IsCloseTo(partner.Key));
+                if (Nurture.SceneSecondsToday(save.Pregnancy, now) >= Nurture.SettleSeconds) SettleMorning(now);
+            }
             RecordContact(contact);
             CountFullMoon(now);
             if (partner is not null) GrowBond(partner);
@@ -1995,7 +1999,11 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     {
         var sins = (int)Math.Round(Sins.Craving * ModifierBook.For(save).CravingSins);
         Sins.Earn(save.Wallet, sins);
-        if (!save.Paused) Nurture.Add(save.Pregnancy, Nurture.Craving);
+        if (!save.Paused)
+        {
+            Nurture.Add(save.Pregnancy, Nurture.Craving);
+            SettleMorning(now);
+        }
         goals.Record(GoalKind.CravingsSatisfied);
         save.Arousal = Math.Min(100, save.Arousal + CravingBook.SatisfiedArousal);
         save.ArousalAnchorUtc = now;

@@ -25,6 +25,30 @@ public sealed partial class SceneEngine
 
     public BumpTag? BumpOf(PeerRecord player) => bumps.TryGetValue(player.Key, out var bump) ? bump.Tag : null;
 
+    private void SettleMorning(DateTime now)
+    {
+        var p = save.Pregnancy;
+        if (!Nurture.IsQueasy(p, now)) return;
+        p.SettledDay = ResetClock.DayKey(now);
+        Nurture.Add(p, Nurture.Settled);
+        host.Notify("孕吐已缓解，今日兴奋度增长加快。");
+        dirty = true;
+    }
+
+    /// The glow in the second trimester while watched or in a group scene, and closeness in the third with the father
+    /// or a bonded partner.
+    private double TrimesterFactor(DateTime now, PeerRecord? partner)
+    {
+        var p = save.Pregnancy;
+        if (!PregnancyBook.IsConfirmed(p)) return 1;
+        return PregnancyBook.StageOf(p, now) switch
+        {
+            PregnancyStage.Second when watchers > 0 || IsGroupScene => PregnancyBook.GlowTickXp,
+            PregnancyStage.Third when partner is not null && IsCloseTo(partner.Key) => PregnancyBook.ClosenessTickXp,
+            _ => 1,
+        };
+    }
+
     public string? RubOwnBelly(DateTime now)
     {
         if (IsExcluded) return SceneCheck.Describe(SceneFailure.Lalafell) + ".";

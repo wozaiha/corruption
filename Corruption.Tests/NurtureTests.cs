@@ -216,3 +216,112 @@ public class NurtureTests
         Assert.Equal(8, r.Save.Pregnancy.Nurture);
     }
 }
+
+public class TrimesterStateTests
+{
+    [Fact]
+    public void FiveMinutesSettleAQueasyMorning()
+    {
+        var r = Expecting.Rig(3);
+        var p = r.Save.Pregnancy;
+        Assert.True(Nurture.IsQueasy(p, r.Now));
+        Assert.Equal(0.9, PregnancyBook.ArousalFactor(p, r.Now), 9);
+        r.Run(311);
+        Assert.False(Nurture.IsQueasy(p, r.Now));
+        Assert.Single(r.Host.Notes, n => n.StartsWith("孕吐已缓解"));
+        // Two for settling, and one for five minutes with the father.
+        Assert.Equal(3, p.Nurture);
+        Assert.Equal(0.99, PregnancyBook.ArousalFactor(p, r.Now), 9);
+        Assert.Equal(0.9, PregnancyBook.ArousalFactor(p, EngineRig.T0.AddDays(1)), 9);
+        Assert.True(Nurture.IsQueasy(p, EngineRig.T0.AddDays(1)));
+    }
+
+    [Fact]
+    public void TheCravingSettlesItToo()
+    {
+        var r = Expecting.Rig(3);
+        r.Playing = false;
+        var p = r.Save.Pregnancy;
+        p.Craving = CravingKind.Watched;
+        r.Save.Inventory[ItemIds.CravingTreat] = 1;
+        Assert.Null(r.Engine.UseItem(ItemIds.CravingTreat, r.Now));
+        Assert.True(Nurture.IsSettled(p, r.Now));
+        Assert.Equal(10, p.Nurture);
+    }
+
+    [Fact]
+    public void NothingIsQueasyAfterTheFirstTrimesterOrInSecret()
+    {
+        Assert.False(Nurture.IsQueasy(Expecting.State(6, EngineRig.T0), EngineRig.T0));
+        var secret = Expecting.Rig(3, confirmed: false);
+        secret.Run(400);
+        Assert.DoesNotContain(secret.Host.Notes, n => n.Contains("孕吐已缓解"));
+        Assert.Equal(0.9, PregnancyBook.ArousalFactor(secret.Save.Pregnancy, secret.Now), 9);
+    }
+
+    [Theory]
+    // The glow: the second trimester, watched.
+    [InlineData(7, 1, "Bob B@W", 1.1)]
+    [InlineData(7, 0, "Bob B@W", 1)]
+    [InlineData(3, 1, "Bob B@W", 1)]
+    // Closeness: the third, with the father.
+    [InlineData(12, 0, "Bob B@W", 1.15)]
+    [InlineData(12, 1, "Carl C@W", 1)]
+    [InlineData(12, 0, "Carl C@W", 1)]
+    public void TheGlowAndCloseness(double days, int watchers, string father, double factor)
+    {
+        var r = Expecting.Rig(days, father: father);
+        r.Watchers = watchers;
+        r.Run(11);
+        Assert.Equal(factor, r.Engine.Status.Factors.Trimester, 9);
+        Assert.Equal(PregnancyBook.PregnantTickXp, r.Engine.Status.Factors.Pregnancy, 9);
+    }
+
+    [Fact]
+    public void ASecretPregnancyHasNeither()
+    {
+        var r = Expecting.Rig(4.5, confirmed: false);
+        r.Watchers = 2;
+        r.Run(11);
+        Assert.Equal(1, r.Engine.Status.Factors.Trimester, 9);
+    }
+
+    [Fact]
+    public void SettlementEndsAtBeijingTwentyThreeAndDoesNotPayTwice()
+    {
+        var r = Expecting.Rig(2);
+        var p = r.Save.Pregnancy;
+        p.Craving = CravingKind.Watched;
+        r.Run(300);
+        Assert.Equal(290, p.CloseSceneSecondsToday);
+        r.Watchers = 1;
+        r.Run(11);
+        Assert.Equal(11, p.Nurture);
+        var reset = EngineRig.T0.AddHours(15);
+        Assert.True(Nurture.IsSettled(p, reset.AddSeconds(-1)));
+        Assert.True(Nurture.IsQueasy(p, reset));
+        Assert.Equal(0.9, PregnancyBook.ArousalFactor(p, reset), 9);
+    }
+
+    [Fact]
+    public void GroupWithoutWatchersGetsOneGlowOnTopOfPregnancy()
+    {
+        var r = Expecting.Rig(7);
+        r.Others = [Crowd.Player("Carol C", 2)];
+        r.Run(11);
+        var f = r.Engine.Status.Factors;
+        Assert.Equal(1, f.Watchers);
+        Assert.Equal(1.15, f.Group, 9);
+        Assert.Equal(1.1, f.Trimester, 9);
+        Assert.Equal((f with { Trimester = 1, Pregnancy = 1 }).Total * 1.21, f.Total, 9);
+    }
+
+    [Fact]
+    public void BondedNonFatherGetsCloseness()
+    {
+        var r = Expecting.Rig(12, father: "Carl C@W");
+        r.Save.Bonds.Add(new BondEntry { Key = r.Bob.Key, Formed = true });
+        r.Run(11);
+        Assert.Equal(1.15, r.Engine.Status.Factors.Trimester, 9);
+    }
+}

@@ -9,6 +9,8 @@ public static class Nurture
     public const double Max = 100;
 
     public const double Craving = 8;
+    public const double Settled = 2;
+    public const double SettleSeconds = 300;
     public const double SelfRub = 2;
     public const double Rub = 3;
     public const int RubsADay = 3;
@@ -64,6 +66,18 @@ public static class Nurture
         return Add(p, step);
     }
 
+    /// Verified scene time today, of either kind.
+    public static double SceneSecondsToday(PregnancyState p, DateTime now)
+        => p.NurtureDay == ResetClock.DayKey(now) ? p.CloseSceneSecondsToday + p.OtherSceneSecondsToday : 0;
+
+    /// Whether the first trimester's morning is still queasy: confirmed, first trimester, and not settled today.
+    public static bool IsQueasy(PregnancyState p, DateTime now)
+        => PregnancyBook.IsConfirmed(p) && PregnancyBook.StageOf(p, now) == PregnancyStage.First && p.SettledDay != ResetClock.DayKey(now);
+
+    /// Settled today, in the first trimester: arousal builds a little faster for the rest of the day.
+    public static bool IsSettled(PregnancyState p, DateTime now)
+        => PregnancyBook.IsConfirmed(p) && PregnancyBook.StageOf(p, now) == PregnancyStage.First && p.SettledDay == ResetClock.DayKey(now);
+
     public static BirthOutcome Outcome(double nurture)
         => nurture >= Max ? BirthOutcome.DotedOn : nurture >= CherishedFrom ? BirthOutcome.Cherished
             : nurture >= CaredForFrom ? BirthOutcome.CaredFor : BirthOutcome.None;
@@ -103,6 +117,7 @@ public static class Nurture
     {
         p.Nurture = 0;
         p.NurtureDay = "";
+        p.SettledDay = "";
         p.SelfRubDay = "";
         ResetDaily(p);
     }
