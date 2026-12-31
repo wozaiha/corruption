@@ -59,13 +59,15 @@ public sealed partial class MainWindow
                 (Duration(Stat(GoalKind.CrowdSeconds)), "至少 3 人旁观"));
 
             var p = save.Pregnancy;
-            if (p.Enabled || p.Births > 0 || p.Fathered > 0 || p.KicksFelt > 0 || p.KicksTotal > 0)
+            if (p.Enabled || p.Births > 0 || p.Fathered > 0 || p.KicksFelt > 0 || p.KicksTotal > 0 || p.Milkings > 0 || p.MilkingsGiven > 0)
             {
                 Section(FontAwesomeIcon.Baby, "家庭", Theme.Pink,
                     (p.Conceptions.ToString(), "受孕次数"),
                     (p.Births.ToString(), "分娩次数"),
                     (p.ChildrenBorn.ToString(), "生育子女数"),
                     (p.Fathered.ToString(), "作为父亲的子女数"),
+                    (p.Milkings.ToString(), "排乳次数"),
+                    (p.MilkingsGiven.ToString(), "协助排乳次数"),
                     (p.KicksTotal.ToString(), "累计胎动"),
                     (p.KicksFelt.ToString(), "感受到他人胎动"),
                     (Stat(GoalKind.CravingsSatisfied).ToString(), "满足渴求次数"));

@@ -348,6 +348,8 @@ public sealed class SceneService : IDisposable, IEngineHost
         DebugOnStage = false;
         DebugBump = null;
         DebugRub = null;
+        DebugMilk = null;
+        DebugKin = null;
         PreviewPeer = null;
         Belly.EndPreview();
         slappy.ResetDiagnostics();
@@ -372,6 +374,7 @@ public sealed class SceneService : IDisposable, IEngineHost
         heels.PublishKin(null);
         heels.PublishBump(null);
         heels.PublishRub(null);
+        heels.PublishMilk(null);
         if (id == 0) return;
         cummy.ReadLayerCount();
 
@@ -560,7 +563,8 @@ public sealed class SceneService : IDisposable, IEngineHost
             var observed = PoseReader.Read(pc, out var animLocked);
             nearby.Add((pc.EntityId, new VisiblePlayer(player, distance, observed, tag, heels.ReadExtra(pc.ObjectIndex),
                 body, heels.ReadTitle(pc.ObjectIndex), heels.ReadPersona(pc.ObjectIndex), heels.ReadSignal(pc.ObjectIndex), heels.ReadLanding(pc.ObjectIndex), heels.ReadBonds(pc.ObjectIndex), AnimLocked: animLocked, OnStage: onStage, Position: pc.Position,
-                Kin: heels.ReadKin(pc.ObjectIndex), Bump: heels.ReadBump(pc.ObjectIndex), Rub: heels.ReadRub(pc.ObjectIndex))));
+                Kin: heels.ReadKin(pc.ObjectIndex), Bump: heels.ReadBump(pc.ObjectIndex), Rub: heels.ReadRub(pc.ObjectIndex),
+                Milk: heels.ReadMilk(pc.ObjectIndex))));
             if (!linked || tag.Paused) continue;
             if (slappyPartner?.Partner is not { } best || distance < best.Distance)
                 slappyPartner = new SlappyScene(nearby[^1].Player, speed);
@@ -579,7 +583,8 @@ public sealed class SceneService : IDisposable, IEngineHost
         if (DebugPartnerActive)
         {
             nearby.Add((0, new VisiblePlayer(new PeerRecord { Name = DebugName, World = DebugWorld }, DebugDistance,
-                DebugPartnerAnimLocked ? null : DebugTag.Pose, DebugTag, DebugExtra, DebugBody, DebugTitle, DebugPersona, DebugSignal, DebugLanding, AnimLocked: DebugPartnerAnimLocked, OnStage: DebugOnStage, Bump: DebugBump, Rub: DebugRub)));
+                DebugPartnerAnimLocked ? null : DebugTag.Pose, DebugTag, DebugExtra, DebugBody, DebugTitle, DebugPersona, DebugSignal, DebugLanding, AnimLocked: DebugPartnerAnimLocked, OnStage: DebugOnStage, Bump: DebugBump, Rub: DebugRub,
+                Milk: DebugMilk, Kin: DebugKin)));
             if (performer == null && DebugDistance <= balance.WatchRadiusYalms && AudienceCheck.IsPerforming(DebugOnStage, DebugTag))
                 performer = nearby[^1].Player.Player;
         }
@@ -669,6 +674,7 @@ public sealed class SceneService : IDisposable, IEngineHost
             : null;
 
     public bool PublishBumpTag(string? value) => Sandbox || heels.PublishBump(value);
+    public bool PublishMilkTag(string? value) => Sandbox || heels.PublishMilk(value);
     public bool PublishRubTag(string? value) => Sandbox || heels.PublishRub(value);
 
     public bool PublishKinTag(string? value) => Sandbox || heels.PublishKin(value);
@@ -915,6 +921,8 @@ public sealed class SceneService : IDisposable, IEngineHost
 
     public bool DebugPartnerAnimLocked { get; set; }
     public BumpTag? DebugBump { get; set; }
+    public MilkTag? DebugMilk { get; set; }
+    public KinTag? DebugKin { get; set; }
     public RubTag? DebugRub { get; set; }
     public bool DebugOnStage { get; set; }
     public bool DebugPartnerActive { get; set; }

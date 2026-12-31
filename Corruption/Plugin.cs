@@ -262,7 +262,11 @@ public sealed class Plugin : IDalamudPlugin
                 if (scene.Engine?.StartLabour(DateTime.UtcNow) is { } reason) Notifier.Info(reason);
                 break;
             case "milk":
-                if (scene.Engine?.MilkByHand(DateTime.UtcNow) is { } milkReason) Notifier.Info(milkReason);
+                if (scene.Engine is { } milked
+                    && (scene.TargetPeer() is { } milkTarget && milked.KinOf(milkTarget) is { Milk: > KinTag.MilkNone }
+                        ? milked.MilkOther(DateTime.UtcNow, milkTarget)
+                        : milked.MilkByHand(DateTime.UtcNow)) is { } milkReason)
+                    Notifier.Info(milkReason);
                 break;
             case "push":
                 if (scene.Engine?.Push(DateTime.UtcNow) is { } refusal) Notifier.Info(refusal);

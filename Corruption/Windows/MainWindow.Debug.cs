@@ -683,6 +683,17 @@ public sealed partial class MainWindow
         if (ImGui.Checkbox("模拟搭档已确认怀孕", ref bump)) scene.DebugBump = bump ? new BumpTag(0, 0, false) : null;
         if (engine.SelfKey is { } self && ImGui.SmallButton("模拟搭档请求抚摸我的孕腹"))
             scene.DebugRub = new RubTag(BondHashes.Of(self), (scene.DebugRub?.Count ?? 0) % RubTag.MaxCount + 1);
+        if (engine.SelfKey is { } recipient && ImGui.SmallButton("模拟搭档请求帮我排乳"))
+            scene.DebugMilk = new MilkTag(BondHashes.Of(recipient), (scene.DebugMilk?.Count ?? 0) % MilkTag.MaxCount + 1);
+        var milkReady = scene.DebugKin.HasValue;
+        if (ImGui.Checkbox("模拟搭档乳汁已满", ref milkReady)) scene.DebugKin = milkReady ? KinTag.Of(1, 0, 0, 0, KinTag.MilkFull) : null;
+        if (scene.DebugKin is { } kin)
+        {
+            if (ImGui.SmallButton("请求帮模拟搭档排乳") && engine.MilkOther(DateTime.UtcNow,
+                new PeerRecord { Name = SceneService.DebugName, World = SceneService.DebugWorld }) is { } milkReason) Notifier.Info(milkReason);
+            ImGui.SameLine();
+            if (ImGui.SmallButton("模拟搭档排乳")) scene.DebugKin = kin with { Milkings = kin.Milkings + 1 };
+        }
         if (scene.DebugBump is { } current)
         {
             if (ImGui.SmallButton("模拟搭档胎动")) scene.DebugBump = current with { Kicks = current.Kicks + 1 };

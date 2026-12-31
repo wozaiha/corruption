@@ -242,16 +242,7 @@ public sealed partial class SceneEngine
         if (save.Setup is null || !PregnancyBook.IsConfirmed(p) || save.Paused || save.Hidden || IsExcluded) return;
         if (player.Distance > BellyReachYalms) return;
         var key = player.Player.Key;
-        var allowed = p.RubbedBy switch
-        {
-            MilkConsent.FatherOnly => IsFather(key),
-            MilkConsent.FatherAndBonds => IsCloseTo(key),
-            MilkConsent.Anyone => true,
-            MilkConsent.Partners => IsCloseTo(key)
-                || (verified && !solo && string.Equals(Status.Partner?.Key, key, StringComparison.OrdinalIgnoreCase)),
-            _ => false,
-        };
-        if (!allowed) return;
+        if (!AllowsCare(p.RubbedBy, key, p.FatherKey)) return;
         Nurture.Rollover(p, now);
         if (p.RubsToday >= Nurture.RubsADay || !p.RubbedByToday.Add(key)) return;
         p.RubsToday++;
@@ -281,6 +272,7 @@ public sealed partial class SceneEngine
     private void PublishCare(DateTime now)
     {
         if (save.Hidden || save.Paused || IsExcluded || save.Setup is null) rubAskTarget = null;
+        PublishMilk(now);
         BumpTag? bump = PregnancyBook.IsConfirmed(save.Pregnancy) && !save.Hidden && save.Setup is not null && !IsExcluded
             ? BumpTag.Of(sessionKicks, sessionRubs, InLabour) : null;
         if ((refreshBump || lastBump != bump) && host.PublishBumpTag(bump?.Format()))
@@ -300,10 +292,12 @@ public sealed partial class SceneEngine
     private void ReadCare(DateTime now, IReadOnlyList<VisiblePlayer> visible)
     {
         bumps.Clear();
+        reach.Clear();
         var mine = selfKey is null ? null : BondHashes.Of(selfKey);
         foreach (var player in visible)
         {
             var key = player.Player.Key;
+            ReadMilk(now, player, mine);
             if (rubAsksSeen.Changed(key, player.Rub?.Count ?? 0) && player.Rub is { } ask && ask.Target == mine)
                 BeRubbedBy(now, player);
             if (player.Bump is not { } bump) continue;
@@ -334,6 +328,8 @@ public sealed partial class SceneEngine
                 host.Notify($"{player.Player.Name} 正在分娩，靠近可以陪伴对方。");
             }
         }
+        milkAsksSeen.End();
+        milkCounts.End();
         rubAsksSeen.End();
         kicksSeen.End();
         rubsSeen.End();

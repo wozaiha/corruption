@@ -11,9 +11,9 @@ namespace Corruption.Windows;
 /// The cycle and pregnancy on Profile, and the Pregnancy section in Settings.
 public sealed partial class MainWindow
 {
-    private static readonly MilkConsent[] RubPermissionValues =
+    private static readonly MilkConsent[] CarePermissionValues =
         [MilkConsent.Nobody, MilkConsent.FatherOnly, MilkConsent.FatherAndBonds, MilkConsent.Partners, MilkConsent.Anyone];
-    private static readonly string[] RubPermissions = ["禁止", "仅父亲", "父亲和羁绊", "伴侣", "所有人"];
+    private static readonly string[] CarePermissions = ["禁止", "仅父亲", "父亲和羁绊", "伴侣", "所有人"];
     private bool draftCarry = true;
     private bool draftBreed;
     private int draftCycleDay = PregnancyBook.DefaultStartDay;
@@ -42,6 +42,15 @@ public sealed partial class MainWindow
         if (ImGui.SmallButton(done ? "今日已抚摸" : "抚摸自己的孕腹") && engine.RubOwnBelly(now) is { } why)
             Notifier.Info(why);
         ImGui.EndDisabled();
+    }
+
+    internal static void DrawOtherMilk(SceneEngine engine, SceneService scene)
+    {
+        var who = scene.TargetPeer() ?? engine.Status.Partner;
+        if (who is null || !engine.CanMilk(who)) return;
+        if (ImGui.SmallButton($"帮 {who.Name} 排乳") && engine.MilkOther(DateTime.UtcNow, who) is { } why)
+            Notifier.Info(why);
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("向对方发送排乳请求。对方的权限和储量决定是否生效。");
     }
 
     internal static void DrawOtherRub(SceneEngine engine, SceneService scene)
@@ -283,7 +292,9 @@ public sealed partial class MainWindow
         if (p.LactationEnabled && ImGui.TreeNode("泌乳测试"))
         {
             Theme.MutedText($"储量 {engine.MilkLevel(now):0.0}% · 累计排乳 {p.Milkings} 次 · 胀痛 {(p.Aching ? "是" : "否")}");
-            if (ImGui.SmallButton("模拟产后泌乳")) Lactation.Start(p, now, startLevel: PregnancyBook.MilkAtBirth);
+            Theme.MutedText($"泌乳对应父亲 {p.LactationFatherKey ?? "无"} · 协助排乳 {p.MilkingsGiven} 次");
+            if (ImGui.SmallButton("模拟产后泌乳"))
+                Lactation.Start(p, now, startLevel: PregnancyBook.MilkAtBirth, fatherKey: $"{SceneService.DebugName}@{SceneService.DebugWorld}");
             if (engine.IsLactating(now))
             {
                 ImGui.SameLine();
@@ -509,6 +520,14 @@ public sealed partial class MainWindow
                 if (ImGui.Checkbox("产后泌乳", ref lactation)) engine.SetLactation(lactation);
                 Theme.MutedWrapped($"分娩后泌乳 {Lactation.Days} 天，照护达到 70 / 100 点额外延长 1 / 2 天。初始储量 {PregnancyBook.MilkAtBirth}%，{Lactation.HoursToFull} 小时从空到满。满 {Lactation.MilkFrom}% 后可在主页、HUD 或用 /corr milk 排乳，场景中高潮也会自动排乳。满量奖励 {Lactation.SinsWhenFull} 罪币。");
                 Theme.MutedWrapped($"泌乳时兴奋增长 ×{Lactation.ArousalWhile}。北京时间 23 点结算时若满量且当日未排乳，胀痛期间改为 ×{Lactation.ArousalAching}，排乳后恢复。关闭会立即结束当前泌乳期。");
+                if (p.LactationEnabled)
+                {
+                    var milkPermission = Math.Max(0, Array.IndexOf(CarePermissionValues, p.MilkedBy));
+                    ImGui.SetNextItemWidth(150 * Scale);
+                    if (ImGui.Combo("允许谁协助排乳", ref milkPermission, CarePermissions, CarePermissions.Length))
+                        engine.SetMilkedBy(CarePermissionValues[milkPermission]);
+                    Theme.MutedWrapped("父亲指本次泌乳对应的孩子父亲。「伴侣」还包括羁绊伴侣和当前有效场景的主搭档。距离限 5 星码。选中泌乳中的玩家后，/corr milk 会向对方发出请求。");
+                }
                 var labour = p.LabourEnabled;
                 if (ImGui.Checkbox("互动分娩", ref labour)) engine.SetLabour(labour);
                 Theme.MutedWrapped($"到期后在主页、HUD 或用 /corr labour 开始。每 {Labour.Every} 秒宫缩一次，后 {Labour.Open} 秒可点击用力或输入 /corr push，每次照护 +{Nurture.Push}。独自需 {Labour.Pushes} 次，{Labour.ReachYalms} 星码内有玩家陪伴时需 {Labour.PushesWithCompany} 次。陪伴照护 +{Nurture.Companion}，父亲或羁绊伴侣共 +{Nurture.CloseCompanion}。在线 {balance.LabourSeconds / 60:0.#} 分钟后自动完成，离线暂停。关闭后到期自动分娩，进行中的分娩会立即完成。");
@@ -520,10 +539,10 @@ public sealed partial class MainWindow
                     ImGui.EndDisabled();
                     Theme.MutedWrapped("每次有效用力时触发 Squirt，其他 Slappy 玩家可见。需在 Slappy 配置前穴并开启 Cum。");
                 }
-                var permission = Math.Max(0, Array.IndexOf(RubPermissionValues, p.RubbedBy));
+                var permission = Math.Max(0, Array.IndexOf(CarePermissionValues, p.RubbedBy));
                 ImGui.SetNextItemWidth(150 * Scale);
-                if (ImGui.Combo("允许谁抚摸孕腹", ref permission, RubPermissions, RubPermissions.Length))
-                    engine.SetRubbedBy(RubPermissionValues[permission]);
+                if (ImGui.Combo("允许谁抚摸孕腹", ref permission, CarePermissions, CarePermissions.Length))
+                    engine.SetRubbedBy(CarePermissionValues[permission]);
                 Theme.MutedWrapped("「父亲和羁绊」允许孩子的父亲或已建立羁绊的玩家。「伴侣」还包括当前有效场景的主搭档。距离限 5 星码，每人每天一次，每天最多接受三次。");
                 var factor = (float)p.ChanceFactor;
                 ImGui.SetNextItemWidth(200 * Scale);

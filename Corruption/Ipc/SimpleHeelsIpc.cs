@@ -49,6 +49,7 @@ public sealed class SimpleHeelsIpc : IDisposable
         PublishKin(null);
         PublishBump(null);
         PublishRub(null);
+        PublishMilk(null);
     }
 
     private void OnPluginsChanged(IActivePluginsChangedEventArgs args) => Refresh();
@@ -127,6 +128,15 @@ public sealed class SimpleHeelsIpc : IDisposable
         catch { return null; }
     }
 
+    public bool PublishMilk(string? value) => Write(MilkTag.Key, value);
+
+    public MilkTag? ReadMilk(int objectIndex)
+    {
+        if (!IsAvailable) return null;
+        try { return MilkTag.Parse(getTag.InvokeFunc(objectIndex, MilkTag.Key)); }
+        catch { return null; }
+    }
+
     public bool PublishStage(string? value) => Write(StageTag.Key, value);
 
     public bool ReadStage(int objectIndex)
@@ -183,6 +193,7 @@ public sealed class SimpleHeelsIpc : IDisposable
         ReadTag(KinTag.Key, KinTag.Parse);
         ReadTag(BumpTag.Key, BumpTag.Parse);
         ReadTag(RubTag.Key, RubTag.Parse);
+        ReadTag(MilkTag.Key, MilkTag.Parse);
         ReadTag<bool>(StageTag.Key, raw => StageTag.Parse(raw) ? true : null);
         return lines.ToString();
 

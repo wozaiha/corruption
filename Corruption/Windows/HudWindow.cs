@@ -143,6 +143,7 @@ public sealed class HudWindow : Window
         MainWindow.DrawLabour(engine);
         if (PregnancyBook.IsConfirmed(save.Pregnancy)) MainWindow.DrawSelfRub(engine, DateTime.UtcNow);
         MainWindow.DrawOtherRub(engine, scene);
+        MainWindow.DrawOtherMilk(engine, scene);
         DrawEffects(save);
         SavePosition();
     }

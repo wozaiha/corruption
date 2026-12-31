@@ -26,6 +26,7 @@ public interface IEngineHost
     bool PublishStageTag(string? value);
     bool PublishKinTag(string? value);
     bool PublishBumpTag(string? value);
+    bool PublishMilkTag(string? value);
     bool PublishRubTag(string? value);
 
     /// Writes the bonds tag, or removes it when null. False when it couldn't be written.
@@ -101,7 +102,7 @@ public interface IEngineHost
 public readonly record struct VisiblePlayer(PeerRecord Player, double Distance, PoseKey? Pose, PresenceTag Tag, ExtraTag? Extra = null,
     BodyTag? Body = null, string? TitleId = null, PersonaTag? Persona = null, SignalTag? Signal = null,
     LandingTag? Landing = null, BondsTag? Bonds = null, bool AnimLocked = false, bool OnStage = false, Vector3? Position = null, KinTag? Kin = null,
-    BumpTag? Bump = null, RubTag? Rub = null);
+    BumpTag? Bump = null, RubTag? Rub = null, MilkTag? Milk = null);
 
 /// One second's worth of game state.
 /// <param name="LayersWorn">Cummy layer stages worn, 0 when Cummy can't say.</param>
@@ -286,7 +287,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     /// The tag has to be written again, such as when SimpleHeels has just appeared.
     public void RepublishTag()
     {
-        refreshKin = refreshBump = refreshRub = true;
+        refreshKin = refreshBump = refreshRub = refreshMilk = true;
         publisher.Forget();
         extraPublisher.Forget();
         bodyPublisher.Forget();
@@ -1810,7 +1811,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
                     foreach (var newborn in birth.Children) ChildTraits.AddThird(random, newborn);
                 var child = birth.ChildCount == 2 ? "双胞胎" : "孩子";
                 var father = birth.FatherKey.Length > 0 ? $"{birth.FatherKey.Split('@')[0]} 的{child}" : child;
-                Lactation.Start(save.Pregnancy, now, Nurture.LactationDays(birth.Outcome), PregnancyBook.MilkAtBirth);
+                Lactation.Start(save.Pregnancy, now, Nurture.LactationDays(birth.Outcome), PregnancyBook.MilkAtBirth, birth.FatherKey);
                 host.Notify($"你已分娩，生下了{father}。+{birthSins} 罪币。休息两天后周期重新开始。"
                     + (IsLactating(now) ? "已进入泌乳期。" : ""));
                 host.SaveProgress();

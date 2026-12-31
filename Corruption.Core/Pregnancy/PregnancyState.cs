@@ -49,6 +49,9 @@ public sealed class PregnancyState
     /// A day ended full and unmilked: arousal builds slower until the next milking.
     public bool Aching { get; set; }
 
+    public MilkConsent MilkedBy { get; set; } = MilkConsent.FatherAndBonds;
+    public string? LactationFatherKey { get; set; }
+    public int MilkingsGiven { get; set; }
     public int Milkings { get; set; }
     public string? LastMilkedBy { get; set; }
 

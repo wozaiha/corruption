@@ -22,9 +22,10 @@ public static class Lactation
 
     /// A birth starts it. A later birth starts the count again. <paramref name="extraDays"/> is what the pregnancy's
     /// Nurture earned, and <paramref name="startLevel"/> the milk already there, from 0 to 100.
-    public static void Start(PregnancyState p, DateTime now, double extraDays = 0, double startLevel = 0)
+    public static void Start(PregnancyState p, DateTime now, double extraDays = 0, double startLevel = 0, string? fatherKey = null)
     {
         if (!p.Enabled || !p.LactationEnabled) return;
+        p.LactationFatherKey = fatherKey;
         p.LactationStartUtc = now;
         p.LactatingUntilUtc = now.AddDays(Math.Min(MaxDays, Days + Math.Max(0, extraDays)));
         p.MilkEmptiedUtc = now.AddHours(-HoursToFull * Math.Clamp(startLevel, 0, Full) / Full);
@@ -35,6 +36,7 @@ public static class Lactation
 
     public static void Clear(PregnancyState p)
     {
+        p.LactationFatherKey = null;
         p.LactationStartUtc = default;
         p.LactatingUntilUtc = default;
         p.MilkEmptiedUtc = default;
