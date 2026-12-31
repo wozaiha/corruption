@@ -14,6 +14,8 @@ public sealed class SceneSummary
     public long Sins { get; set; }
     public int OwnClimaxes { get; set; }
     public int PartnerClimaxes { get; set; }
+    public double BestEdge { get; set; }
+    public double EdgeXp { get; set; }
     public int PeakWatchers { get; set; }
 
     /// Partners as `Name@World`, in the order they joined.
@@ -48,6 +50,7 @@ public static class SceneSummaries
         if (summary.PartnerClimaxes > 0) events.Add(Count(summary.PartnerClimaxes, "次伴侣高潮", "次伴侣高潮"));
         if (summary.PeakWatchers > 0) events.Add($"最多 {Count(summary.PeakWatchers, "人旁观", "人旁观")}");
         if (events.Count > 0) lines.Add(string.Join(" · ", events));
+        if (summary.BestEdge > 0) lines.Add($"最高蓄力 {summary.BestEdge * 100:0}% · 额外获得 {summary.EdgeXp:0} 经验");
         lines.Add(summary.Partners.Count > 0 ? $"与 {Partners(summary)} 一起" : "单人");
         return lines;
     }

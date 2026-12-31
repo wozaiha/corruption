@@ -272,7 +272,7 @@ public sealed partial class MainWindow
             if (Theme.Choice("profileClimax", ["达到 100 时自动触发", "仅手动"], ref climax)) engine.SetAutoClimax(climax == 0);
             Theme.MutedWrapped(setup.AutoClimax
                 ? "兴奋度达到 100 时自动高潮，也可输入 /corr climax 提前触发。"
-                : "兴奋度达到 70 后仅可用 /corr climax 手动触发。未触发时最高保持在 100。");
+                : "默认兴奋度达到 70 可用 /corr climax，达到 100 显示高潮按钮。维持 90 以上蓄力 5 分钟，高潮经验翻倍。");
 
             ImGui.AlignTextToFramePadding();
             Theme.MutedText("兴奋度增长倍率");

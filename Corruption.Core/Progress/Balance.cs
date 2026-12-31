@@ -55,6 +55,11 @@ public sealed class Balance
     public double ArousalDecaySeconds { get; set; } = 30;
     public double ArousalIdleDecaySeconds { get; set; } = 6;
     public double ArousalIdleAfterSeconds { get; set; } = 60;
+    public double EdgeArousal { get; set; } = 90;
+    public double EdgeFullSeconds { get; set; } = 300;
+    public double EdgeGraceSeconds { get; set; } = 30;
+    public double EdgeDrainFactor { get; set; } = 2;
+    public double EdgeSins { get; set; } = 10;
     public double ManualClimaxMinimum { get; set; } = 70;
     public double ArousalAfterClimax { get; set; } = 20;
     public double RefractorySeconds { get; set; } = 60;

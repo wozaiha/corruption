@@ -521,6 +521,8 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
                 AwardProgress(now, act!, partner, fatigue, halfDps, fullTick);
         }
 
+        UpdateEdge(now);
+
         // Corr counts were processed by ReadTags first. Both sources share the same cooldown.
         NoteSlappyFill(now, sample.Slappy, partner);
 
@@ -567,6 +569,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         finish.Reset();
         heldClimax = false;
         ReadTags(now, []);
+        ClearEdge();
         if (sceneStarted is not null)
         {
             sceneStarted = null;
@@ -586,6 +589,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
 #if DEBUG
         DebugEvent(now, $"场景结束 · 有效 {summary.VerifiedSeconds} 秒 · {summary.Xp:0.###} XP");
 #endif
+        EdgeLocked = false;
         tally = null;
         summary.EndedUtc = lastPassUtc;
         summary.Sins = save.Wallet.EarnedTotal - tallySinsAtStart;
@@ -1136,7 +1140,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             goals.Record(GoalKind.SoloClimaxes);
             if (watchers >= 3) save.CaughtInTheAct++;
         }
-        GiveXp(balance.ClimaxXp * mods.ClimaxXp * share);
+        GiveXp(ReleaseEdge(balance.ClimaxXp * mods.ClimaxXp * share));
         save.Arousal = mods.ArousalAfterClimax ?? balance.ArousalAfterClimax;
         save.ArousalAnchorUtc = now;
         save.RefractoryUntilUtc = now.AddSeconds(RefractorySeconds(now, partner));
@@ -1388,7 +1392,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         var theirs = nearest?.Signal is { } signal && selfKey is { } key && signal.TargetHash == BondHashes.Of(key) ? nearest.Value.Signal : null;
         var name = partner?.Name ?? "你的伴侣";
         var ready = (finish.Phase == FinishPhase.Waiting || finish.FirstRound && finish.Phase == FinishPhase.Asking)
-            && ClimaxRefusal(now) is null;
+            && !EdgeLocked && ClimaxRefusal(now) is null;
         foreach (var news in finish.Update(now, verified && !solo ? partner?.Key : null, theirs,
                      nearest?.Tag.Paused == true, AllowFinishAsks, ready, ready && SecondsToFull(now) is <= FinishPlan.RepeatSeconds))
         {
@@ -1436,6 +1440,8 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         => !verified || solo ? "需要与伴侣一起参与场景。"
             : continuous && !AllowFinishAsks ? "请先在设置中允许伴侣提出同时高潮请求。"
             : finish.Ask(now, seconds, continuous);
+
+    public bool CanCum(DateTime now) => save.Setup?.AutoClimax == false && save.Arousal >= 100 && ClimaxRefusal(now) is null;
 
     public string? AcceptFinish(DateTime now) => finish.Accept(now) ? null : "目前没有请求。";
 
@@ -1962,6 +1968,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     {
         if (save.Setup is not { } setup || setup.AutoClimax == auto) return;
         setup.AutoClimax = auto;
+        if (auto) ClearEdge();
         host.SaveProgress();
     }
 
@@ -2055,6 +2062,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         DebugEvent(DateTime.UtcNow, "中断 · 已暂停");
 #endif
         save.Paused = true;
+        ClearEdge();
         ResetTick();
         verified = false;
         verifiedAct = null;
@@ -2072,6 +2080,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     {
         if (save.Hidden == hidden) return;
         save.Hidden = hidden;
+        if (hidden) ClearEdge();
         if (hidden) ResetTick();
         finish.Reset();
         picker.Reset();
@@ -2121,6 +2130,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     public void ResetProgress(DateTime now)
     {
         save.ResetProgress(now);
+        ClearEdge();
         finish.Reset();
         heldClimax = false;
         ResetTick();

@@ -31,6 +31,14 @@ public sealed partial class MainWindow
         }
         else Theme.MutedText("已满级，当前经验为 0。");
         DebugNumber(save, "兴奋度", save.Arousal, 100, v => engine.DebugSetArousal(v, DateTime.UtcNow), fractional: true);
+        var charge = (float)engine.EdgeFraction * 100;
+        ImGui.SetNextItemWidth(200 * Scale);
+        if (ImGui.SliderFloat("蓄力", ref charge, 0, 100, "%.0f%%")) engine.ForceEdge(charge / 100d);
+        ImGui.SameLine();
+        var state = save.Setup?.AutoClimax != false ? "自动模式" : engine.EdgeDraining ? "消退中"
+            : engine.EdgeFraction >= 1 ? "已蓄满" : engine.IsVerified && save.Arousal >= balance.EdgeArousal
+              && !Arousal.InRefractory(save, now) ? "蓄力中" : engine.EdgeFraction > 0 ? "保持中" : "未蓄力";
+        Theme.MutedText($"{state} · 整场同步{(engine.EdgeLocked ? "已锁定" : "未锁定")}");
         DebugNumber(save, "转生次数", save.Prestige, 9999, v => { save.Prestige = (int)v; engine.Flush(); });
         DebugNumber(save, "罪币余额", save.Wallet.Sins, (1L << 53) - 1, v => { save.Wallet.Sins = (long)v; engine.Flush(); });
         DebugNumber(save, "放纵等级", save.IndulgenceRank, int.MaxValue - 1, v => { save.IndulgenceRank = (int)v; engine.Flush(); });

@@ -68,7 +68,7 @@ public sealed class GoalSave
 /// <param name="Hidden">Shown as "???" until earned.</param>
 /// <param name="Series">The first tier's id, for tiers after the first: only the next unearned tier is shown.</param>
 public sealed record AchievementDef(string Id, string Name, string Text, double Xp, long Target, Func<CharacterSave, long> Progress,
-    bool Hidden = false, string? Series = null)
+    bool Hidden = false, string? Series = null, Func<CharacterSave, bool>? Listed = null)
 {
     public string TextFor(bool slappy) => !slappy ? Text : Id switch
     {
@@ -176,6 +176,10 @@ public static class GoalCatalog
         // Was "give 50 layers": each client now layers itself, so the giver can't count layers. Same id, so anyone who
         // earned it keeps it.
         new("generous", "慷慨大方", "陪伴伴侣高潮 50 次", 750, 50, s => Stat(s, GoalKind.PartnerClimaxes)),
+        new("worth_the_wait", "不负等待", "带着蓄力高潮一次", 250, 1, s => s.ChargedClimaxes, Listed: ClimaxesByHand),
+        new("slow_burn", "慢火升温", "满蓄力高潮一次", 500, 1, s => s.FullChargeClimaxes, Listed: ClimaxesByHand),
+        new("patience", "耐心十足", "满蓄力高潮 10 次", 1000, 10, s => s.FullChargeClimaxes, Series: "slow_burn", Listed: ClimaxesByHand),
+        new("iron_will", "钢铁意志", "满蓄力高潮 50 次", 2000, 50, s => s.FullChargeClimaxes, Series: "slow_burn", Listed: ClimaxesByHand),
         new("edged", "临界时刻", "场景中兴奋度维持在 100 达 10 分钟", 750, 600, s => Stat(s, GoalKind.EdgedSeconds)),
         new("habit", "习以为常", "连续记录达到 7 天", 500, 7, s => s.StreakDays),
         new("fallen", "堕落者", "达到堕落者阶段", 2500, 95, s => s.Level),
@@ -241,6 +245,7 @@ public static class GoalCatalog
         foreach (var achievement in Achievements)
         {
             if (earned.Contains(achievement.Id)) { yield return achievement; continue; }
+            if (achievement.Listed?.Invoke(save) == false) continue;
             var series = achievement.Series ?? achievement.Id;
             var tiers = Achievements.Where(a => a.Id == series || a.Series == series).ToList();
             if (tiers.First(a => !earned.Contains(a.Id)) == achievement) yield return achievement;

@@ -91,6 +91,10 @@ public sealed class CharacterSave
     public bool HadCummyV6 { get; set; }
     public bool HadSlappy { get; set; }
 
+    public int ChargedClimaxes { get; set; }
+    public int FullChargeClimaxes { get; set; }
+    public double BestCharge { get; set; }
+
     /// Times both holes dripped at once, and creampies refreshed while still dripping. For Both Ways and Seconds.
     public int BothWays { get; set; }
 
@@ -160,6 +164,8 @@ public sealed class CharacterSave
         CaughtInTheAct = 0;
         HeadToToe = 0;
         Glazed = 0;
+        ChargedClimaxes = FullChargeClimaxes = 0;
+        BestCharge = 0;
         BothWays = 0;
         FullService = 0;
         CreampieRefreshes = 0;

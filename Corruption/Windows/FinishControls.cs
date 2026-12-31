@@ -10,12 +10,38 @@ namespace Corruption.Windows;
 /// Close, and finishing together, on the scene card and the HUD.
 public static class FinishControls
 {
+    public static void Edge(SceneEngine engine, float width)
+    {
+        var charge = engine.EdgeFraction;
+        var locked = engine.EdgeLocked;
+        var showLock = locked || engine.CanLockEdge;
+        if (charge <= 0 && !showLock) return;
+        var icon = locked ? FontAwesomeIcon.Lock : FontAwesomeIcon.Unlock;
+        if (showLock) width -= Theme.IconOnlyButtonWidth(icon) + ImGui.GetStyle().ItemSpacing.X;
+        var fading = engine.EdgeDraining;
+        var label = charge <= 0 ? locked ? "已锁定 · 等待蓄力" : "兴奋度 90 开始蓄力"
+            : $"蓄力 {Math.Floor(charge * 100)}% {EdgeCharge.Multiplier(charge)}{(fading ? " · 消退中" : "")}";
+        Theme.GradientBar((float)charge, fading ? Theme.Alpha(Theme.Violet, 0.45f) : Theme.Violet,
+            fading ? Theme.Alpha(Theme.VioletSoft, 0.45f) : Theme.VioletSoft, label, width: width);
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip("手动模式下，有效场景中兴奋度达到 90 即可蓄力，恢复期除外。\n持续 5 分钟后高潮经验翻倍，额外获得 10 罪币。中断超过 30 秒后以两倍速度消退。");
+        if (!showLock) return;
+        ImGui.SameLine();
+        if (ImGuiComponents.IconButton(icon)) engine.ToggleEdgeLock();
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip(locked
+            ? "点击解锁，恢复整场同步。满蓄力或本次高潮后自动解锁。"
+            : "锁定后，整场同步将等你蓄满再开始倒计时。手动高潮和单次同步不受影响。");
+    }
+
     /// Draws nothing without a partner in a verified scene. <paramref name="width"/> is the countdown bar's.
     public static void Draw(SceneEngine engine, Settings settings, float width, bool compact)
     {
         var now = DateTime.UtcNow;
         var plan = engine.Finish;
         var status = engine.Status;
+        if (!compact) Edge(engine, ImGui.GetContentRegionAvail().X);
+        if (engine.CanCum(now) && Theme.PrimaryButton(FontAwesomeIcon.Tint, "高潮"))
+            Tell(engine.TryManualClimax(now));
         if (status.Partner is not { } partner || status.Solo) return;
         if (plan.Phase == FinishPhase.Idle && status.State != SceneState.Earning) return;
 
@@ -50,7 +76,9 @@ public static class FinishControls
                 break;
 
             case FinishPhase.Waiting:
-                Theme.MutedWrapped(plan.WaitingForPartner
+                Theme.MutedWrapped(engine.EdgeLocked
+                    ? "蓄力已锁定，满蓄力或解锁后恢复整场同步。"
+                    : plan.WaitingForPartner
                     ? "你已接近或达到 100，正在等待搭档就绪。"
                     : plan.PartnerDue ? "搭档已接近或达到 100，正在等你就绪。"
                     : "整场同步中，等待双方就绪且任一方预计在 14 秒内达到 100。");

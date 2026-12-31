@@ -38,7 +38,10 @@ public sealed partial class MainWindow
                 (Stat(GoalKind.Climaxes).ToString(), "高潮次数"),
                 (Stat(GoalKind.PartnerClimaxes).ToString(), "伴侣高潮次数"),
                 (Stat(GoalKind.ClimaxesTogether).ToString(), "同时高潮"),
-                (Duration(Stat(GoalKind.EdgedSeconds)), "兴奋度维持在 100 的时长"));
+                (Duration(Stat(GoalKind.EdgedSeconds)), "兴奋度维持在 100 的时长"),
+                (save.ChargedClimaxes.ToString(), "蓄力高潮"),
+                (save.FullChargeClimaxes.ToString(), "满蓄力高潮"),
+                ($"{save.BestCharge * 100:0}%", "最高释放蓄力"));
 
             Section(FontAwesomeIcon.Tint, "射精次数", Theme.VioletSoft,
                 (Stat(GoalKind.LayersReceived).ToString(), "承受次数"),

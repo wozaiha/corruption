@@ -98,6 +98,7 @@ public sealed class HudWindow : Window
         // Row 2: the bars, exactly the HUD's width.
         Theme.XpBar(save.Xp, Progression.XpToNext(save.Level, balance), width: width);
         Theme.ArousalBar(save.Arousal, width: width);
+        FinishControls.Edge(engine, width);
 
         // Row 3: the scene state, and why it isn't earning, wrapped to the HUD.
         // Everything below wraps at the HUD's edge, so a long name or message can't stretch it.

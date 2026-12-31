@@ -308,7 +308,7 @@ public sealed class WelcomeWindow : Window
         {
             Theme.Heading(FontAwesomeIcon.Heart, "高潮");
             Theme.Choice("climax", ClimaxNames, ref climax);
-            Theme.MutedText(climax == 0 ? "兴奋度达到 100 时自动高潮，也可输入 /corr climax 提前触发。" : "兴奋度达到 70 后仅可用 /corr climax 手动触发。未触发时最高保持在 100。");
+            Theme.MutedWrapped(climax == 0 ? "兴奋度达到 100 时自动高潮，也可输入 /corr climax 提前触发。" : "默认兴奋度达到 70 可用 /corr climax，达到 100 显示高潮按钮。维持 90 以上蓄力 5 分钟，高潮经验翻倍。");
         });
         Theme.CardBox("gain", () =>
         {

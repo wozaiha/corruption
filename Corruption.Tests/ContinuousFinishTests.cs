@@ -78,6 +78,98 @@ public class ContinuousFinishTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public void AFullPartnerWaitsForTheLockedSideToFinishCharging(bool lockSender)
+    {
+        var pair = new Pair();
+        var locked = lockSender ? pair.Alice : pair.Bob;
+        var other = lockSender ? pair.Bob : pair.Alice;
+        locked.Engine.SetAutoClimax(false);
+        locked.Save.Arousal = 75;
+        other.Save.Arousal = 100;
+        locked.Engine.ToggleEdgeLock();
+        pair.Invite();
+        Assert.Null(pair.Bob.Engine.AcceptFinish(pair.Bob.Now));
+        pair.Run(40);
+        Assert.Equal(FinishPhase.Waiting, other.Engine.Finish.Phase);
+        Assert.Equal(100, other.Save.Arousal);
+        Assert.True(locked.Engine.EdgeLocked);
+        Assert.Equal((0, 0), (pair.AliceCount, pair.BobCount));
+        locked.Save.Arousal = 100;
+        locked.Engine.ForceEdge(299d / 300);
+        pair.Run(4);
+        Assert.False(locked.Engine.EdgeLocked);
+        Assert.Equal(FinishPhase.Counting, other.Engine.Finish.Phase);
+        Assert.Equal(FinishPhase.Counting, locked.Engine.Finish.Phase);
+        pair.Run(16);
+        Assert.Equal((1, 1), (pair.AliceCount, pair.BobCount));
+        Assert.Equal(1, locked.Save.FullChargeClimaxes);
+    }
+
+    [Fact]
+    public void UnlockResumesCountdownAndLockCannotInterruptIt()
+    {
+        var pair = new Pair();
+        pair.Bob.Engine.SetAutoClimax(false);
+        pair.Bob.Save.Arousal = 92;
+        pair.Alice.Save.Arousal = 100;
+        pair.Bob.Engine.ToggleEdgeLock();
+        pair.Invite();
+        Assert.Null(pair.Bob.Engine.AcceptFinish(pair.Bob.Now));
+        pair.Run(6);
+        Assert.Null(pair.Bob.Engine.SlappySecondsLeft(pair.Bob.Now));
+        pair.Bob.Engine.ToggleEdgeLock();
+        pair.Run(4);
+        Assert.Equal(FinishPhase.Counting, pair.Bob.Engine.Finish.Phase);
+        pair.Bob.Engine.ToggleEdgeLock();
+        Assert.False(pair.Bob.Engine.EdgeLocked);
+        pair.Run(16);
+        Assert.Equal((1, 1), (pair.AliceCount, pair.BobCount));
+        Assert.Equal(1, pair.Bob.Save.ChargedClimaxes);
+        Assert.Equal(0, pair.Bob.Save.FullChargeClimaxes);
+    }
+
+    [Fact]
+    public void PartnersManualReleaseDoesNotSpendTheLockedCharge()
+    {
+        var pair = new Pair();
+        pair.Bob.Engine.SetAutoClimax(false);
+        pair.Bob.Save.Arousal = 95;
+        pair.Alice.Save.Arousal = 100;
+        pair.Bob.Engine.ToggleEdgeLock();
+        pair.Invite();
+        Assert.Null(pair.Bob.Engine.AcceptFinish(pair.Bob.Now));
+        pair.Run(8);
+        var charge = pair.Bob.Engine.EdgeFraction;
+        Assert.Null(pair.Alice.Engine.TryManualClimax(pair.Alice.Now));
+        pair.Run(4);
+        Assert.True(pair.Bob.Engine.EdgeFraction > charge);
+        Assert.True(pair.Bob.Engine.EdgeLocked);
+        Assert.Equal(FinishPhase.Waiting, pair.Bob.Engine.Finish.Phase);
+        Assert.Null(pair.Bob.Engine.TryManualClimax(pair.Bob.Now));
+        Assert.False(pair.Bob.Engine.EdgeLocked);
+        Assert.Equal(0, pair.Bob.Engine.EdgeFraction);
+        Assert.Equal(1, pair.Bob.Save.ChargedClimaxes);
+    }
+
+    [Fact]
+    public void AOneTimeCountdownStillSpendsTheLockedCharge()
+    {
+        var pair = new Pair();
+        pair.Bob.Engine.SetAutoClimax(false);
+        pair.Bob.Save.Arousal = pair.Alice.Save.Arousal = 95;
+        pair.Bob.Engine.ToggleEdgeLock();
+        Assert.Null(pair.Alice.Engine.AskToFinish(pair.Alice.Now, 10));
+        pair.Run(2);
+        Assert.Null(pair.Bob.Engine.AcceptFinish(pair.Bob.Now));
+        pair.Run(13);
+        Assert.Equal((1, 1), (pair.AliceCount, pair.BobCount));
+        Assert.Equal(1, pair.Bob.Save.ChargedClimaxes);
+        Assert.False(pair.Bob.Engine.EdgeLocked);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public void ForecastFromEitherClientStartsOnlyWithBothReady(bool senderFirst)
     {
         var pair = new Pair();

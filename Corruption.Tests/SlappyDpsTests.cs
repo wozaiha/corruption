@@ -122,6 +122,22 @@ public class SlappyDpsTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ManualDpsBuildsChargeAndOnlyPairsCanLock(bool solo)
+    {
+        var r = new EngineRig();
+        r.Engine.SetAutoClimax(false);
+        r.Save.Arousal = 95;
+        var sample = solo ? SelfDps(1) : Dps(r);
+        for (var i = 0; i < 30; i++) r.Engine.Sample(r.Now.AddSeconds(i), sample);
+        Assert.True(r.Engine.CountingSlappyDps);
+        Assert.Equal(0.1, r.Engine.EdgeFraction, 9);
+        r.Engine.ToggleEdgeLock();
+        Assert.Equal(!solo, r.Engine.EdgeLocked);
+    }
+
+    [Theory]
     [InlineData(0.01f)]
     [InlineData(1f)]
     [InlineData(4f)]
