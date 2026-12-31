@@ -120,12 +120,26 @@ public sealed class ActsService
         Mods = found.GroupBy(c => c.ModDirectory, StringComparer.OrdinalIgnoreCase)
             .Select(g => new ModRow(g.Key, g.First().ModName, g.First().Folder, g.Count(c => c.Pose is not null), g.Count(c => c.Pose is null)))
             .ToList();
+        RefreshAuto();
         scannedFolders.Applied();
 
         // What this scan found in a folder the user just ticked is what they're looking at, not "new". A folder ticked or
         // ticked again while this scan ran waits for the next one, which reads it. One unticked since is dropped.
         if (folderBaseline.Applied(Mods.Select(m => (m.Directory, m.Folder)), File.KnownMods)) Save();
         Version++;
+    }
+
+    private void RefreshAuto() => File.SetAutoMods(Mods.Where(m => m.Countable > 0)
+        .Select(m => (m.Directory, m.Name, m.Folder)));
+
+    public void SetAutoFolder(string folder, bool enabled)
+    {
+        if (enabled) File.AutoFolders.Add(folder);
+        else File.AutoFolders.RemoveAll(f => f.Equals(folder, StringComparison.OrdinalIgnoreCase));
+        RefreshAuto();
+        if (enabled && !File.Folders.Contains(folder, StringComparer.OrdinalIgnoreCase))
+            SetFolderTicked(folder, true);
+        else Save();
     }
 
     public void SetFolderTicked(string folder, bool ticked)
@@ -139,6 +153,8 @@ public sealed class ActsService
         {
             File.Folders.RemoveAll(f => f.Equals(folder, StringComparison.OrdinalIgnoreCase));
             folderBaseline.Unticked(folder);
+            if (File.AutoFolders.RemoveAll(f => f.Equals(folder, StringComparison.OrdinalIgnoreCase)) > 0)
+                RefreshAuto();
         }
         Save();
         rescanWanted = true;

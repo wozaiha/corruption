@@ -163,6 +163,98 @@ public class ActsFileMigrationTests
 
 public class ActsFileTests
 {
+    private static readonly (string, string, string)[] Scanned =
+        [("a", "A", "Animations"), ("b", "B", "Animations/Couples"), ("c", "C", "Other"), ("d", "D", "AnimationsToo"), ("e", "E", "")];
+
+    [Fact]
+    public void TheAutomaticFolderCountsEverythingInItAndBelow()
+    {
+        var file = new ActsFile { AutoFolders = ["animations"] };
+        file.SetAutoMods(Scanned);
+        Assert.NotNull(file.Find("a"));
+        Assert.NotNull(file.Find("B"));
+        Assert.Null(file.Find("c"));
+        Assert.Null(file.Find("d"));
+        Assert.Null(file.Find("e"));
+        Assert.True(file.IsAuto("a"));
+        // Nothing is ticked by it.
+        Assert.Empty(file.Mods);
+
+        // A mod added to the folder later counts at the next scan.
+        file.SetAutoMods([.. Scanned, ("f", "F", "Animations")]);
+        Assert.NotNull(file.Find("f"));
+    }
+
+    [Fact]
+    public void TheAutomaticFolderIsOptIn()
+    {
+        var off = new ActsFile { Folders = ["Animations"] };
+        off.SetAutoMods(Scanned);
+        Assert.Null(off.Find("a"));
+
+        // Turned off again, only the ticked mods are left.
+        var file = new ActsFile { AutoFolders = ["Animations"] };
+        file.Mods.Add(new ModPick { ModDirectory = "b", ModName = "B" });
+        file.SetAutoMods(Scanned);
+        file.AutoFolders.Clear();
+        file.SetAutoMods(Scanned);
+        Assert.Null(file.Find("a"));
+        Assert.NotNull(file.Find("b"));
+    }
+
+    [Fact]
+    public void OverlappingAndIndependentFoldersCanBeRemovedSeparately()
+    {
+        var file = new ActsFile { AutoFolders = ["Animations", "Animations/Couples", "Other"] };
+        file.SetAutoMods(Scanned);
+        Assert.NotNull(file.Find("a"));
+        Assert.NotNull(file.Find("b"));
+        Assert.NotNull(file.Find("c"));
+        file.AutoFolders.Remove("Animations");
+        file.SetAutoMods(Scanned);
+        Assert.Null(file.Find("a"));
+        Assert.NotNull(file.Find("b"));
+        Assert.NotNull(file.Find("c"));
+        file.SetAutoMods([("b", "B", "Elsewhere")]);
+        Assert.Null(file.Find("b"));
+        Assert.Null(file.Find("c"));
+    }
+
+    [Fact]
+    public void ModsInNoFolderCanBeTheAutomaticFolder()
+    {
+        var file = new ActsFile { AutoFolders = [""] };
+        file.SetAutoMods(Scanned);
+        Assert.NotNull(file.Find("e"));
+        Assert.Null(file.Find("a"));
+    }
+
+    [Fact]
+    public void ATickOfItsOwnWinsAndCountsAloneGivesOne()
+    {
+        var file = new ActsFile { AutoFolders = ["Animations"] };
+        file.SetAutoMods(Scanned);
+        Assert.False(file.Find("a")!.Solo);
+        Assert.True(file.SetSolo("a", true));
+        Assert.True(file.FindTicked("a")!.Solo);
+        Assert.True(file.Find("a")!.Solo);
+        // Exclusions hold for a mod counting by its folder too.
+        file.SetExcluded("b", ["k"], true);
+        Assert.True(file.IsExcluded("b", "k"));
+    }
+
+    [Fact]
+    public void TheAutomaticFolderSurvivesSavingButItsModsAreReadAgain()
+    {
+        var file = new ActsFile { AutoFolders = ["Animations"] };
+        file.SetAutoMods(Scanned);
+        var json = System.Text.Json.JsonSerializer.Serialize(file);
+        var back = System.Text.Json.JsonSerializer.Deserialize<ActsFile>(json)!;
+        Assert.Equal(["Animations"], back.AutoFolders);
+        Assert.Null(back.Find("a"));
+        Assert.DoesNotContain("\"a\"", json);
+    }
+
     [Fact]
     public void TickedFolderIncludesSubfoldersOnly()
     {

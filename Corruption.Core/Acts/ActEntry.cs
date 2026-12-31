@@ -108,8 +108,33 @@ public sealed class ActsFile
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public HashSet<string>? KnownKeys { get; set; }
 
-    public ModPick? Find(string modDirectory)
+    /// Each automatic folder includes its subfolders. Only manual picks persist in Mods.
+    public List<string> AutoFolders { get; set; } = [];
+
+    /// The mods counting by the folder alone, as the last scan found them. Never saved.
+    private readonly Dictionary<string, ModPick> autoMods = new(StringComparer.OrdinalIgnoreCase);
+
+    /// Whether a mod at this Penumbra path is in the automatic folder.
+    public bool IsInAutoFolder(string folder) => AutoFolders.Any(parent => IsUnder(folder, parent));
+
+    /// Takes the mods that can count, as a scan listed them, and keeps those the automatic folder covers.
+    public void SetAutoMods(IEnumerable<(string Directory, string Name, string Folder)> mods)
+    {
+        autoMods.Clear();
+        foreach (var (directory, name, folder) in mods)
+            if (IsInAutoFolder(folder)) autoMods[directory] = new ModPick { ModDirectory = directory, ModName = name };
+    }
+
+    /// Whether a mod counts by the automatic folder, whatever its own tick says.
+    public bool IsAuto(string modDirectory) => autoMods.ContainsKey(modDirectory);
+
+    /// The user's own tick on a mod, or null.
+    public ModPick? FindTicked(string modDirectory)
         => Mods.FirstOrDefault(m => string.Equals(m.ModDirectory, modDirectory, StringComparison.OrdinalIgnoreCase));
+
+    /// What makes a mod count: the user's tick, or failing that the automatic folder. Null when it doesn't count.
+    public ModPick? Find(string modDirectory)
+        => FindTicked(modDirectory) ?? (autoMods.TryGetValue(modDirectory, out var auto) ? auto : null);
 
     /// Picks every mod given that isn't picked yet, and marks it seen. How many it picked, so the caller can save once,
     /// and only when anything changed.
@@ -136,11 +161,15 @@ public sealed class ActsFile
         return Mods.RemoveAll(m => directories.Contains(m.ModDirectory));
     }
 
-    /// Marks a picked mod "Counts alone", or not. True when anything changed. An unpicked mod has no mark to set; unpicking
-    /// removes the pick, and its mark with it.
+    /// A solo mark needs a persistent pick even when the folder already counts.
     public bool SetSolo(string modDirectory, bool solo)
     {
         if (Find(modDirectory) is not { } pick || pick.Solo == solo) return false;
+        if (FindTicked(modDirectory) is null)
+        {
+            Mods.Add(pick = new ModPick { ModDirectory = pick.ModDirectory, ModName = pick.ModName });
+            KnownMods.Add(pick.ModDirectory);
+        }
         pick.Solo = solo;
         return true;
     }
@@ -173,9 +202,12 @@ public sealed class ActsFile
         => new HashSet<string>(Folders, StringComparer.OrdinalIgnoreCase).SetEquals(folders);
 
     /// Whether a mod at this Penumbra path sits in a ticked folder.
-    public bool IsInTickedFolder(string folder)
-        => Folders.Any(ticked => folder.Equals(ticked, StringComparison.OrdinalIgnoreCase)
-                              || folder.StartsWith(ticked + "/", StringComparison.OrdinalIgnoreCase));
+    public bool IsInTickedFolder(string folder) => Folders.Any(ticked => IsUnder(folder, ticked));
+
+    /// Whether a folder is that one or below it. "" is mods in no folder, and has nothing below it.
+    private static bool IsUnder(string folder, string parent)
+        => folder.Equals(parent, StringComparison.OrdinalIgnoreCase)
+           || (parent.Length > 0 && folder.StartsWith(parent + "/", StringComparison.OrdinalIgnoreCase));
 
     /// The folder part of a mod's Penumbra path ("Animations/Couples/Mod" gives "Animations/Couples"); "" at the root.
     public static string FolderOf(string modPath)

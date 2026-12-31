@@ -633,7 +633,7 @@ public sealed partial class MainWindow
         Theme.MutedText($"落点标签：{scene.DebugOwnLanding?.Format() ?? "无"}；选择器 {(scene.Engine?.Picker is { } pick ? $"已打开，{pick.Spots.Count} 个落点" : "已关闭")}");
         var nonLooping = acts.Candidates.Count(c => c.Pose is null);
         Theme.MutedWrapped($"名牌：{plateRenderer.Diagnostics}");
-        Theme.MutedText($"候选动作：{acts.Candidates.Count}，其中 {nonLooping} 个非循环。已选模组：{acts.File.Mods.Count}.");
+        Theme.MutedText($"候选动作：{acts.Candidates.Count}，其中 {nonLooping} 个非循环。手动勾选：{acts.File.Mods.Count}，自动计入文件夹：{acts.File.AutoFolders.Count}。");
 
         if (ImGui.Button("分析当前姿势") && pose is { } current)
         {

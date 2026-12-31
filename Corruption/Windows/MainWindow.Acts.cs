@@ -11,7 +11,7 @@ namespace Corruption.Windows;
 /// The Acts page: folders and the mods that count.
 public sealed partial class MainWindow
 {
-    internal const string PlappySoloHint = "单人播放 Plappy 动画时，请在“动作”页勾选对应的文件夹和动画模组，再勾选模组旁的“单人时计入”。仅播放动画不会自动建立单人 DPS 连接。";
+    internal const string PlappySoloHint = "单人播放 Plappy 动画时，请在“动作”页手动勾选动画模组或开启文件夹自动计入，再勾选模组旁的“单人时计入”。仅播放动画不会自动建立单人 DPS 连接。";
 
     private string[]? untickTargets;
     private int pickedRows, unpickedRows;
@@ -51,18 +51,29 @@ public sealed partial class MainWindow
 
         if (ImGui.CollapsingHeader("第一步：选择动作所在的文件夹", acts.File.Folders.Count == 0 ? ImGuiTreeNodeFlags.DefaultOpen : ImGuiTreeNodeFlags.None))
         {
+            Theme.MutedWrapped("自动计入包含子文件夹和以后新增的模组。移动模组后请刷新。取消扫描会同时关闭该文件夹的自动计入。");
             ImGui.BeginChild("##folders", new Vector2(0, 170 * Scale), true);
             foreach (var folder in acts.AllFolders)
             {
+                ImGui.PushID(folder);
+                var auto = acts.File.AutoFolders.Contains(folder, StringComparer.OrdinalIgnoreCase);
+                if (ImGui.Checkbox("自动计入##auto", ref auto)) acts.SetAutoFolder(folder, auto);
+                ImGui.SameLine();
                 var ticked = acts.File.Folders.Contains(folder, StringComparer.OrdinalIgnoreCase);
                 if (ImGui.Checkbox(folder.Length == 0 ? "(未归类模组)" : folder, ref ticked)) acts.SetFolderTicked(folder, ticked);
+                if (!auto && acts.File.IsInAutoFolder(folder))
+                {
+                    ImGui.SameLine();
+                    Theme.MutedText("随上级自动计入");
+                }
+                ImGui.PopID();
             }
             if (acts.AllFolders.Count == 0) Theme.MutedText("未找到 Penumbra 文件夹。");
             ImGui.EndChild();
         }
 
         Theme.Heading(FontAwesomeIcon.Fire, "第二步：选择计入进度的模组");
-        Theme.MutedWrapped("勾选模组后，只要 Penumbra 正在为你应用其中的动画，这些动画就会计入进度。");
+        Theme.MutedWrapped("勾选框只控制手动选择。标有“自动计入”的模组无需勾选，已排除的动作仍不计入。");
 
         ImGui.SetNextItemWidth(220 * Scale);
         ImGui.InputTextWithHint("##filter", "筛选", ref filter, 64);
@@ -92,11 +103,11 @@ public sealed partial class MainWindow
         Theme.SameLineOrWrap(90 * Scale);
         ImGui.BeginDisabled(!acts.IsListCurrent || pickedRows == 0);
         if (ImGui.Button("取消全选"))
-            untickTargets = rows.Where(x => x.Countable > 0 && acts.File.Find(x.Directory) != null).Select(x => x.Directory).ToArray();
+            untickTargets = rows.Where(x => x.Countable > 0 && acts.File.FindTicked(x.Directory) != null).Select(x => x.Directory).ToArray();
         ImGui.EndDisabled();
         if (untickTargets is { Length: > 0 } targets)
         {
-            Theme.MutedWrapped($"将取消勾选当前列表中的 {targets.Length} 个模组，同时移除其单人计入设置。");
+            Theme.MutedWrapped($"将取消勾选当前列表中的 {targets.Length} 个模组，同时移除其单人计入设置。文件夹自动计入仍然有效。");
             if (ImGui.Button("确认取消勾选")) { acts.UnpickAll(targets); untickTargets = null; }
             ImGui.SameLine();
             if (ImGui.Button("返回")) untickTargets = null;
@@ -160,8 +171,17 @@ public sealed partial class MainWindow
             return;
         }
 
-        var on = true;
-        if (ImGui.Checkbox($"{mod.Name}##mod", ref on)) acts.Unpick(pick);
+        var on = acts.File.FindTicked(mod.Directory) is not null;
+        if (ImGui.Checkbox($"{mod.Name}##mod", ref on))
+        {
+            if (on) acts.Pick(mod);
+            else acts.Unpick(pick);
+        }
+        if (acts.File.IsAuto(mod.Directory))
+        {
+            WrapAfterName(Theme.PillWidth("自动计入"));
+            Theme.Pill("自动计入", Theme.Good);
+        }
         WrapAfterName(Theme.PillWidth(CountsOf(mod)));
         Theme.Pill(CountsOf(mod), Theme.Pink);
         if (mod.NotLooping > 0)
@@ -174,7 +194,7 @@ public sealed partial class MainWindow
         var solo = pick.Solo;
         if (ImGui.Checkbox("单人时计入##solo", ref solo)) acts.SetSolo(mod.Directory, solo);
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("无人陪伴时也能获得一半经验，每日最多 45 分钟。有伴侣时正常计算。");
+            ImGui.SetTooltip("无人陪伴时也能获得一半经验，每日最多 45 分钟。有伴侣时正常计算。开启后会保留手动勾选。");
         DrawExclusionToggle(mod);
     }
 }
