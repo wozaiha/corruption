@@ -55,7 +55,7 @@ public static class MoodleCatalog
                 "酒意未散，心底的渴望便又悄悄燃了起来。\n下次高潮后，身体会比平时恢复得快许多。", ItemIds.AfterglowWine),
             [MoodleKind.HairTrigger] = new([215229], "dk04ht_ele0h", MoodleType.Positive, "一触即发",
                 "紧绷的神经已接近极限，只需稍加刺激便可能到达高潮。\n主动高潮所需的兴奋度明显降低。", ItemIds.HairTrigger),
-            [MoodleKind.CumMagnet] = new([215663], Heart, MoodleType.Positive, "致命吸引",
+            [MoodleKind.CumMagnet] = new([215663], Heart, MoodleType.Positive, "奇妙引力",
                 "仿佛有股奇妙的引力，让伴侣不由得想要靠近。\n伴侣高潮时，自己身上往往会多留下一处痕迹。", ItemIds.CumMagnet),
             [MoodleKind.StreakCharm] = new([216517], Buff, MoodleType.Positive, "余势未消",
                 "护符仍在散发微光，短暂的懈怠尚可被原谅。\n即使中断一天，也能保住连续记录。", ItemIds.StreakCharm),
