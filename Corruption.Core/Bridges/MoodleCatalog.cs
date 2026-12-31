@@ -8,12 +8,11 @@ public sealed record MoodleDefinition(int[] Icons, string Vfx, MoodleType Type, 
 public static class MoodleCatalog
 {
     // Basenames under vfx/common/eff. Empty would let Moodles derive an unrelated hit effect from the icon.
-    private const string Heart = "dk05ht_cha0h";
-    private const string Water = "dk04ht_wat0h";
+    private const string Heart = "mji_mark03h";
     private const string Sparkle = "dk05ht_glnt0t";
     private const string Blossom = "itm_skhana0f";
     private const string Plum = "itm_umhana0f";
-    private const string Heal = "dk04ht_cur0h";
+    private const string AbdominalRing = "comp_popf";
     private const string Buff = "dk05th_stup0t";
     private const string Debuff = "dk05th_stdn0t";
 
@@ -21,12 +20,12 @@ public static class MoodleCatalog
         new Dictionary<MoodleKind, MoodleDefinition>
         {
             [MoodleKind.Aroused] = new([214889, 214139, 215977], Heart, MoodleType.Special),
-            [MoodleKind.Marked] = new([215007, 214138, 215569], Water, MoodleType.Special),
+            [MoodleKind.Marked] = new([215007, 214138, 215569], "dk07ht_wat0c", MoodleType.Special),
             [MoodleKind.Watched] = new([215986, 215657, 215026], Sparkle, MoodleType.Positive,
                 "被人注视", "隐约感受到来自旁人的目光。"),
             [MoodleKind.Bonded] = new([215827, 215113, 213713], Heart, MoodleType.Positive,
                 "伴侣羁绊", "正与结下羁绊的伴侣共度亲密时光。"),
-            [MoodleKind.Refractory] = new([215044, 214888, 215013], "dk05ht_slow0t", MoodleType.Negative,
+            [MoodleKind.Refractory] = new([215044, 214888, 215013], "dk05ht_slet0t", MoodleType.Negative,
                 "不应期", "高潮的余韵尚未散去，身体还需要一点时间恢复。"),
             [MoodleKind.Fading] = new([214735, 215108, 215466], Debuff, MoodleType.Negative,
                 "堕落消退", "许久未曾放纵，堕落的印记正渐渐淡去。"),
@@ -37,23 +36,23 @@ public static class MoodleCatalog
                 "渴求", "今天格外渴望亲近，盼着这份心愿能得到满足。"),
             [MoodleKind.Unsatisfied] = new([215576, 215862, 215235], Debuff, MoodleType.Negative,
                 "欲求不满", "昨天的渴求未能满足，心里仍有些空落落的。"),
-            [MoodleKind.Recovering] = new([212626, 214345, 229930], Heal, MoodleType.Positive,
+            [MoodleKind.Recovering] = new([212626, 214345, 229930], AbdominalRing, MoodleType.Positive,
                 "产后恢复", "分娩过后，身体正在慢慢恢复。"),
-            [MoodleKind.Dripping] = new([215927, 215828, 215696], Water, MoodleType.Special),
+            [MoodleKind.Dripping] = new([215927, 215828, 215696], AbdominalRing, MoodleType.Special),
 
             [MoodleKind.Aphrodisiac] = new([215268], Heart, MoodleType.Positive, "燥热难耐",
                 "一股燥热在体内蔓延，连轻微的触碰都变得格外鲜明。\n兴奋速度明显加快。", ItemIds.Aphrodisiac),
-            [MoodleKind.NumbingBalm] = new([215307], "dk04ht_ice0h", MoodleType.Positive, "感官迟钝",
+            [MoodleKind.NumbingBalm] = new([215307], "dk07ht_ice0c", MoodleType.Positive, "感官迟钝",
                 "肌肤泛起微凉的酥麻感，身体对刺激的反应逐渐迟缓。\n兴奋速度减缓了许多。", ItemIds.NumbingBalm),
             [MoodleKind.LustIncense] = new([215147], Blossom, MoodleType.Positive, "情迷意乱",
                 "甜腻的香气萦绕不散，令人不知不觉地沉醉其中。\n互动时获得的经验有所增加。", ItemIds.LustIncense),
             [MoodleKind.Perfume] = new([215193], Sparkle, MoodleType.Positive, "引人注目",
                 "身上散发着难以抗拒的芬芳，吸引着周围的目光。\n结算时计入的旁观人数变成原来的两倍。", ItemIds.Perfume),
-            [MoodleKind.FatigueSalve] = new([214989], Heal, MoodleType.Positive, "身心舒畅",
+            [MoodleKind.FatigueSalve] = new([214989], "mon_pop001f", MoodleType.Positive, "身心舒畅",
                 "清凉的药效渗入肌肤，积攒的疲惫随之消散。\n即使长时间重复同一动作也不会产生疲劳。", ItemIds.FatigueSalve),
             [MoodleKind.AfterglowWine] = new([216203], Buff, MoodleType.Positive, "微醺余韵",
                 "酒意未散，心底的渴望便又悄悄燃了起来。\n下次高潮后，身体会比平时恢复得快许多。", ItemIds.AfterglowWine),
-            [MoodleKind.HairTrigger] = new([215229], "dk04ht_ele0h", MoodleType.Positive, "一触即发",
+            [MoodleKind.HairTrigger] = new([215229], "dk07ht_ele0c", MoodleType.Positive, "一触即发",
                 "紧绷的神经已接近极限，只需稍加刺激便可能到达高潮。\n主动高潮所需的兴奋度明显降低。", ItemIds.HairTrigger),
             [MoodleKind.CumMagnet] = new([215663], Heart, MoodleType.Positive, "奇妙引力",
                 "仿佛有股奇妙的引力，让伴侣不由得想要靠近。\n伴侣高潮时，自己身上往往会多留下一处痕迹。", ItemIds.CumMagnet),
@@ -73,7 +72,7 @@ public static class MoodleCatalog
                 "柔和的烛光轻轻摇曳，独自一人也能尽享其中的欢愉。\n独自高潮时也能获得全额经验。", ItemIds.AfterglowCandle),
             [MoodleKind.Absolution] = new([215942], "itm_hane01f", MoodleType.Positive, "得以赦免",
                 "过往的放纵得到了宽恕，时间也无法抹去堕落的印记。\n堕落程度暂时不会衰减，赦免结束后重新计算宽限期。"),
-            [MoodleKind.Fatigue] = new([215649], "dk05ht_grv0h", MoodleType.Negative, "身心俱疲"),
+            [MoodleKind.Fatigue] = new([215649], "dk05ht_sles0t", MoodleType.Negative, "身心俱疲"),
         };
 
     public static readonly IReadOnlyDictionary<string, MoodleKind> Items = All

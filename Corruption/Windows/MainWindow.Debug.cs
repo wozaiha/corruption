@@ -292,7 +292,7 @@ public sealed partial class MainWindow
                 ImGui.EndCombo();
             }
             if (selected is null) continue;
-            Theme.MutedWrapped($"{selected.Upside}。{selected.Downside}。");
+            Theme.MutedWrapped($"{selected.UpsideFor(!settings.UseCummy)}。{selected.Downside}。");
             if (!PersonaBook.IsActive(save, selected))
                 ImGui.TextColored(Theme.Warning, selected.Role == ItemRole.Carry ? "需开启可怀孕角色" : "需开启可使人受孕角色");
         }
@@ -361,8 +361,9 @@ public sealed partial class MainWindow
         Theme.MutedWrapped($"SLP 搭档高潮　{engine.SlappyFillStatus}");
         if (engine.SlappyOnly)
         {
-            Theme.MutedWrapped($"体液状态　{engine.SlappyFluidStatus}　经验加成 {(engine.SlappyMarked ? "+9%" : "无")}");
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Heart.State 的 4 表示体表覆盖，8 表示前穴或后穴已填充。两者不叠加，IPC 不提供层数、来源或腹内余量。");
+            Theme.MutedWrapped($"体液状态　{engine.SlappyFluidStatus}　经验加成 +{engine.FluidBonus.Factor - 1:0.##%}");
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("体表读取 Heart.State 的标志值 4。体内优先按 Heart.Fill 各部位余量判断，排出中仍有余量就算填充。缺少有效读数时回退到 Heart.State 的标志值 8。兼容模式最多 +9%。");
+            if (engine.SlappyMarked) Theme.MutedWrapped(FluidDetails(engine.FluidBonus));
         }
 
         DrawSlappyContact(engine);

@@ -9,7 +9,12 @@ public enum PersonaKind { Personality, Trait }
 /// <param name="Downside">What it costs. Empty for Easygoing.</param>
 /// <param name="Role">A pregnancy role it needs to do anything.</param>
 public sealed record PersonaDef(string Id, string Name, PersonaKind Kind, string Upside, string Downside, Modifiers Effects,
-    ItemRole Role = ItemRole.Anyone);
+    ItemRole Role = ItemRole.Anyone)
+{
+    public string UpsideFor(bool slappy) => slappy && Id == PersonaIds.Messy
+        ? "体表覆盖加成提高至 13.5%，前后穴各按储量加成 13.5%～27%"
+        : Upside;
+}
 
 public static class PersonaIds
 {

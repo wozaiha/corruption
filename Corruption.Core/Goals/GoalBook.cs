@@ -68,7 +68,17 @@ public sealed class GoalSave
 /// <param name="Hidden">Shown as "???" until earned.</param>
 /// <param name="Series">The first tier's id, for tiers after the first: only the next unearned tier is shown.</param>
 public sealed record AchievementDef(string Id, string Name, string Text, double Xp, long Target, Func<CharacterSave, long> Progress,
-    bool Hidden = false, string? Series = null);
+    bool Hidden = false, string? Series = null)
+{
+    public string TextFor(bool slappy) => !slappy ? Text : Id switch
+    {
+        "painted" or "cum_dump" => $"累计获得 {Target} 次体表覆盖",
+        "head_to_toe" or "glazed" or "drenched" => $"需使用 Cummy 解锁 · {Text}",
+        "both_ways" => "前后穴同时处于内射状态",
+        "seconds" => "同一部位仍有储量时再次被内射",
+        _ => Text,
+    };
+}
 
 /// What a popup celebrates. Stored nowhere, so new kinds can go anywhere.
 public enum RewardKind { Daily, Weekly, Achievement, Tier, Title, Scene }

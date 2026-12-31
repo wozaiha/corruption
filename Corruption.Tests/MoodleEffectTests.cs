@@ -33,8 +33,15 @@ public class MoodleEffectTests
             Assert.NotEmpty(name);
             Assert.NotEmpty(text);
         }
-        Assert.Equal("dk04ht_wat0h", MoodleCatalog.All[MoodleKind.Marked].Vfx);
-        Assert.Equal("dk05ht_slow0t", MoodleCatalog.All[MoodleKind.Refractory].Vfx);
+        Assert.Equal("dk07ht_wat0c", MoodleCatalog.All[MoodleKind.Marked].Vfx);
+        Assert.Equal("dk05ht_slet0t", MoodleCatalog.All[MoodleKind.Refractory].Vfx);
+        Assert.Equal("comp_popf", MoodleCatalog.All[MoodleKind.Dripping].Vfx);
+        Assert.Equal("comp_popf", MoodleCatalog.All[MoodleKind.Recovering].Vfx);
+        Assert.Equal("mon_pop001f", MoodleCatalog.All[MoodleKind.FatigueSalve].Vfx);
+        Assert.Equal("mji_mark03h", MoodleCatalog.All[MoodleKind.Aphrodisiac].Vfx);
+        Assert.Equal("dk07ht_ice0c", MoodleCatalog.All[MoodleKind.NumbingBalm].Vfx);
+        Assert.Equal("dk07ht_ele0c", MoodleCatalog.All[MoodleKind.HairTrigger].Vfx);
+        Assert.Equal("dk05ht_sles0t", MoodleCatalog.All[MoodleKind.Fatigue].Vfx);
         Assert.Equal(MoodleType.Negative, MoodleCatalog.All[MoodleKind.Fatigue].Type);
     }
 

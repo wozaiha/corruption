@@ -40,7 +40,7 @@ public sealed partial class MainWindow
             {
                 ImGui.TextColored(new Vector4(PlateComposer.TitleColor(equipped), 1f), equipped.Name);
                 ImGui.SameLine();
-                Theme.MutedWrapped(equipped.IsCosmetic ? "仅装饰" : equipped.Effect);
+                Theme.MutedWrapped(equipped.IsCosmetic ? "仅装饰" : equipped.EffectFor(!settings.UseCummy));
             }
             if (locked is not null)
             {
@@ -86,7 +86,7 @@ public sealed partial class MainWindow
         if (owned) ImGui.TextColored(new Vector4(PlateComposer.TitleColor(title), 1f), title.Name);
         else ImGui.TextColored(Theme.Muted, title.Name);
         ImGui.SameLine();
-        Theme.MutedWrapped(title.IsCosmetic ? "仅装饰" : title.Effect);
+        Theme.MutedWrapped(title.IsCosmetic ? "仅装饰" : title.EffectFor(!settings.UseCummy));
 
         if (equipped?.Id == title.Id)
         {
@@ -99,7 +99,7 @@ public sealed partial class MainWindow
         }
         else
         {
-            var how = TitleCatalog.HowTo(title);
+            var how = TitleCatalog.HowTo(title, !settings.UseCummy);
             Theme.AlignRight(ImGui.CalcTextSize(how).X);
             ImGui.TextColored(Theme.Faint, how);
         }

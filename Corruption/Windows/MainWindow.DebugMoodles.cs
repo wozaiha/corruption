@@ -19,21 +19,22 @@ public sealed partial class MainWindow
 
     private static string EffectLabel(string path) => path switch
     {
-        "dk05ht_cha0h" => "爱心",
-        "dk04ht_wat0h" => "水花",
+        "mji_mark03h" => "上浮爱心",
+        "dk07ht_wat0c" => "水花",
         "dk05ht_glnt0t" => "闪光",
-        "dk05ht_slow0t" => "减速",
+        "dk05ht_slet0t" => "不应期波纹",
         "dk05th_stdn0t" => "通用减益",
         "itm_skhana0f" => "樱花瓣",
         "itm_umhana0f" => "梅花瓣",
-        "dk04ht_cur0h" => "回复光环",
-        "dk04ht_ice0h" => "冰晶",
+        "comp_popf" => "腹部光环",
+        "mon_pop001f" => "短暂回复光环",
+        "dk07ht_ice0c" => "冰晶",
         "dk05th_stup0t" => "通用增益",
-        "dk04ht_ele0h" => "电弧",
+        "dk07ht_ele0c" => "电弧",
         "itm_antdbf0f" => "护盾",
         "fate_expb0f" => "经验奖励",
         "itm_hane01f" => "羽毛与光环",
-        "dk05ht_grv0h" => "沉重",
+        "dk05ht_sles0t" => "疲劳波纹",
         _ => path,
     };
 

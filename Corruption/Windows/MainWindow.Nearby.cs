@@ -74,7 +74,7 @@ public sealed partial class MainWindow
     }
 
     /// Their personality and traits, with what each does on hover, and a mark when your personalities suit each other.
-    private static void DrawNearbyPersona(SceneEngine engine, PeerRecord player)
+    private void DrawNearbyPersona(SceneEngine engine, PeerRecord player)
     {
         if (engine.PersonaOf(player) is not { } persona) return;
         var drew = false;
@@ -93,7 +93,7 @@ public sealed partial class MainWindow
         {
             Next();
             Theme.Pill(trait.Name, Theme.PinkSoft);
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"{trait.Upside}。{trait.Downside}。");
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"{trait.UpsideFor(!settings.UseCummy)}。{trait.Downside}。");
         }
         if (engine.HasChemistryWith(player))
         {

@@ -363,13 +363,13 @@ public sealed class WelcomeWindow : Window
     }
 
     /// The upside in green and the downside in amber, under a choice.
-    private static void DrawEffects(PersonaDef persona)
+    private void DrawEffects(PersonaDef persona)
     {
         ImGui.Indent();
         if (persona.Upside.Length == 0) Theme.MutedText("无加成，无惩罚");
         else
         {
-            ImGui.TextColored(Theme.Good, $"+ {persona.Upside}");
+            ImGui.TextColored(Theme.Good, $"+ {persona.UpsideFor(!useCummy)}");
             ImGui.TextColored(Theme.Warning, $"- {persona.Downside}");
         }
         ImGui.Unindent();

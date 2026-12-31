@@ -436,7 +436,7 @@ public sealed partial class MainWindow
             }
             if (!settings.UseCummy)
             {
-                Theme.MutedWrapped("只使用 Slappy。体表或体内有体液时，场景经验增加 9%。不叠加 Cummy 层数。");
+                Theme.MutedWrapped("Slappy 体表覆盖 +9%，前后穴各按储量 +9%～18%，合计默认上限 +30%。称号和特质可提高加成。无法读取分部位储量时固定 +9%，不叠加。");
                 if (!scene.SlappyAvailable) ImGui.TextColored(Theme.Warning, "Slappy 尚未连接，无法判定内射。");
                 var start = settings.StartSlappyLinks;
                 var front = settings.TakePussyCreampies;

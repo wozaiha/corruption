@@ -110,7 +110,8 @@ public readonly record struct SceneSample(ActEntry? OwnAct, PoseKey? OwnPose, Ve
     int LayersWorn = 0, string? SelfKey = null, ActEntry? Excluded = null, IReadOnlyDictionary<string, int>? Stages = null,
     IReadOnlyCollection<string>? Blocked = null, IReadOnlyDictionary<string, int>? PartSizes = null,
     IReadOnlyDictionary<string, int>? Creampies = null, Exclusion Exclusion = Exclusion.None,
-    ContactState Contact = default, SlappyScene? Slappy = null, SignalLoss Loss = SignalLoss.None, int? SlappyHeart = null);
+    ContactState Contact = default, SlappyScene? Slappy = null, SignalLoss Loss = SignalLoss.None, int? SlappyHeart = null,
+    SlappyLevels? Levels = null);
 
 public enum SceneState { Idle, Waiting, Earning, Paused }
 
@@ -318,7 +319,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         Exclusion = sample.Exclusion;
         if (Exclusion != Exclusion.None)
         {
-            ObserveHeart(now, null);
+            ObserveHeart(now, null, null);
             ResetFill("角色不可用");
             SampleExcluded(now, sample);
             return;
@@ -370,7 +371,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         NoteCreampies();
         ItemBook.Expire(save, now);
 
-        ObserveHeart(now, sample.SlappyHeart ?? sample.Slappy?.Heart);
+        ObserveHeart(now, sample.SlappyHeart ?? sample.Slappy?.Heart, sample.Levels);
         ReadTags(now, sample.Visible);
         LandWaiting(now);
         NoticeFatherhood(sample.SelfKey, sample.Visible);
@@ -794,7 +795,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
                 Pregnancy = PregnancyBook.TickXpFactor(save.Pregnancy),
                 Persona = PersonaTickFactor(partner, title),
                 // Cummy version 5 knows each part, so the marked factor can weigh the face and a full coat.
-                Marked = SlappyMarked ? 1.09 : stages is not null
+                Marked = SlappyOnly ? FluidBonus.Factor : stages is not null
                     ? Progression.WeightedMarkedFactor(stages, blocked ?? [], balance, title, DrippingHoles.Count)
                     : Progression.MarkedFactor(layersWorn, balance, title.MarkedCap, title.MarkedPerLayer),
                 Solo = partner is null ? SoloRules.TickXp * title.SoloTickXp : 1,
@@ -1320,8 +1321,8 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         LastUnlockedTitles = TitleBook.Sync(save);
         foreach (var title in LastUnlockedTitles)
         {
-            host.Notify(title.IsCosmetic ? $"解锁称号「{title.Name}」。" : $"解锁称号「{title.Name}」：{title.Effect}。");
-            host.Celebrate(new GoalReward(RewardKind.Title, title.Name, "", 0, title.IsCosmetic ? "仅装饰" : title.Effect));
+            host.Notify(title.IsCosmetic ? $"解锁称号「{title.Name}」。" : $"解锁称号「{title.Name}」：{title.EffectFor(SlappyOnly)}。");
+            host.Celebrate(new GoalReward(RewardKind.Title, title.Name, "", 0, title.IsCosmetic ? "仅装饰" : title.EffectFor(SlappyOnly)));
         }
         if (LastUnlockedTitles.Count > 0) host.SaveProgress();
     }

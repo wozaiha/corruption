@@ -168,7 +168,11 @@ public sealed partial class MainWindow
         Bonus($"连续 {save.StreakDays} 天", factors.Streak, Theme.Good);
         Bonus("已缔结羁绊", factors.Bonded, Theme.Pink);
         var layers = engine.LayersWorn == 1 ? "1 层" : $"{engine.LayersWorn} 层";
-        if (engine.SlappyOnly) Bonus(engine.SlappyFluidStatus, factors.Marked, Theme.PinkSoft);
+        if (engine.SlappyOnly)
+        {
+            Bonus(engine.SlappyFluidStatus, factors.Marked, Theme.PinkSoft);
+            if (factors.Marked > 1 && ImGui.IsItemHovered()) ImGui.SetTooltip(FluidDetails(engine.FluidBonus));
+        }
         else Bonus(engine.DrippingHoles.Count > 0 ? $"{layers}，滴漏中" : layers, factors.Marked, Theme.PinkSoft);
         Bonus(PrestigeRules.Label(save.Prestige, balance.StarsWithBonus), factors.Prestige, Theme.Warning);
         Bonus($"放纵 {save.IndulgenceRank}", factors.Indulgence, Theme.Pink);
@@ -177,7 +181,7 @@ public sealed partial class MainWindow
         if (TitleBook.Equipped(save) is { IsCosmetic: false } title && factors.Title <= 1)
         {
             Theme.NextPill(title.Name, Theme.Warning);
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip(title.Effect);
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip(title.EffectFor(!settings.UseCummy));
         }
         if (status.Partner is { } partner && engine.HasChemistryWith(partner))
         {
@@ -218,6 +222,10 @@ public sealed partial class MainWindow
             : span.TotalHours < 1 ? $"{(int)span.TotalMinutes} 分钟前"
             : span.TotalDays < 1 ? $"{(int)span.TotalHours} 小时前"
             : $"{(int)span.TotalDays} 天前";
+
+    private static string FluidDetails(SlappyFluidBonus bonus) => bonus.Legacy.HasValue
+        ? "兼容模式下，体表或体内有体液时固定 +9%，不叠加。"
+        : $"体表 +{bonus.Surface:0.##%}　前穴 +{bonus.Front:0.##%}　后穴 +{bonus.Rear:0.##%}　上限 +{bonus.Cap:0.##%}";
 
     private static void Bonus(string label, double factor, Vector4 color)
     {
@@ -284,7 +292,7 @@ public sealed partial class MainWindow
     }
 
     /// The personality and traits, each with what it does. A trait missing its pregnancy role says so.
-    private static void DrawPersona(CharacterSave save)
+    private void DrawPersona(CharacterSave save)
     {
         ImGuiHelpers.ScaledDummy(2f);
         var personality = PersonaBook.Personality(save);
@@ -300,7 +308,7 @@ public sealed partial class MainWindow
             Theme.Pill(trait.Name, active ? Theme.PinkSoft : Theme.Faint);
             ImGui.SameLine();
             ImGui.AlignTextToFramePadding();
-            Theme.MutedWrapped(active ? $"{trait.Upside}。{trait.Downside}。"
+            Theme.MutedWrapped(active ? $"{trait.UpsideFor(!settings.UseCummy)}。{trait.Downside}。"
                 : trait.Role == ItemRole.Carry ? "需要可怀孕角色，请在设置中开启。"
                 : "需要可使人受孕角色，请在设置中开启。");
         }

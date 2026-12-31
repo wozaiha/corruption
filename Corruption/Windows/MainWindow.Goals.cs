@@ -82,7 +82,7 @@ public sealed partial class MainWindow
                 : $"还差 {price - engine.Save.Wallet.Sins} 枚罪币才能重抽。");
     }
 
-    private static void DrawAchievement(CharacterSave save, AchievementDef achievement, bool earned)
+    private void DrawAchievement(CharacterSave save, AchievementDef achievement, bool earned)
     {
         Theme.Icon(earned ? FontAwesomeIcon.Trophy : FontAwesomeIcon.Lock, earned ? Theme.Warning : Theme.Faint);
         ImGui.SameLine();
@@ -96,13 +96,13 @@ public sealed partial class MainWindow
         if (earned) ImGui.TextColored(Theme.PinkSoft, achievement.Name);
         else ImGui.TextUnformatted(achievement.Name);
         ImGui.SameLine();
-        Theme.MutedWrapped(achievement.Text);
+        Theme.MutedWrapped(achievement.TextFor(!settings.UseCummy));
         if (TitleCatalog.Find(achievement.Id) is { } title)
         {
             ImGui.SameLine();
             Theme.Icon(FontAwesomeIcon.Crown, earned ? new System.Numerics.Vector4(PlateComposer.TitleColor(title), 1f) : Theme.Faint);
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip($"解锁称号「{title.Name}」：{(title.IsCosmetic ? "仅装饰" : title.Effect)}.");
+                ImGui.SetTooltip($"解锁称号「{title.Name}」：{(title.IsCosmetic ? "仅装饰" : title.EffectFor(!settings.UseCummy))}.");
         }
         if (!earned && achievement.Target > 1)
         {

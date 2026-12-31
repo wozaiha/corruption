@@ -23,6 +23,8 @@ internal sealed class SlappyIpc
         Plugin.PluginInterface.GetIpcSubscriber<float>("GrabbySlappy.Dps.Speed");
     private readonly ICallGateSubscriber<int> heart =
         Plugin.PluginInterface.GetIpcSubscriber<int>("GrabbySlappy.Heart.State");
+    private readonly ICallGateSubscriber<int, (float Amount, float Capacity, bool Draining)> fill =
+        Plugin.PluginInterface.GetIpcSubscriber<int, (float, float, bool)>("GrabbySlappy.Heart.Fill");
     private readonly ICallGateSubscriber<int, bool> press =
         Plugin.PluginInterface.GetIpcSubscriber<int, bool>("GrabbySlappy.Heart.Press");
 
@@ -53,6 +55,7 @@ internal sealed class SlappyIpc
     internal bool Available { get; private set; }
     public SignalLoss ReadLoss { get; private set; }
     public int? HeartState { get; private set; }
+    public SlappyLevels? Levels { get; private set; }
     public string LastPress { get; private set; } = "尚未请求";
 
 #if DEBUG
@@ -68,7 +71,7 @@ internal sealed class SlappyIpc
         public string Report { get; private set; } = "等待首次采样";
         public string History => string.Join("\n", changes);
 
-        public void Record(int self, string status, bool? enabled, bool? dps, int? mask,
+        public void Record(int self, string status, bool? enabled, bool? dps, int? mask, SlappyLevels? levels, string fillStatus,
             List<(int Giver, int Receiver, int Spot, bool Mine)>? raw, SlappyDps? links, float? speed)
         {
             var time = DateTime.Now.ToString("HH:mm:ss");
@@ -87,8 +90,13 @@ internal sealed class SlappyIpc
                 changes.Enqueue($"{time}  {state}");
                 previous = state;
             }
+            static string Spot((float Amount, float Capacity, bool Draining) s) =>
+                $"{s.Amount:G5}/{s.Capacity:G5}（{(s.Draining ? "排出中" : "未排出")}）";
+            var source = levels is { Valid: true } ? "Heart.Fill" : mask.HasValue ? "Heart.State（兼容）" : "未读取";
+            var detail = levels is { } v ? $"前穴 {Spot(v.Front)}　后穴 {Spot(v.Rear)}" : "";
             Report = $"采样 #{++samples}　{time}　框架线程={Plugin.Framework.IsInFrameworkUpdateThread}\n"
                 + $"IsEnabled={enabled?.ToString() ?? "—"}  Dps.IsOn={dps?.ToString() ?? "—"}  Heart.State={mask?.ToString() ?? "—"}  Dps.Speed={speed?.ToString("R") ?? "—"}\n"
+                + $"体内判定 {source}　{fillStatus} {detail}\n"
                 + $"{summary}\nDps.Live.Pairs  {rows}\n"
                 + $"上次成功 {lastRead}　上次非空 {lastNonempty}　连续空返回 {empty} 次";
         }
@@ -103,6 +111,8 @@ internal sealed class SlappyIpc
         Live = null;
         ReadLoss = SignalLoss.None;
         HeartState = null;
+        Levels = null;
+        var fillStatus = "";
         rate = 0;
         status = "未检测";
         bool? isEnabled = null, isOn = null;
@@ -123,8 +133,22 @@ internal sealed class SlappyIpc
             if (!isEnabled.Value) return null;
             Available = true;
             // Heart.State asks Slappy to update button availability on subsequent frames for 3 seconds.
-            gate = "Heart.State";
-            if (syncClimax && heart.HasFunction) HeartState = heart.InvokeFunc();
+            if (syncClimax)
+            {
+                // A missing or incompatible optional gate must not interrupt DPS sampling.
+                try { if (heart.HasFunction) HeartState = heart.InvokeFunc(); }
+                catch (Exception ex) { fillStatus = $"Heart.State 异常（{ex.GetType().Name}）　"; }
+                try
+                {
+                    if (!fill.HasFunction) fillStatus += "缺少 Heart.Fill";
+                    else
+                    {
+                        Levels = new SlappyLevels(fill.InvokeFunc(0), fill.InvokeFunc(1));
+                        if (!Levels.Value.Valid) fillStatus += "储量无效，请检查动态填充";
+                    }
+                }
+                catch (Exception ex) { fillStatus += $"Heart.Fill 异常（{ex.GetType().Name}）"; }
+            }
             if (!detect) return null;
             gate = "Dps.IsOn";
             status = "Slappy 已开启，DPS 已关闭";
@@ -162,7 +186,7 @@ internal sealed class SlappyIpc
 #if DEBUG
         finally
         {
-            Debug.Record(self, status, isEnabled, isOn, HeartState, raw, links, sampledSpeed);
+            Debug.Record(self, status, isEnabled, isOn, HeartState, Levels, fillStatus, raw, links, sampledSpeed);
         }
 #endif
     }

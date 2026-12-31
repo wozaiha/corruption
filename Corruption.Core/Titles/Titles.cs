@@ -13,6 +13,16 @@ public sealed record TitleDef(string Id, string Name, TitleSource Source, string
     int Level = 0, int Stars = 0, string? Achievement = null, int Price = 0)
 {
     public bool IsCosmetic => Effect.Length == 0;
+
+    public string EffectFor(bool slappy) => !slappy ? Effect : Id switch
+    {
+        "painted" or "cum_dump" or "drenched" => $"体液经验加成上限提高至 {Bonus.MarkedCap - 1:0%}",
+        "head_to_toe" => "体表覆盖加成提高至 12%，前后穴各按储量加成 12%～24%",
+        "both_ways" => "每个有储量的部位基础加成从 9% 提高至 12%",
+        "glazed" => "仅 Cummy 可识别面部覆盖，Slappy 下无加成",
+        "seconds" => "同一部位仍有储量时再次被内射，获得 10 点兴奋度",
+        _ => Effect,
+    };
 }
 
 /// One character's titles. Stored in the save.
@@ -137,8 +147,8 @@ public static partial class TitleCatalog
     public static bool IsValidId(string? id) => id is not null && IdPattern().IsMatch(id);
 
     /// How to get a title. Achievement titles take their achievement's own condition.
-    public static string HowTo(TitleDef title)
-        => title.Achievement is { } id && GoalCatalog.FindAchievement(id) is { } achievement ? achievement.Text : title.HowTo;
+    public static string HowTo(TitleDef title, bool slappy = false)
+        => title.Achievement is { } id && GoalCatalog.FindAchievement(id) is { } achievement ? achievement.TextFor(slappy) : title.HowTo;
 }
 
 public static class TitleRules

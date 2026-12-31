@@ -139,7 +139,7 @@ public sealed partial class MainWindow
                         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(refusal);
                     }
                 }
-                Theme.MutedText(title.IsCosmetic ? "仅装饰，拥有独立颜色" : title.Effect);
+                Theme.MutedText(title.IsCosmetic ? "仅装饰，拥有独立颜色" : title.EffectFor(!settings.UseCummy));
             }, stripe: color);
         }
     }

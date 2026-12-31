@@ -93,6 +93,135 @@ public class SlappyIntegrationTests
         Assert.True(r.Save.HadSlappy);
     }
 
+    [Theory]
+    [InlineData(0, 0, 0, null, 1)]
+    [InlineData(4, 0, 0, null, 1.09)]
+    [InlineData(8, 0, 0, null, 1)]
+    [InlineData(0, 1, 1, null, 1.18)]
+    [InlineData(0, 50, 50, null, 1.225)]
+    [InlineData(0, 100, 100, null, 1.27)]
+    [InlineData(0, 200, 0, null, 1.18)]
+    [InlineData(0, 0, 300, null, 1.18)]
+    [InlineData(4, 100, 100, null, 1.30)]
+    [InlineData(4, 400, 650, "painted", 1.35)]
+    [InlineData(4, 400, 650, "cum_dump", 1.40)]
+    [InlineData(4, 400, 650, "drenched", 1.45)]
+    [InlineData(4, 0, 100, "head_to_toe", 1.28)]
+    [InlineData(0, 100, 0, "both_ways", 1.18)]
+    [InlineData(4, 0, 0, "glazed", 1.09)]
+    public void SlappyFluidBonusUsesLiveAmountsAndEquippedTitle(int mask, float front, float rear, string? title, double expected)
+    {
+        var r = new EngineRig();
+        r.Engine.SlappyOnly = true;
+        if (title != null)
+        {
+            r.Save.Titles.Unlocked.Add(title);
+            r.Save.Titles.Equipped = title;
+        }
+        var bob = new VisiblePlayer(r.Bob, 1, null, r.BobTag);
+        var sample = new SceneSample(null, null, default, [bob], Slappy: new(bob, 1, Heart: mask),
+            Levels: new((front, 300, front > 0), (rear, 500, false)));
+        for (int i = 0; i <= 10; i++) r.Engine.Sample(r.Now.AddSeconds(i), sample);
+        Assert.Equal(expected, r.Engine.Status.Factors.Marked, 6);
+    }
+
+    [Fact]
+    public void MessyAndHeadToToeUseTheHigherRateAndLegacyStaysFlat()
+    {
+        var r = new EngineRig();
+        r.Engine.SlappyOnly = true;
+        r.Save.Setup!.Traits = [PersonaIds.Messy];
+        r.Save.Titles.Unlocked.Add("head_to_toe");
+        r.Save.Titles.Equipped = "head_to_toe";
+        var sample = new SceneSample(null, null, default, [], SlappyHeart: 4,
+            Levels: new((0, 300, false), (0, 500, false)));
+        r.Engine.Sample(r.Now, sample);
+        Assert.Equal(1.135, r.Engine.FluidBonus.Factor, 6);
+        r.Engine.Sample(r.Now.AddSeconds(1), sample with { Levels = null, SlappyHeart = 12 });
+        Assert.Equal(1.09, r.Engine.FluidBonus.Factor, 6);
+    }
+
+    [Fact]
+    public void FillOverridesTheGlobalBitWithoutChangingSurfaceOrStacking()
+    {
+        var r = new EngineRig();
+        r.Engine.SlappyOnly = true;
+        void Read(int i, int? heart, SlappyLevels? levels) =>
+            r.Engine.Sample(r.Now.AddSeconds(i), new SceneSample(null, null, default, [], SlappyHeart: heart, Levels: levels));
+
+        Read(0, 8, new((0, 300, false), (0, 500, false)));
+        Assert.False(r.Engine.SlappyMarked);
+        Read(1, 4, new((0, 300, false), (0, 500, false)));
+        Assert.True(r.Engine.IsMarked);
+        Assert.False(r.Engine.IsFilled);
+        Read(2, null, new((350, 300, true), (0, 500, false)));
+        Assert.True(r.Engine.IsFilled);
+        Assert.Empty(r.Save.CreampiePartners);
+        Read(3, 8, new((0, 300, false), default));
+        Assert.True(r.Engine.IsFilled);
+        Read(4, 0, new((float.NaN, 300, false), (1, 500, false)));
+        Assert.False(r.Engine.IsFilled);
+        Read(5, 8, null);
+        Assert.True(r.Engine.IsFilled);
+        Read(6, null, null);
+        Assert.False(r.Engine.IsFilled);
+    }
+
+    [Theory]
+    [InlineData(Front)]
+    [InlineData(Rear)]
+    public void OnlyTheLinkedOpeningCanTriggerAndClearItsReward(string hole)
+    {
+        var r = new EngineRig();
+        r.Engine.SlappyOnly = true;
+        var bob = new VisiblePlayer(r.Bob, 1, null, r.BobTag);
+        for (int i = 0; i <= 17; i++)
+        {
+            float current = i is >= 13 and <= 16 ? 10 : 0;
+            float other = i >= 11 ? 100 : 0;
+            var levels = new SlappyLevels((hole == Front ? current : other, 300, false),
+                (hole == Rear ? current : other, 500, i == 16));
+            r.Engine.Sample(r.Now.AddSeconds(i), new SceneSample(null, null, default, [bob],
+                Slappy: new(bob, 1, Heart: i < 11 ? 0 : 8, Incoming: [(r.Bob, hole)]), Levels: levels));
+            if (i == 12) Assert.Empty(r.Save.CreampiePartners);
+            if (i == 16) Assert.Equal(hole, Assert.Single(r.Engine.DrippingHoles));
+        }
+        Assert.Empty(r.Engine.DrippingHoles);
+        Assert.True(r.Engine.IsFilled);
+        Assert.Equal(1, r.Save.Goals.Stats["PartnerClimaxes"]);
+        Assert.Equal(1, r.Save.Goals.Stats["Creampies"]);
+        Assert.Equal(hole == Front ? 1.12 : 1.15, r.Engine.Status.Factors.Marked, 6);
+    }
+
+    [Fact]
+    public void DrainingOneSpotOnlyRemovesItsOwnConfirmedBuff()
+    {
+        var fill = new SlappyFill();
+        fill.Creampie(Start, Front);
+        fill.Creampie(Start, Rear);
+        fill.Update(Start, true, new((100, 300, false), (100, 500, false)));
+        fill.Update(Start.AddSeconds(1), true, new((5, 300, true), (100, 500, false)));
+        Assert.Equal(2, fill.Holes.Count);
+        fill.Update(Start.AddSeconds(2), true, new((0, 300, false), (100, 500, false)));
+        Assert.Equal(Rear, Assert.Single(fill.Holes));
+        fill.Update(Start.AddSeconds(3), false, null);
+        Assert.Empty(fill.Holes);
+    }
+
+    [Fact]
+    public void ChangingFillSourceCannotTriggerAClimax()
+    {
+        var r = new EngineRig();
+        r.Engine.SlappyOnly = true;
+        var bob = new VisiblePlayer(r.Bob, 1, null, r.BobTag);
+        for (int i = 0; i <= 14; i++)
+            r.Engine.Sample(r.Now.AddSeconds(i), new SceneSample(null, null, default, [bob],
+                Slappy: new(bob, 1, Heart: 8, Incoming: [(r.Bob, Front)]),
+                Levels: i < 13 ? new SlappyLevels((0, 300, false), (100, 500, false)) : null));
+        Assert.Empty(r.Save.CreampiePartners);
+        Assert.Equal(0, r.Save.Goals.Stats.GetValueOrDefault("PartnerClimaxes"));
+    }
+
     [Fact]
     public void BlockedOpeningStillCreditsTheClimaxOnly()
     {

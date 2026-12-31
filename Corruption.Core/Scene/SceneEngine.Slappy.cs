@@ -1,30 +1,62 @@
 namespace Corruption.Core;
 
-/// The holes Corruption has counted a creampie in while Slappy is the judge's eyes: Slappy says whether the player is
-/// filled, never which hole, so the holes are kept here. They're forgotten when Slappy stops reporting the player
-/// filled (pushed out, cleaned up), or never started to.
+// A disabled or unavailable Heart.Fill returns a default tuple. A valid empty spot still has capacity.
+public readonly record struct SlappyLevels(
+    (float Amount, float Capacity, bool Draining) Front,
+    (float Amount, float Capacity, bool Draining) Rear)
+{
+    public bool Valid => Usable(Front) && Usable(Rear);
+    private static bool Usable((float Amount, float Capacity, bool Draining) spot) =>
+        float.IsFinite(spot.Capacity) && spot.Capacity > 0 && float.IsFinite(spot.Amount) && spot.Amount >= 0;
+    public bool Any => Front.Amount > 0 || Rear.Amount > 0;
+    public bool Has(string hole) => hole == CreampieAim.Pussy ? Front.Amount > 0 : hole == CreampieAim.Ass && Rear.Amount > 0;
+}
+
+public readonly record struct SlappyFluidBonus(double Surface, double Front, double Rear, double Cap, double? Legacy = null)
+{
+    public double Factor => 1 + (Legacy ?? Math.Min(Cap, Surface + Front + Rear));
+
+    public static SlappyFluidBonus Calculate(bool marked, SlappyLevels levels, Balance balance, Modifiers mods)
+    {
+        var perLayer = mods.MarkedPerLayer ?? balance.XpPerLayerWorn;
+        var baseLayers = mods.HoleStages ?? CreampieRules.HoleStages;
+        double Inside(float amount, double step)
+        {
+            if (amount <= 0) return 0;
+            // The first unit grants the base. Interpolate to the 50-unit point, then cap at three extra layers.
+            double units = amount < 50 ? 50 * Math.Max(0, amount - 1d) / 49 : amount;
+            return (baseLayers + Math.Min(3, units / step)) * perLayer;
+        }
+        return new(marked ? 3 * perLayer : 0, Inside(levels.Front.Amount, 50), Inside(levels.Rear.Amount, 100),
+            (mods.MarkedCap ?? balance.MarkedFactorCap) - 1);
+    }
+}
+
+/// Only credited openings carry the buff. Allow up to a minute for each to appear in Slappy.
 public sealed class SlappyFill
 {
-    private readonly HashSet<string> holes = new(StringComparer.Ordinal);
-    private DateTime since;
-    private bool shown;
+    private readonly Dictionary<string, DateTime?> holes = new(StringComparer.Ordinal);
+    public IReadOnlyCollection<string> Holes => holes.Keys;
 
-    public IReadOnlyCollection<string> Holes => holes;
-
-    /// Counts a creampie in that hole: "creampied", or "refreshed" when it's still counted as filled.
     public string Creampie(DateTime now, string hole)
     {
-        if (holes.Count == 0) shown = false;
-        since = now;
-        return holes.Add(hole) ? "creampied" : "refreshed";
+        if (holes.TryAdd(hole, now)) return "creampied";
+        if (holes[hole] != null) holes[hole] = now;
+        return "refreshed";
     }
 
-    /// Each second, with whether Slappy reports the player filled.
-    public void Update(DateTime now, bool filled)
+    public void Update(DateTime now, bool filled, SlappyLevels? levels)
     {
         if (holes.Count == 0) return;
-        if (filled) shown = true;
-        else if (shown || now - since >= TimeSpan.FromSeconds(60)) holes.Clear();
+        Check(CreampieAim.Pussy);
+        Check(CreampieAim.Ass);
+
+        void Check(string hole)
+        {
+            if (!holes.TryGetValue(hole, out var pending)) return;
+            if (levels?.Has(hole) ?? filled) holes[hole] = null;
+            else if (pending == null || now - pending.Value >= TimeSpan.FromSeconds(60)) holes.Remove(hole);
+        }
     }
 
     public void Clear() => holes.Clear();
@@ -38,12 +70,14 @@ public sealed partial class SceneEngine
     public bool TakeAssCreampies { get; set; } = true;
     private readonly SlappyFill slappyFill = new();
     private int? slappyHeart;
-    private bool SlappyInUse => SlappyOnly && slappyHeart.HasValue;
+    private SlappyLevels? levels;
+    private bool SlappyInUse => SlappyOnly && (slappyHeart.HasValue || levels.HasValue);
     public bool IsMarked => (slappyHeart & 4) is > 0;
-    public bool IsFilled => (slappyHeart & Filled) is > 0;
-    public bool SlappyMarked => (slappyHeart & (4 | Filled)) is > 0;
+    public bool IsFilled => levels?.Any ?? ((slappyHeart & Filled) is > 0);
+    public bool SlappyMarked => IsMarked || IsFilled;
+    public SlappyFluidBonus FluidBonus { get; private set; }
 
-    public string SlappyFluidStatus => slappyHeart == null ? "未读取" : (IsMarked, IsFilled) switch
+    public string SlappyFluidStatus => !SlappyInUse ? "未读取" : (IsMarked, IsFilled) switch
     {
         (true, true) => "体表覆盖和体内填充",
         (true, false) => "体表覆盖",
@@ -51,12 +85,16 @@ public sealed partial class SceneEngine
         _ => "无覆盖或填充",
     };
 
-    private void ObserveHeart(DateTime now, int? heart)
+    private void ObserveHeart(DateTime now, int? heart, SlappyLevels? sample)
     {
         slappyHeart = SlappyOnly ? heart : null;
-        if (slappyHeart is { } mask)
+        levels = SlappyOnly && sample is { Valid: true } ? sample : null;
+        FluidBonus = levels is { } current
+            ? SlappyFluidBonus.Calculate(IsMarked, current, balance, ModifierBook.For(save))
+            : new(0, 0, 0, 0.09, SlappyMarked ? 0.09 : 0);
+        if (SlappyInUse)
         {
-            slappyFill.Update(now, (mask & Filled) != 0);
+            slappyFill.Update(now, IsFilled, levels);
             if (!save.HadSlappy && save.Setup != null)
             {
                 save.HadSlappy = true;
@@ -74,7 +112,7 @@ public sealed partial class SceneEngine
     /// climax of the partner's. A second load while still marked changes nothing, so it isn't seen.
     private void NotePainted(DateTime now)
     {
-        if (!SlappyInUse)
+        if (slappyHeart == null)
         {
             wasMarked = null;
             return;
@@ -93,7 +131,7 @@ public sealed partial class SceneEngine
     }
 
 
-    private (string Partner, string Hole)? emptyLink;
+    private (string Partner, string Hole, bool PerSpot)? emptyLink;
     private int emptySamples;
     private DateTime lastHeartSample;
     public string SlappyFillStatus { get; private set; } = "等待连接";
@@ -105,12 +143,12 @@ public sealed partial class SceneEngine
         SlappyFillStatus = reason;
     }
 
-    // Heart.State is global. Never carry a baseline over to a different partner or opening.
+    // Never carry an empty baseline between global and per-spot readings.
     private void NoteSlappyFill(DateTime now, SlappyScene? scene, PeerRecord? partner)
     {
-        if (!SlappyInUse || !verified || partner is null || scene is not { Heart: { } heart, Incoming: { Count: > 0 } links })
+        if (!SlappyInUse || !verified || partner is null || scene is not { Incoming: { Count: > 0 } links })
         {
-            ResetFill("等待有效入向连接和心形状态");
+            ResetFill("等待有效入向连接和填充状态");
             return;
         }
         var candidates = links.Count == 1 ? links : links.GroupBy(l => l.Giver.Key).SelectMany(group =>
@@ -125,18 +163,20 @@ public sealed partial class SceneEngine
             return;
         }
         var hole = candidates[0].Hole;
-        if (emptyLink != (partner.Key, hole) || (now - lastHeartSample).TotalSeconds > 2)
+        var link = (partner.Key, hole, levels.HasValue);
+        if (emptyLink != link || (now - lastHeartSample).TotalSeconds > 2)
             ResetFill("连接变化");
         lastHeartSample = now;
-        if ((heart & Filled) == 0)
+        var scope = levels == null ? "全局" : hole == CreampieAim.Pussy ? "前穴" : "后穴";
+        if (!(levels?.Has(hole) ?? IsFilled))
         {
-            emptyLink = (partner.Key, hole);
+            emptyLink = link;
             emptySamples = Math.Min(3, emptySamples + 1);
-            SlappyFillStatus = $"未填充　连续采样 {emptySamples}/3";
+            SlappyFillStatus = $"{scope}未填充　连续采样 {emptySamples}/3";
             return;
         }
         var ready = emptySamples >= 3;
-        ResetFill("已填充，等待清空");
+        ResetFill($"{scope}已填充，等待清空");
         if (ready) CreditPartnerClimax(now, partner, hole);
     }
 }
