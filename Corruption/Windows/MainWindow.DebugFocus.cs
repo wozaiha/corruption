@@ -16,6 +16,8 @@ public sealed partial class MainWindow
 
     private static readonly FocusCheck[] CurrentChecks =
     [
+        new("Slappy 事件去重", DebugGroup.Slappy, "debugIpc",
+            "退出沙盒，核对 Dps.Live.Came 的双方编号与部位。同一次事件同时收到填充、反射和 Corr 标签时只计一次，旧版仍可结算。"),
         new("孕腹预览与 Customize+", DebugGroup.Bones, "debugBelly",
             "在设置 → 怀孕预览足月效果，切页检查恢复。选用专用预设，真实进度下核对分孕期切换以及手动开启的预设不被关闭。"),
         new("角色偏好与互动邀请", DebugGroup.Scene, "debugSimulator",

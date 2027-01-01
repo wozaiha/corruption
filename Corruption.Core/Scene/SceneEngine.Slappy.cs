@@ -1,5 +1,6 @@
 namespace Corruption.Core;
 
+public readonly record struct SlappyCame(PeerRecord Partner, bool Giving, int Spot);
 public readonly record struct SlappyShot(PeerRecord Giver, bool Inside);
 
 // A disabled or unavailable Heart.Fill returns a default tuple. A valid empty spot still has capacity.
@@ -193,6 +194,11 @@ public sealed partial class SceneEngine
         public int Count;
     }
 
+    private readonly Dictionary<string, DateTime> lastCameTaken = new();
+
+    private bool RecentCame(Dictionary<string, DateTime> times, string key, DateTime now) =>
+        times.TryGetValue(key, out var last) && (now - last).TotalSeconds < balance.SlappyCameRepeatSeconds;
+
     private PendingShot? pendingShot;
     private static readonly TimeSpan MergeWindow = TimeSpan.FromSeconds(3);
 
@@ -226,7 +232,17 @@ public sealed partial class SceneEngine
             if (!old.Resolved) ResolveShot(now, partner, old, null, null);
             pendingShot = null;
         }
-        if (corr || fill != null || inside.HasValue)
+        int? spot = null;
+        if (sample.Cames != null)
+            foreach (var report in sample.Cames)
+                if (!report.Giving && report.Partner.Key == partner.Key && report.Spot is >= 0 and <= 2)
+                {
+                    spot = report.Spot;
+                    break;
+                }
+        if (RecentCame(lastCameTaken, partner.Key, now)) return;
+        if (spot.HasValue) lastCameTaken[partner.Key] = now;
+        if (spot.HasValue || corr || fill != null || inside.HasValue)
         {
             if (pendingShot == null)
             {
@@ -235,6 +251,11 @@ public sealed partial class SceneEngine
                 CreditPartnerClimax(now, partner);
             }
             if (pendingShot.Resolved) return;
+            if (spot.HasValue)
+            {
+                ResolveShot(now, partner, pendingShot, null, scene, spot);
+                return;
+            }
             if (corr && BodyOf(partner) is { } body && scene?.Incoming?.Count(l => l.Giver.Key == partner.Key) is not > 1)
             {
                 // Freeze the fallback at the time of the tag, before anyone moves.
@@ -248,11 +269,17 @@ public sealed partial class SceneEngine
             ResolveShot(now, partner, pending, inside, scene);
     }
 
-    private void ResolveShot(DateTime now, PeerRecord partner, PendingShot shot, bool? inside, SlappyScene? scene)
+    private void ResolveShot(DateTime now, PeerRecord partner, PendingShot shot, bool? inside, SlappyScene? scene, int? spot = null)
     {
         shot.Resolved = true;
         string? hole = shot.FillHole;
-        if (inside.HasValue)
+        if (spot.HasValue)
+        {
+            hole = spot switch { 0 => CreampieAim.Pussy, 1 => CreampieAim.Ass, _ => null };
+            SlappyEventStatus = $"{partner.Name} · Dps.Live.Came · {(hole == null ? "口部" : Zh.Part(hole))}";
+            if (hole == null) return;
+        }
+        else if (inside.HasValue)
         {
             // Inside alone does not identify the receiver, and may also mean oral.
             hole = null;

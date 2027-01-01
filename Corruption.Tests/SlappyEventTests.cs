@@ -7,7 +7,7 @@ public sealed class SlappyEventTests
     private readonly EngineRig r = new(new FixedRandom(.01), new Balance().WithoutMoon());
     private long Count(string key) => r.Save.Goals.Stats.GetValueOrDefault(key);
 
-    private void Sample(int i, float amount = 100, int corr = 0, bool? inside = null, bool ambiguous = false)
+    private void Sample(int i, float amount = 100, int corr = 0, bool? inside = null, bool ambiguous = false, int? came = null, bool giving = false)
     {
         r.Engine.SlappyOnly = true;
         var bob = new VisiblePlayer(r.Bob, 1, null, r.BobTag with { ClimaxCount = corr }, Body: r.BobBody);
@@ -16,7 +16,21 @@ public sealed class SlappyEventTests
         r.Engine.Sample(r.Now.AddSeconds(i), new SceneSample(null, null, default, [bob],
             Slappy: new(bob, 1, Heart: 8, Incoming: links),
             Levels: new((amount, 300, false), (0, 500, false)),
-            Shots: inside.HasValue ? [new(r.Bob, inside.Value)] : null));
+            Shots: inside.HasValue ? [new(r.Bob, inside.Value)] : null,
+            Cames: came.HasValue ? [new(r.Bob, giving, came.Value)] : null));
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(2, 0)]
+    public void ExplicitSpotWinsAndRepeatedEventsDoNotPayAgain(int spot, int count)
+    {
+        for (int i = 0; i <= 11; i++) Sample(i);
+        Sample(12, 150, 1, true, true, spot);
+        for (int i = 13; i <= 20; i++) Sample(i, 150, 1, i == 19 ? true : null, came: i == 19 ? spot : null);
+        Assert.Equal(1, Count("PartnerClimaxes"));
+        Assert.Equal(count, Count("Creampies"));
+        Assert.Contains("Dps.Live.Came", r.Engine.SlappyEventStatus);
     }
 
     [Fact]

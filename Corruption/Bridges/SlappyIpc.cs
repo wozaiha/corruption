@@ -7,8 +7,34 @@ using Dalamud.Plugin.Ipc;
 namespace Corruption.Bridges;
 
 /// Slappy's live gates must run on the framework thread. Never retain actor indices across samples.
-internal sealed class SlappyIpc
+internal sealed class SlappyIpc : IDisposable
 {
+    private readonly ICallGateSubscriber<int, int, int, object> came =
+        Plugin.PluginInterface.GetIpcSubscriber<int, int, int, object>("GrabbySlappy.Dps.Live.Came");
+    private readonly Queue<(int Giver, int Receiver, int Spot, long At)> reports = new();
+
+    internal SlappyIpc() => came.Subscribe(OnCame);
+    public void Dispose() => came.Unsubscribe(OnCame);
+
+    private void OnCame(int giver, int receiver, int spot)
+    {
+        if (giver == receiver || spot is < 0 or > 2) return;
+        lock (reports)
+        {
+            if (reports.Count >= 32) reports.Dequeue();
+            reports.Enqueue((giver, receiver, spot, Environment.TickCount64));
+        }
+    }
+
+    internal void Drain(List<(int Giver, int Receiver, int Spot)> output)
+    {
+        output.Clear();
+        lock (reports)
+            while (reports.TryDequeue(out var entry))
+                if (Environment.TickCount64 - entry.At <= 2000)
+                    output.Add((entry.Giver, entry.Receiver, entry.Spot));
+    }
+
     private readonly ICallGateSubscriber<bool> enabled =
         Plugin.PluginInterface.GetIpcSubscriber<bool>("GrabbySlappy.IsEnabled");
     private readonly ICallGateSubscriber<bool> dps =

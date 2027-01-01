@@ -370,6 +370,7 @@ public sealed partial class MainWindow
         var ipc = scene.DebugSlappyIpc;
         r.Add(scene.IntegrationStatus);
         r.Add(scene.DebugSlappyStatus);
+        r.Add($"Dps.Live.Came　{scene.DebugCame}");
         r.Add(ipc.Report, Theme.Text);
         r.Add("最近连接变化", Theme.VioletSoft);
         r.Add(ipc.History);

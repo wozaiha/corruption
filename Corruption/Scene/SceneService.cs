@@ -132,6 +132,8 @@ public sealed partial class SceneService : IDisposable, IEngineHost
     private bool listening;
     private readonly SlappyShotReflection shotReader = new();
     private readonly List<SlappyShot> shots = [];
+    private readonly List<SlappyCame> cames = [];
+    private readonly List<(int Giver, int Receiver, int Spot)> reports = [];
 
     internal string FitStatus => contact.FitStatus;
     /// What labour never starts in the middle of.
@@ -236,6 +238,7 @@ public sealed partial class SceneService : IDisposable, IEngineHost
 
     public void Dispose()
     {
+        slappy.Dispose();
         Plugin.Framework.Update -= OnUpdate;
         ResetCleaning();
         landings.Dispose();
@@ -376,7 +379,7 @@ public sealed partial class SceneService : IDisposable, IEngineHost
             engine.Sample(now, new SceneSample(act, pose, me.Position, Nearby, 0,
                 cummy.LayerCount, self, detector.Excluded,
                 cummy.HasV5 ? cummy.Stages : null, cummy.HasV5 ? cummy.Blocked : null, cummy.HasV5 ? cummy.PartSizes : null,
-                cummy.HasV6 ? cummy.Creampies : null, PoseReader.ExclusionOf(me), contact.State, acts.File.CountSlappyDps ? slappyPartner : null, loss, slappy.HeartState, slappy.Levels, performer, shots, coverage, listening ? landed : null, depths),
+                cummy.HasV6 ? cummy.Creampies : null, PoseReader.ExclusionOf(me), contact.State, acts.File.CountSlappyDps ? slappyPartner : null, loss, slappy.HeartState, slappy.Levels, performer, shots, coverage, listening ? landed : null, depths, cames),
                 partner => CountWatchers(me, partner, engine));
             UpdateCleaning(now, engine, me, cleaned);
             UpdateBellyTag(Sandbox ? null : engine, now);
@@ -512,7 +515,9 @@ public sealed partial class SceneService : IDisposable, IEngineHost
         PreviewPeer = null;
         Belly.EndPreview();
         slappy.ResetDiagnostics();
+        DebugCame = "尚未收到";
 #endif
+        slappy.Drain(reports);
         landings.Dispose();
         contentId = id;
         Engine = null;
@@ -743,6 +748,14 @@ public sealed partial class SceneService : IDisposable, IEngineHost
         var useSlappy = priority.Observe(now, slappy.Enabled);
         cummy.SetEnabled(!useSlappy);
         shots.Clear();
+        cames.Clear();
+        slappy.Drain(reports);
+#if DEBUG
+        foreach (var report in reports)
+            DebugCame = $"{DateTime.Now:HH:mm:ss}  #{report.Giver} → #{report.Receiver}  Spot={report.Spot}";
+#endif
+        if (!useSlappy || Sandbox || Plugin.ClientState.IsGPosing || engine.IsPaused || engine.Save.Hidden)
+            reports.Clear();
         var handler = slappy.Available && Plugin.CommandManager.Commands.TryGetValue("/slappy", out var command)
             ? command.Handler.Target : null;
         var starts = shotReader.Sample(handler);
@@ -805,6 +818,12 @@ public sealed partial class SceneService : IDisposable, IEngineHost
             var linked = useSlappy && distance <= balance.SceneRangeYalms && targets != null;
             if ((presence is null && !linked) || PoseReader.ExclusionOf(pc) != Exclusion.None) continue;
             var player = new PeerRecord { Name = pc.Name.TextValue, World = pc.HomeWorld.Value.Name.ExtractText() };
+            if (reports.Count != 0 && distance <= balance.SceneRangeYalms && presence?.Paused != true)
+                foreach (var (giver, receiver, spot) in reports)
+                {
+                    if (giver == me.ObjectIndex && receiver == pc.ObjectIndex) cames.Add(new(player, true, spot));
+                    if (receiver == me.ObjectIndex && giver == pc.ObjectIndex) cames.Add(new(player, false, spot));
+                }
             if (hits != null && distance <= balance.SceneRangeYalms && presence?.Paused != true
                 && hits.TryGetValue(pc.Address, out var points)) landed[player.Key] = points;
             if (starts != null && distance <= balance.SceneRangeYalms && presence?.Paused != true
@@ -1204,6 +1223,7 @@ public sealed partial class SceneService : IDisposable, IEngineHost
 
 #if DEBUG
     internal (uint Id, nint Address, BellyTag Tag)? PreviewPeer;
+    internal string DebugCame { get; private set; } = "尚未收到";
     internal SlappyIpc.Diagnostics DebugSlappyIpc => slappy.Debug;
     public string? DebugDetectedAct { get; private set; }
     public Dictionary<int, string> DebugSlappyMatches { get; } = [];

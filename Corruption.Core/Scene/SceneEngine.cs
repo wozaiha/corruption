@@ -125,7 +125,8 @@ public readonly record struct SceneSample(ActEntry? OwnAct, PoseKey? OwnPose, Ve
     IReadOnlyDictionary<string, int>? Creampies = null, Exclusion Exclusion = Exclusion.None,
     ContactState Contact = default, SlappyScene? Slappy = null, SignalLoss Loss = SignalLoss.None, int? SlappyHeart = null,
     SlappyLevels? Levels = null, PeerRecord? Performer = null, IReadOnlyList<SlappyShot>? Shots = null, SkinCoverage? Coverage = null,
-    IReadOnlyDictionary<string, int>? Landings = null, IReadOnlyList<SlappyDepth>? Depths = null);
+    IReadOnlyDictionary<string, int>? Landings = null, IReadOnlyList<SlappyDepth>? Depths = null,
+    IReadOnlyList<SlappyCame>? Cames = null);
 
 public enum SceneState { Idle, Waiting, Earning, Paused }
 
