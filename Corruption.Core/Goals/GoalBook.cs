@@ -29,6 +29,7 @@ public enum GoalKind
     FastSeconds,
     DeepSeconds,
     GroupSeconds,
+    CreampiesGiven,
 }
 
 /// <param name="Eligible">Whether a character can meet this goal now; null for anyone. Checked only when goals are picked.</param>
@@ -119,6 +120,7 @@ public static class GoalCatalog
     private static bool HadGroup(CharacterSave s) => Stat(s, GoalKind.GroupSeconds) > 0;
 
     /// Solo goals only for someone who has played alone, since they need a mod marked "Counts alone".
+    private static bool GaveCreampie(CharacterSave s) => Stat(s, GoalKind.CreampiesGiven) > 0;
     private static bool HadSolo(CharacterSave s) => Stat(s, GoalKind.SoloSeconds) > 0;
 
     /// Every goal can be met with just Corruption: layers need a Cummy pairing, so they're only achievements. Goals that
@@ -140,6 +142,7 @@ public static class GoalCatalog
         new("d_solo_climax", "单人高潮", GoalKind.SoloClimaxes, 1, 75, HadSolo),
         new("d_solo15", "单人场景累计 15 分钟", GoalKind.SoloSeconds, 15 * 60, 50, HadSolo),
         new("d_lick", "为伴侣舔净", GoalKind.Licks, 1, 75, CanClean),
+        new("d_give_creampie", "内射搭档一次", GoalKind.CreampiesGiven, 1, 75, GaveCreampie),
         new("d_creampie", "被内射一次", GoalKind.Creampies, 1, 75, CanReceiveCreampies),
         new("d_contact10", "双方插入互动累计 10 分钟", GoalKind.ContactSeconds, 10 * 60, 75, HadContact),
         new("d_mouth5", "口交累计 5 分钟", GoalKind.MouthSeconds, 5 * 60, 75, HadContact),
@@ -162,6 +165,7 @@ public static class GoalCatalog
         new("w_solo_climax", "单人高潮 5 次", GoalKind.SoloClimaxes, 5, 450, HadSolo),
         new("w_solo120", "单人场景累计 2 小时", GoalKind.SoloSeconds, 120 * 60, 500, HadSolo),
         new("w_lick", "为伴侣舔净 5 次", GoalKind.Licks, 5, 450, CanClean),
+        new("w_give_creampie", "内射搭档 5 次", GoalKind.CreampiesGiven, 5, 450, GaveCreampie),
         new("w_creampie", "被内射 5 次", GoalKind.Creampies, 5, 450, CanReceiveCreampies),
         new("w_contact60", "双方插入互动累计 1 小时", GoalKind.ContactSeconds, 60 * 60, 500, HadContact),
         new("w_group20", "多人场景累计 20 分钟", GoalKind.GroupSeconds, 20 * 60, 450, HadGroup),
@@ -258,6 +262,13 @@ public static class GoalCatalog
         new("glazed", "覆满", "面部覆盖达到最高阶段", 500, 1, s => s.Glazed),
 
         // Through Cummy's plugin API 6.
+        // Through Slappy & Grabby 0.2.83, which says when this character came inside a partner.
+        new("deep_deposit", "深入其中", "内射搭档 25 次", 750, 25, s => Stat(s, GoalKind.CreampiesGiven)),
+        new("deep_deposit_2", "深入其中 II", "内射搭档 100 次", 1500, 100, s => Stat(s, GoalKind.CreampiesGiven), Series: "deep_deposit"),
+        new("deep_deposit_3", "深入其中 III", "内射搭档 250 次", 2500, 250, s => Stat(s, GoalKind.CreampiesGiven), Series: "deep_deposit"),
+        new("sower", "播种者", "内射 5 名不同搭档", 750, 5, s => s.CreampieGivenPartners.Count),
+        new("two_for_two", "双管齐下", "30 分钟内分别内射同一搭档的前穴和后穴", 500, 1, s => s.GivenBothWays),
+        new("topped_up", "满上", "10 分钟内再次内射同一搭档的同一部位", 300, 1, s => s.GivenRefreshes),
         new("filled", "满溢", "被内射 25 次", 750, 25, s => Stat(s, GoalKind.Creampies)),
         new("both_ways", "双管齐下", "阴道和肛门同时滴漏", 500, 1, s => s.BothWays),
         new("seconds", "再来一次", "滴漏期间再次被内射", 300, 1, s => s.CreampieRefreshes),

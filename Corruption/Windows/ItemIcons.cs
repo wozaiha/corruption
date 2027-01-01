@@ -29,6 +29,10 @@ public static class ItemIcons
         ItemIds.Toy => FontAwesomeIcon.Magic,
         ItemIds.DoNotDisturb => FontAwesomeIcon.DoorClosed,
         ItemIds.VanityMirror => FontAwesomeIcon.Eye,
+        ItemIds.StudsDraught => FontAwesomeIcon.Flask,
+        ItemIds.SecondWind => FontAwesomeIcon.Wind,
+        ItemIds.DoubleDose => FontAwesomeIcon.Forward,
+        ItemIds.RutTonic => FontAwesomeIcon.Bolt,
         ItemIds.AfterglowCandle => FontAwesomeIcon.Fire,
         _ => FontAwesomeIcon.Gem,
     };

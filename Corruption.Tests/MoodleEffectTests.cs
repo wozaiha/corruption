@@ -27,7 +27,7 @@ public class MoodleEffectTests
     public void EveryStatusHasItsOwnIdentityAndExplicitHitEffect()
     {
         var kinds = Enum.GetValues<MoodleKind>();
-        Assert.Equal(37, kinds.Length);
+        Assert.Equal(41, kinds.Length);
         Assert.Equal(kinds.Length, MoodleCatalog.All.Count);
         Assert.Distinct(kinds.Select(MoodleCatalog.Id));
         Assert.Distinct(kinds.Select(k => MoodleCatalog.All[k].Icons[0]));
@@ -60,7 +60,7 @@ public class MoodleEffectTests
     [Fact]
     public void AllAndOnlyPersistentShopItemsAreMapped()
     {
-        Assert.Equal(15, MoodleCatalog.Items.Count);
+        Assert.Equal(19, MoodleCatalog.Items.Count);
         foreach (var item in ItemCatalog.All)
         {
             if (item.Kind == ItemKind.Instant)

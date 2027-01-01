@@ -199,6 +199,43 @@ public sealed partial class SceneEngine
     private bool RecentCame(Dictionary<string, DateTime> times, string key, DateTime now) =>
         times.TryGetValue(key, out var last) && (now - last).TotalSeconds < balance.SlappyCameRepeatSeconds;
 
+    private readonly Dictionary<string, DateTime> lastCameGiven = new();
+    private readonly Dictionary<(string Partner, string Hole), DateTime> givenHoles = [];
+
+    private void CameInThem(DateTime now, PeerRecord receiver, int spot)
+    {
+        if (spot is not (0 or 1) || RecentCame(lastCameGiven, receiver.Key, now)) return;
+        var hole = spot == 0 ? CreampieAim.Pussy : CreampieAim.Ass;
+        lastCameGiven[receiver.Key] = now;
+
+        var key = receiver.Key.ToLowerInvariant();
+        var other = hole == CreampieAim.Pussy ? CreampieAim.Ass : CreampieAim.Pussy;
+        var stillFull = givenHoles.TryGetValue((key, hole), out var before) && now - before <= CreampieRules.StillFullFor;
+        var bothWays = givenHoles.TryGetValue((key, other), out var there) && now - there <= CreampieRules.BothWaysWithin;
+        givenHoles[(key, hole)] = now;
+
+        var mods = ModifierBook.For(save);
+        var draught = ItemBook.IsActive(save, ItemIds.StudsDraught, now) ? 2 : 1;
+        // Double Dose: this one is two, for the count, the goals and the pay.
+        var doses = ItemBook.TrySpendUse(save, ItemIds.DoubleDose) ? 2 : 1;
+        GiveXp(CreampieRules.Xp * CreampieRules.GivenShare * mods.CreampieGivenXp * draught * doses);
+        goals.Record(GoalKind.CreampiesGiven, doses);
+        if (ItemBook.IsActive(save, ItemIds.RutTonic, now)) save.Arousal = Math.Min(100, save.Arousal + CreampieRules.RutArousal);
+        save.CreampieGivenPartners.Add(BondHashes.Of(receiver.Key));
+        if (bothWays) save.GivenBothWays++;
+        if (stillFull)
+        {
+            save.GivenRefreshes++;
+            if (mods.GivenRefreshArousal > 0) save.Arousal = Math.Min(100, save.Arousal + mods.GivenRefreshArousal);
+        }
+        // Second Wind: ready again at once, and only spent when there was something to end.
+        if (Arousal.InRefractory(save, now) && ItemBook.IsActive(save, ItemIds.SecondWind, DateTime.MaxValue)
+            && ItemBook.TrySpendUse(save, ItemIds.SecondWind))
+            save.RefractoryUntilUtc = now;
+        host.Notify($"你内射了 {receiver.Name} 的{Zh.Part(hole)}。");
+        dirty = true;
+    }
+
     private PendingShot? pendingShot;
     private static readonly TimeSpan MergeWindow = TimeSpan.FromSeconds(3);
 
@@ -235,11 +272,11 @@ public sealed partial class SceneEngine
         int? spot = null;
         if (sample.Cames != null)
             foreach (var report in sample.Cames)
-                if (!report.Giving && report.Partner.Key == partner.Key && report.Spot is >= 0 and <= 2)
-                {
-                    spot = report.Spot;
-                    break;
-                }
+            {
+                if (report.Partner.Key != partner.Key) continue;
+                if (report.Giving) CameInThem(now, partner, report.Spot);
+                else if (report.Spot is >= 0 and <= 2) spot ??= report.Spot;
+            }
         if (RecentCame(lastCameTaken, partner.Key, now)) return;
         if (spot.HasValue) lastCameTaken[partner.Key] = now;
         if (spot.HasValue || corr || fill != null || inside.HasValue)

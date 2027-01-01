@@ -16,6 +16,8 @@ public sealed partial class MainWindow
 
     private static readonly FocusCheck[] CurrentChecks =
     [
+        new("主动方奖励与道具", DebugGroup.Slappy, "debugIpc",
+            "退出沙盒，确认主动方每次基础经验 25，15 秒内重复上报不追加。检查四件新道具的 Moodles、剩余次数和称号进度。"),
         new("Slappy 事件去重", DebugGroup.Slappy, "debugIpc",
             "退出沙盒，核对 Dps.Live.Came 的双方编号与部位。同一次事件同时收到填充、反射和 Corr 标签时只计一次，旧版仍可结算。"),
         new("孕腹预览与 Customize+", DebugGroup.Bones, "debugBelly",

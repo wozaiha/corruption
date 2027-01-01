@@ -10,6 +10,7 @@ public enum MoodleKind
     VirilityTonic = 22, Contraceptive = 23, Toy = 24, VanityMirror = 25, AfterglowCandle = 26,
     Absolution = 27, Fatigue = 28, Lactating = 29, InLabour = 30,
     Queasy = 31, Settled = 32, Aching = 33, Charging = 34, Charged = 35, OnStage = 36,
+    StudsDraught = 37, SecondWind = 38, DoubleDose = 39, RutTonic = 40,
 }
 
 // Compare absolute deadlines, not ticking seconds. Reapplying a timed item extends the same status.

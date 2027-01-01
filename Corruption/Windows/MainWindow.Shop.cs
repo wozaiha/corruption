@@ -89,6 +89,11 @@ public sealed partial class MainWindow
             ImGui.SameLine();
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted(item.Name);
+            if (item.Id is ItemIds.StudsDraught or ItemIds.SecondWind or ItemIds.DoubleDose or ItemIds.RutTonic)
+            {
+                Theme.NewBadge();
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip("需要 Slappy 0.2.83+ 的 Dps.Live.Came 事件。");
+            }
             ImGui.SameLine();
             Theme.Pill(ItemIcons.Lasts(item), Theme.Muted);
             var price = ItemBook.PriceFor(save, item);
@@ -190,6 +195,11 @@ public sealed partial class MainWindow
                 Theme.Icon(ItemIcons.Of(id), Theme.Pink);
                 ImGui.SameLine();
                 ImGui.TextUnformatted(item.Name);
+            if (item.Id is ItemIds.StudsDraught or ItemIds.SecondWind or ItemIds.DoubleDose or ItemIds.RutTonic)
+            {
+                Theme.NewBadge();
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip("需要 Slappy 0.2.83+ 的 Dps.Live.Came 事件。");
+            }
                 ImGui.SameLine();
                 Theme.MutedWrapped($"{ItemIcons.Remaining(effect, now)}：{item.EffectFor(scene.UseSlappy)}");
             }
