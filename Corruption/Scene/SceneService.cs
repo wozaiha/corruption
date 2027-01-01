@@ -384,7 +384,7 @@ public sealed partial class SceneService : IDisposable, IEngineHost
             UpdateCleaning(now, engine, me, cleaned);
             UpdateBellyTag(Sandbox ? null : engine, now);
             if (engine.CountingSlappyDps) DpsAnimation = detector.DpsAnimation(now);
-            if (!Sandbox && UseSlappy && settings.SlappyCumOnClimax && slappyPartner is { } link && engine.IsVerified
+            if (!Sandbox && UseSlappy && settings.SlappyCumOnClimax && !settings.SlappyPlainCum && slappyPartner is { } link && engine.IsVerified
                 && (engine.IsSolo ? link.Partner is null : link.Partner is { } target && target.Player.Key == engine.Status.Partner?.Key && !target.Tag.Paused))
             {
                 warmup.TryStart(now, engine.SlappySecondsLeft(now), engine.IsSolo,
@@ -719,7 +719,7 @@ public sealed partial class SceneService : IDisposable, IEngineHost
     {
         if (warmup.Consume(DateTime.UtcNow)) return;
         if (!Sandbox && UseSlappy && settings.SlappyCumOnClimax && !Plugin.ClientState.IsGPosing && Plugin.ObjectTable.LocalPlayer is { } me)
-            slappy.TryPress(me.ObjectIndex, warmup: false, soloSequence: true);
+            slappy.TryPress(me.ObjectIndex, warmup: false, soloSequence: true, plain: settings.SlappyPlainCum);
     }
 
     /// Every nearby player with a Corruption tag. Untagged DPS partners are returned separately. Everything that looks at who's

@@ -292,7 +292,20 @@ public sealed partial class MainWindow
                 settings.SlappyCumOnClimax = slappy;
                 settings.Save();
             }
-            Theme.MutedWrapped("DPS 互动时自动预热，双人提前约 14 秒，单人提前约 9 秒。双人预热会带动互动组的动画，请先和搭档确认。Slappy 开始预热后无法通过 Corr 撤回。");
+            if (slappy)
+            {
+                var plain = settings.SlappyPlainCum;
+                if (ImGui.Checkbox("仅触发 Slappy 自身释放", ref plain))
+                {
+                    settings.SlappyPlainCum = plain;
+                    settings.Save();
+                }
+                Theme.NewBadge();
+            }
+            if (slappy && settings.SlappyPlainCum)
+                Theme.MutedWrapped("仅在自身高潮时按下释放按钮，不提前预热，也不主动触发整组动画。已提交的预热无法撤回。");
+            else if (slappy)
+                Theme.MutedWrapped("DPS 互动时自动预热，双人提前约 14 秒，单人提前约 9 秒。双人预热会带动互动组的动画，请先和搭档确认。Slappy 开始预热后无法通过 Corr 撤回。");
             ImGui.Separator();
             var allowClean = settings.AllowCleaning;
             if (ImGui.Checkbox("允许搭档为我舔净", ref allowClean))

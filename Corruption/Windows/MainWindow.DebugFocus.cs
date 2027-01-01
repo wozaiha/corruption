@@ -16,6 +16,8 @@ public sealed partial class MainWindow
 
     private static readonly FocusCheck[] CurrentChecks =
     [
+        new("仅自身释放", DebugGroup.Slappy, "debugHeart",
+            "退出沙盒，开启高潮联动和仅自身释放。确认单人、双人均不预热，高潮时只提交自身释放。已预热后切换不会重复提交。"),
         new("主动方奖励与道具", DebugGroup.Slappy, "debugIpc",
             "退出沙盒，确认主动方每次基础经验 25，15 秒内重复上报不追加。检查四件新道具的 Moodles、剩余次数和称号进度。"),
         new("Slappy 事件去重", DebugGroup.Slappy, "debugIpc",

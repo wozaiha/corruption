@@ -421,6 +421,7 @@ public sealed partial class MainWindow
         var eta = engine.SecondsToFull(now);
         var until = engine.SlappySecondsLeft(now);
         var current = scene.DebugWarmupSent ? "已提交预热"
+            : settings.SlappyPlainCum ? "仅自身释放，不预热"
             : engine.Finish.Phase == FinishPhase.Waiting ? "等待双方就绪及满值预测"
             : dps is null ? "无匹配的 DPS 连接"
             : until is > 0 ? $"距预计结算 {until:0.0} 秒" : "无预热计划";

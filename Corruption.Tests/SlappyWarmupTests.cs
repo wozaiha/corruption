@@ -5,6 +5,16 @@ namespace Corruption.Tests;
 public class SlappyWarmupTests
 {
     [Theory]
+    [InlineData(true, false, true, 2, 0)]
+    [InlineData(false, false, true, 3, 0)]
+    [InlineData(false, false, true, 2, 1)]
+    [InlineData(false, true, true, 3, 1)]
+    [InlineData(false, true, false, 3, 1)]
+    [InlineData(false, false, false, 3, 1)]
+    public void PredictionNeverReleasesAndPlainNeverStartsSequence(bool warmup, bool plain, bool linked, int state, int button)
+        => Assert.Equal(button, SlappyWarmup.Button(warmup, plain, linked, state));
+
+    [Theory]
     [InlineData(1, 200)]
     [InlineData(1.5, 134)]
     [InlineData(2, 100)]

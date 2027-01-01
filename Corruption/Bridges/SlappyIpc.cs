@@ -238,13 +238,13 @@ internal sealed class SlappyIpc : IDisposable
     }
 
     // Slappy acknowledges a queued button press, then checks availability again on its next frame.
-    public bool TryPress(int self, bool warmup, bool soloSequence)
+    public bool TryPress(int self, bool warmup, bool soloSequence, bool plain = false)
     {
         try
         {
             LastPress = "Slappy 高潮接口不可用";
             if (!enabled.HasFunction || !enabled.InvokeFunc() || !heart.HasFunction || !press.HasFunction) return false;
-            var links = dps.InvokeFunc() ? SlappyDps.Read(pairs.InvokeFunc(), self) : null;
+            var links = !plain && dps.InvokeFunc() ? SlappyDps.Read(pairs.InvokeFunc(), self) : null;
             var group = links?.Partners.Count > 0;
             var solo = !group && links?.SelfLinked == true;
             if (warmup && (soloSequence ? !solo : !group))
@@ -252,9 +252,9 @@ internal sealed class SlappyIpc : IDisposable
                 LastPress = "DPS 连接已改变";
                 return false;
             }
-            var button = group || (solo && soloSequence) ? 0 : 1;
-            var action = button == 0 ? "大爱心" : "自身释放";
             HeartState = heart.InvokeFunc();
+            var button = SlappyWarmup.Button(warmup, plain, group || (solo && soloSequence), HeartState.Value);
+            var action = button == 0 ? "大爱心" : "自身释放";
             if ((HeartState.Value & (1 << button)) == 0)
             {
                 LastPress = $"{action}暂不可用";

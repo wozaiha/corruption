@@ -105,6 +105,7 @@ public sealed class Settings : IPluginConfiguration
     public bool CleanInside { get; set; } = true;
     public int AutoClean { get; set; }
     public bool SlappyCumOnClimax { get; set; }
+    public bool SlappyPlainCum { get; set; }
     public bool StartSlappyLinks { get; set; } = true;
     public bool TakePussyCreampies { get; set; } = true;
     public bool TakeAssCreampies { get; set; } = true;
