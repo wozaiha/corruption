@@ -10,6 +10,7 @@ public sealed partial class SceneEngine
     public MoonPhase? DebugMoon { get; set; }
     public string DebugRoll { get; private set; } = "尚无受孕判定";
     private string debugFactors = "";
+    public string DebugRate { get; private set; } = "尚未结算";
     public string DebugXp { get; private set; } = "尚未结算";
     public Queue<string> DebugTimeline { get; } = new();
     private string debugRetry = "无";

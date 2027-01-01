@@ -67,6 +67,21 @@ public class DebugProgressTests
     }
 
     [Fact]
+    public void RateExcludesInitialBonusesAndNormalizesFirstPayment()
+    {
+        var r = new EngineRig();
+        r.Run(10);
+        Assert.Equal("尚未结算", r.Engine.DebugRate);
+        r.Run(1);
+        var first = r.Engine.DebugRate;
+        Assert.StartsWith($"{0.6:0.###} XP/秒", first);
+        Assert.Equal(6, r.Engine.LastRewardXp, 6);
+        r.Run(1);
+        Assert.Equal(0.6, r.Engine.LastRewardXp, 6);
+        Assert.Equal(first, r.Engine.DebugRate);
+    }
+
+    [Fact]
     public void TimelineTracksRewardsAndLossAndRemainsBounded()
     {
         var r = new EngineRig();

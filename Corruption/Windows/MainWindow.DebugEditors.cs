@@ -21,6 +21,9 @@ public sealed partial class MainWindow
         if (debugSession != engine)
         {
             debugSession = engine;
+            debugReadings.Clear();
+            debugPlugins.Clear();
+            debugDump = "";
             editingBirth = null;
             offlineResult = itemResult = simulationResult = familyFather = birthDate = conceptionDate = "";
             debugEditOwner = null;
@@ -35,8 +38,8 @@ public sealed partial class MainWindow
         if (scene.Sandbox)
         {
             if (ImGui.SmallButton("重新读取真实进度")) scene.SwitchSandbox(true);
-            ImGui.SameLine();
-            Theme.MutedText("临时进度 · 停止外发 · 全局设置仍保存");
+            if (ImGui.GetContentRegionAvail().X > 535 * Scale) ImGui.SameLine();
+            ImGui.TextColored(Theme.VioletSoft, "临时进度 · 停止外发 · 全局设置仍保存");
         }
         else ImGui.TextColored(Theme.Warning, "当前使用真实进度，修改会保存");
     }

@@ -24,92 +24,6 @@ public sealed partial class MainWindow
     private int debugMode = 50;
     private int debugVariant;
 
-    private void DrawDebug(SceneEngine engine)
-    {
-        DrawSandbox(engine);
-        DrawDebugFocus();
-        ImGui.Separator();
-        int group = (int)debugGroup;
-        if (Theme.Choice("debugGroup", DebugGroups, ref group)) debugGroup = (DebugGroup)group;
-        ImGui.BeginChild($"##debugSections{debugGroup}", Vector2.Zero);
-        bool? expand = null;
-        if (ImGui.SmallButton("展开本组")) expand = true;
-        ImGui.SameLine();
-        if (ImGui.SmallButton("收起本组")) expand = false;
-
-        bool Open(string title)
-        {
-            ImGuiHelpers.ScaledDummy(3f);
-            var jump = debugJump != null && title.EndsWith("###" + debugJump, StringComparison.Ordinal);
-            if (jump || expand.HasValue) ImGui.SetNextItemOpen(jump || expand == true, ImGuiCond.Always);
-            var open = ImGui.CollapsingHeader(title);
-            if (jump)
-            {
-                ImGui.SetScrollHereY(0);
-                debugJump = null;
-            }
-            return open;
-        }
-
-        switch (debugGroup)
-        {
-            case DebugGroup.Scene:
-                if (Open("Slappy DPS###debugSlappy"))
-                {
-                    scene.DebugSlappyRequested = true;
-                    if (BeginLivePanel("##slappyReadings", 17)) DrawSlappyDps(engine);
-                    ImGui.EndChild();
-                }
-                if (Open("动作检测###debugDetection"))
-                {
-                    scene.DebugSlappyRequested = true;
-                    if (BeginLivePanel("##detectionReadings", 13)) DrawDetectionSpike();
-                    ImGui.EndChild();
-                }
-                if (Open("场景时间线###debugTimeline")) DrawTimeline(engine);
-                if (Open(scene.DebugPartnerActive ? "搭档模拟器 · 运行中###debugSimulator" : "搭档模拟器###debugSimulator"))
-                    DrawSimulator(engine);
-                break;
-            case DebugGroup.Rewards:
-                if (Open("Slappy 事后护理###debugClean")) DrawCleanDiagnostics(engine);
-                if (Open("经验结算明细###debugXp"))
-                {
-                    Theme.MutedText($"当前参与 {(engine.IsSolo ? 1 : engine.GroupSize)} 人 · 旁观 {engine.Status.Watchers} 人");
-                    Theme.MutedWrapped(engine.DebugXp);
-                }
-                break;
-            case DebugGroup.Character:
-                if (Open("角色进度与计时器###debugProgress")) DrawDebugProgress(engine);
-                if (Open("修改已锁定的角色资料###debugProfile")) DrawLockedProfile(engine);
-                if (Open("物品管理###debugItems")) DrawInventory(engine);
-                if (Open("增益管理###debugEffects")) DrawEffects(engine);
-                if (Open("每日与每周目标###debugGoals")) DrawGoalEditor(engine);
-                if (Open("称号管理###debugTitles")) DrawTitleEditor(engine);
-                if (Open("月相模拟###debugMoon")) DrawMoonTest(engine);
-                if (Open("转生模拟###debugPrestige")) DrawPrestigeTest(engine);
-                if (Open("离线衰减模拟###debugOffline")) DrawOfflineTest(engine);
-                break;
-            case DebugGroup.Family:
-                if (Open("怀孕###debugPregnancy")) DrawPregnancyDebug(engine);
-                break;
-            case DebugGroup.Visuals:
-                if (Open(scene.Belly.Preview.HasValue ? "骨骼孕腹（试用） · 预览中###debugBelly" : "骨骼孕腹（试用）###debugBelly"))
-                    DrawBellyDebug();
-                if (Open("目标孕腹与本地预览###debugPeerBelly")) DrawPeerPreview();
-                if (Open("Moodles 特效预览###debugMoodlesVfx")) DrawMoodlePreview(engine);
-                if (Open("候选特效测试 · NEW###debugVfxCandidates")) DrawVfxCandidates(engine);
-                if (Open("分娩音效测试###debugLabourAudio")) DrawLabourAudio();
-                if (Open("状态图标###debugIcons")) DrawStatusIconBrowser(engine);
-                break;
-            case DebugGroup.Plugins:
-                if (Open("插件连接与耗时###debugPlugins")) DrawPluginChecks();
-                if (Open("SimpleHeels 标签 · 自己与目标###debugTags")) DrawDebugTags();
-                if (Open("插件 API 自检###debugApi")) DrawApiSelfTest();
-                break;
-        }
-        ImGui.EndChild();
-    }
-
     // A changing pair count or a long action name must not move the controls in the next section.
     private static bool BeginLivePanel(string id, int lines)
         => ImGui.BeginChild(id, new Vector2(0, ImGui.GetTextLineHeightWithSpacing() * lines),
@@ -235,11 +149,10 @@ public sealed partial class MainWindow
             else if (trace.Message.Length > 0) Theme.MutedWrapped(trace.Message);
         }
         Theme.MutedWrapped("仅保存本机骨骼、补偿和连接状态，不含角色名。文件保存在插件配置目录的 Diagnostics 文件夹，不会上传。");
-        if (BeginLivePanel("##bellyReadings", 24)) DrawBellyReadings(belly, rig);
-        ImGui.EndChild();
+        DrawReadings("belly", 19, r => CollectBellyReadings(r, belly, rig));
     }
 
-    private static void DrawBellyReadings(BellyRenderer belly, BellyRig rig)
+    private static void CollectBellyReadings(DebugReadout r, BellyRenderer belly, BellyRig rig)
     {
         var profile = rig.Fit?.Profile;
         var label = profile switch
@@ -248,58 +161,58 @@ public sealed partial class MainWindow
             BellyProfile.Rue => "Rue", BellyProfile.Eve => "Eve",
             BellyProfile.Generic => "通用自适应", _ => "等待检测"
         };
-        Theme.MutedText($"采用曲线  {label}    腹骨检测  {belly.Outfit.Status}");
+        r.Add($"采用曲线  {label}    腹骨检测  {belly.Outfit.Status}");
         if (rig.Analysis?.LowerCoverage is { Following: > 0 } lower)
-            Theme.MutedText($"YAS 下腹 · {lower.Reason}    跟随 {lower.Following}    遮挡 {lower.Covered}    接缝风险 {lower.Split}");
+            r.Add($"YAS 下腹 · {lower.Reason}    跟随 {lower.Following}    遮挡 {lower.Covered}    接缝风险 {lower.Split}");
         if (profile == BellyProfile.Rue)
         {
             var adj = rig.Adjustment;
-            Theme.MutedText($"原生腹型补偿 {(rig.BypassRue ? "关闭" : "70%")}    当前保留 {adj.Retained:P1}    下腹骨前移 {adj.Lower*1000:0.00} mm");
-            Theme.MutedText("44% 前保持原形，90% 起与无补偿一致。建议在 50%～70% 对照。");
+            r.Add($"原生腹型补偿 {(rig.BypassRue ? "关闭" : "70%")}    当前保留 {adj.Retained:P1}    下腹骨前移 {adj.Lower*1000:0.00} mm");
+            r.Add("44% 前保持原形，90% 起与无补偿一致。建议在 50%～70% 对照。");
         }
         if (belly.Outfit.Coverage is { } fit)
-            Theme.MutedText($"跟随区域 {fit.Following}    衣物不跟随 {fit.Covered}    皮肤接缝风险 {fit.Split}");
-        Theme.MutedText($"{(belly.Preview.HasValue ? "预览" : "跟随存档")} · 曲线进度 {belly.Progress:P0}   {belly.Status}");
-        Theme.MutedText($"SLP 膨起 · {belly.PulseGate}    目标保留 {rig.Keep:P0}");
-        Theme.MutedText($"SLP 采样 · {rig.Pulses.Status}    连续补偿 {rig.Pulses.Consecutive} 帧    累计 {rig.Pulses.Total} 帧");
+            r.Add($"跟随区域 {fit.Following}    衣物不跟随 {fit.Covered}    皮肤接缝风险 {fit.Split}");
+        r.Add($"{(belly.Preview.HasValue ? "预览" : "跟随存档")} · 曲线进度 {belly.Progress:P0}   {belly.Status}");
+        r.Add($"SLP 膨起 · {belly.PulseGate}    目标保留 {rig.Keep:P0}");
+        r.Add($"SLP 采样 · {rig.Pulses.Status}    连续补偿 {rig.Pulses.Consecutive} 帧    累计 {rig.Pulses.Total} 帧");
         if (rig.Pulses.Sample is { Forward: > 0 } detected && rig.Sample is { } frame)
         {
             var net = Vector3.Distance(frame.Applied.Position, frame.Final.Position) * 1000;
-            Theme.MutedText($"腹骨 · 缩放推算前移 {detected.Forward * 1000:0.00} mm    渲染阶段总位移长度 {net:0.00} mm");
+            r.Add($"腹骨 · 缩放推算前移 {detected.Forward * 1000:0.00} mm    渲染阶段总位移长度 {net:0.00} mm");
         }
         if (rig.Fit?.Special == true)
         {
             var fixedScale = rig.Pulses.BellyBaseline;
-            Theme.MutedText(fixedScale == default
+            r.Add(fixedScale == default
                 ? $"腹骨校准 · {rig.Pulses.BellyCalibration}"
                 : $"腹骨已校准 · 固定缩放 XYZ {fixedScale.X:0.000} / {fixedScale.Y:0.000} / {fixedScale.Z:0.000}");
         }
         var basis = rig.Pulses.SpineBaseline;
         if (basis != default)
-            Theme.MutedText($"下脊柱 · 固定缩放 XYZ {basis.X:0.000} / {basis.Y:0.000} / {basis.Z:0.000}");
+            r.Add($"下脊柱 · 固定缩放 XYZ {basis.X:0.000} / {basis.Y:0.000} / {basis.Z:0.000}");
         var pulse = rig.Compensation;
-        Theme.MutedText(rig.ObserveOnly ? "预览对照 · 保留原强度" : pulse == default || !rig.Pending ? "未补偿 · 等待可识别的膨起"
+        r.Add(rig.ObserveOnly ? "预览对照 · 保留原强度" : pulse == default || !rig.Pending ? "未补偿 · 等待可识别的膨起"
             : $"上一帧估算 · {(pulse.Spine ? "下脊柱" : "腹骨")}    缩放增量峰值 {Math.Max(pulse.Gain.X, Math.Max(pulse.Gain.Y, pulse.Gain.Z)):P1}    抵消前移 {pulse.Forward * (1 - rig.Keep) * 1000:0.0} mm");
-        Theme.MutedText($"Hook ×{belly.Hooks}   {belly.Order}");
-        Theme.MutedText($"采用 {rig.Name}（{rig.Count} 根）   应用 {rig.Frames}   恢复 {rig.Recoveries}   跳过 {rig.Skips}");
+        r.Add($"Hook ×{belly.Hooks}   {belly.Order}");
+        r.Add($"采用 {rig.Name}（{rig.Count} 根）   应用 {rig.Frames}   恢复 {rig.Recoveries}   跳过 {rig.Skips}");
         if (rig.Bound)
-            Theme.MutedText($"腹骨 {(rig.HasBulge ? "有" : "无")}    骨盆 {(rig.HasHip ? "有" : "无")}    脊柱 {(rig.HasSpine ? "有" : "无")}");
+            r.Add($"腹骨 {(rig.HasBulge ? "有" : "无")}    骨盆 {(rig.HasHip ? "有" : "无")}    脊柱 {(rig.HasSpine ? "有" : "无")}");
         if (rig.Sample is { } sample)
         {
             var adj = rig.Adjustment;
             var e = adj.Estimate;
-            Theme.MutedText($"基础模型预估上界（mm）  后背 {e.Back:0.00}   腰臀交界 {e.Waist:0.00}   臀部 {e.Seat:0.00}");
+            r.Add($"基础模型预估上界（mm）  后背 {e.Back:0.00}   腰臀交界 {e.Waist:0.00}   臀部 {e.Seat:0.00}");
             if (rig.Fit is { Profile: BellyProfile.Generic, Special: false, Sparse: false })
-                Theme.MutedText("普通骨架 · 满期默认目标为特殊骨架中腹的 80%    后背 / 腰 / 臀上限 7 / 7 / 9 mm");
+                r.Add("普通骨架 · 满期默认目标为特殊骨架中腹的 80%    后背 / 腰 / 臀上限 7 / 7 / 9 mm");
             var limited = rig.Fit is { Profile: BellyProfile.Generic, Special: true, MainWeights: var weights } && weights == default ? "下脊柱" : "整体";
-            Theme.MutedText($"大腿 {e.Leg:0.00}   胸部 {e.Chest:0.00}   {limited}保留 {adj.Limit:P0}   不含 SLP / C+");
-            Theme.MutedText($"{(rig.Fit?.Special == true ? "腹骨" : "骨盆")}前后缩放 +{adj.Main.Gain.Z:P1}   前移 {adj.Main.Offset.Z * 1000:0.00} mm");
-            Theme.MutedText($"下脊柱横向 +{adj.Spine.Gain.X:P1}   前后 +{adj.Spine.Gain.Z:P1}   前移 {adj.Spine.Offset.Z * 1000:0.00} mm");
-            if (rig.Fit?.Sparse == true) Theme.MutedText("模型采样不足，采用保守参数，普通模式不移动骨盆");
+            r.Add($"大腿 {e.Leg:0.00}   胸部 {e.Chest:0.00}   {limited}保留 {adj.Limit:P0}   不含 SLP / C+");
+            r.Add($"{(rig.Fit?.Special == true ? "腹骨" : "骨盆")}前后缩放 +{adj.Main.Gain.Z:P1}   前移 {adj.Main.Offset.Z * 1000:0.00} mm");
+            r.Add($"下脊柱横向 +{adj.Spine.Gain.X:P1}   前后 +{adj.Spine.Gain.Z:P1}   前移 {adj.Spine.Offset.Z * 1000:0.00} mm");
+            if (rig.Fit?.Sparse == true) r.Add("模型采样不足，采用保守参数，普通模式不移动骨盆");
             static string V(Vector3 v) => $"{v.X:0.000} / {v.Y:0.000} / {v.Z:0.000}";
-            Theme.MutedText($"缩放 XYZ   读取 {V(rig.Current.Scale)}   恢复 {rig.Restored} 项");
-            Theme.MutedText($"基础 {V(sample.Original.Scale)}    Corr {V(sample.Applied.Scale)}");
-            Theme.MutedText($"渲染返回 {V(sample.Final.Scale)}    写入位移 {Vector3.Distance(sample.Applied.Position, sample.Original.Position)*1000:0.0} mm");
+            r.Add($"缩放 XYZ   读取 {V(rig.Current.Scale)}   恢复 {rig.Restored} 项");
+            r.Add($"基础 {V(sample.Original.Scale)}    Corr {V(sample.Applied.Scale)}");
+            r.Add($"渲染返回 {V(sample.Final.Scale)}    写入位移 {Vector3.Distance(sample.Applied.Position, sample.Original.Position)*1000:0.0} mm");
         }
     }
 
@@ -310,6 +223,7 @@ public sealed partial class MainWindow
         TourService.Current?.End();
         scene.Belly.Newborn.Preview = null;
 #if DEBUG
+        debugReadings.Clear();
         scene.PreviewPeer = null;
         scene.Belly.EndPreview();
         scene.Belly.Rig.Mode = BellyMode.Auto;
@@ -398,13 +312,15 @@ public sealed partial class MainWindow
         if (ImGui.Button("撤销修改##debugProfile")) debugProfileSource = null;
     }
 
-    private void DrawSlappyDps(SceneEngine engine)
+    private void DrawSlappyDps(SceneEngine engine) => DrawReadings("dps", 14, r => CollectSlappyDps(r, engine));
+
+    private void CollectSlappyDps(DebugReadout r, SceneEngine engine)
     {
         var now = DateTime.UtcNow;
         var links = scene.DebugSlappyLinks;
         var dps = scene.DebugSlappyPartner;
         var counting = engine.CountingSlappyDps;
-        Theme.MutedWrapped("自动联动 · " + scene.IntegrationStatus);
+        r.Add("自动联动 · " + scene.IntegrationStatus);
         var result = !scene.UseSlappy ? scene.IntegrationName : !acts.File.CountSlappyDps ? "DPS 计数关闭"
             : links is null ? "无 DPS 连接"
             : dps is null ? "未匹配搭档"
@@ -412,8 +328,8 @@ public sealed partial class MainWindow
             : engine.IsVerified ? "普通动作计时中"
             : dps is { Partner: null, PositiveSpeed: false } ? "单人速度无效或为零"
             : SceneCheck.Describe(engine.Status.Failure);
-        Theme.Pill(result, counting ? Theme.Good : Theme.Warning);
-        Theme.NextPill(scene.UseSlappy && settings.SlappyCumOnClimax ? "高潮联动开启" : "高潮联动关闭", Theme.VioletSoft);
+        r.Add(result, counting ? Theme.Good : Theme.Warning);
+        r.Add(scene.UseSlappy && settings.SlappyCumOnClimax ? "高潮联动开启" : "高潮联动关闭", Theme.VioletSoft);
         var retryReason = engine.Retrying switch
         {
             SignalLoss.EmptyPairs => "Live.Pairs 为空",
@@ -423,123 +339,133 @@ public sealed partial class MainWindow
         };
         var retry = retryReason is null ? $"最近重试　{engine.LastRetry}"
             : $"重试中　{retryReason}　{engine.TrackedPartner ?? "单人"}　连续 {engine.RetrySamples} 次　剩余 {engine.RetrySecondsLeft(now):0.0} 秒　收益暂停，不补发";
-        Theme.MutedWrapped(retry);
-        Theme.MutedWrapped(scene.DebugSlappyStatus);
-        var ipc = scene.DebugSlappyIpc;
-        Theme.MutedWrapped(ipc.Report);
-        var surface = engine.Coverage is { } skin
-            ? $"体表快照（只读反射）　液滴 {skin.Blobs} ＋ 液丝 {skin.Strands} × 4 ＝ {skin.Score} · {skin.Label}"
-            : "体表快照不可用，回退到 Heart.State";
-        if (ImGui.SmallButton("复制 SLP 诊断"))
-            ImGui.SetClipboardText($"{scene.IntegrationStatus}\n{surface}\n{scene.DebugSlappyStatus}\n{retry}\n{ipc.Report}\n最近连接变化\n{ipc.History}");
-        ImGui.SameLine();
-        if (ImGui.TreeNode("最近连接变化"))
-        {
-            Theme.MutedWrapped(ipc.History);
-            ImGui.TreePop();
-        }
-        DrawSlappyLinks(showMatch: true);
+        r.Add(retry);
+        r.Add(scene.DebugSlappyStatus);
+        CollectSlappyLinks(r, showMatch: true);
         if (dps?.Partner is { } peer)
-            Theme.MutedWrapped($"DPS 匹配　{peer.Player.Key}　" + (dps.Value.Untagged ? "无 Corr 标签" : $"等级 {peer.Tag.Level}"));
-        Theme.MutedWrapped("自动 DPS　" + (!scene.UseSlappy || !settings.StartSlappyLinks ? "关闭" : scene.AutoLinkStatus));
-        if (scene.UseSlappy)
-        {
-            Theme.MutedWrapped($"SLP 射精事件（只读反射）　{scene.DebugShotStatus}");
-            Theme.MutedWrapped($"填充检测　{engine.SlappyFillStatus}");
-            Theme.MutedWrapped($"上次判定　{engine.SlappyEventStatus}");
-            Theme.MutedWrapped(surface);
-            if (ImGui.TreeNode("覆盖成就与接触计时"))
-            {
-                Theme.MutedWrapped($"{scene.DebugSurfaceStatus}　{engine.SurfaceStatus}　60 秒内 {engine.RecentCoats}/3 次");
-                if (engine.Status.Partner is { } partner)
-                    Theme.MutedWrapped($"当前搭档覆盖经验冷却 {engine.SurfaceCooldown(partner.Key, DateTime.UtcNow):0} 秒");
-                if (engine.Coverage is { Regions: { } regions } mapped)
-                {
-                    Theme.MutedWrapped($"面部 {mapped.Face}/15 分　经验档位 {mapped.BonusTier(ModifierBook.For(engine.Save))}/5");
-                    string Mark(SkinRegion part, string label) => (regions.HasFlag(part) ? "✓ " : "· ") + label;
-                    Theme.MutedWrapped(string.Join("　", Mark(SkinRegion.Face, "面部"), Mark(SkinRegion.Torso, "躯干"),
-                        Mark(SkinRegion.LeftArm, "左臂"), Mark(SkinRegion.RightArm, "右臂"),
-                        Mark(SkinRegion.LeftLeg, "左腿"), Mark(SkinRegion.RightLeg, "右腿")));
-                }
-                else Theme.MutedWrapped("无体表快照或未能定位附着区域");
-                Theme.MutedWrapped($"深度门槛 {SlappyDepth.DeepCm:0} cm，缺少读数时按骨骼 80%　{scene.DebugGoalDepth}");
-                ImGui.TreePop();
-            }
-            Theme.MutedWrapped($"体液状态　{engine.SlappyFluidStatus}　经验加成 +{engine.FluidBonus.Factor - 1:0.##%}");
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip("体表覆盖值 1 / 10 / 25 / 50 / 100 分别对应 3% / 6% / 9% / 12% / 15%。体内按 Heart.Fill 各部位余量计算。0～50 单位线性增长，默认前穴 0～12%、后穴 0～10.5%。排出中仍有余量就算填充。缺少有效读数时回退到 Heart.State 的标志值 8。旧版只有标记时固定 +9%。");
-            if (engine.SlappyMarked) Theme.MutedWrapped(FluidDetails(engine.FluidBonus));
-        }
-
-        DrawSlappyContact(engine);
+            r.Add($"DPS 匹配　{peer.Player.Key}　" + (dps.Value.Untagged ? "无 Corr 标签" : $"等级 {peer.Tag.Level}"));
+        r.Add("自动 DPS　" + (!scene.UseSlappy || !settings.StartSlappyLinks ? "关闭" : scene.AutoLinkStatus));
+        CollectSlappyContact(r, engine);
         var act = scene.DebugDetectedAct ?? (acts.IsScanning ? "正在扫描模组" :
             detector.Excluded is not null ? "动作已排除" : "未匹配已勾选的动作");
-        if (counting) Theme.MutedWrapped($"DPS 动作显示　{scene.DpsAnimation ?? "未识别"}");
-        Theme.MutedWrapped($"普通动作　{act}");
-        if (scene.DebugDetectedAct is null && detector.NotServed is { } reason && ImGui.TreeNode("动作匹配详情"))
-        {
-            Theme.MutedWrapped(reason);
-            ImGui.TreePop();
-        }
+        if (counting) r.Add($"DPS 动作显示　{scene.DpsAnimation ?? "未识别"}");
+        r.Add($"普通动作　{act}");
+        if (scene.DebugDetectedAct is null && detector.NotServed is { } reason) r.Add(reason, Theme.Warning);
         if (engine.VerificationSecondsLeft(now) is { } wait)
-            Theme.MutedWrapped($"连续动作验证中，距首次结算 {wait:0.0} 秒");
+            r.Add($"连续动作验证中，距首次结算 {wait:0.0} 秒");
         else if (engine.IsVerified)
-            Theme.MutedWrapped($"最近结算 {engine.LastRewardXp:0.###} XP　上个完整周期 {engine.Status.LastTickXp:0.##} XP　兴奋度 {engine.Save.Arousal:0.###}");
+            r.Add($"最近结算 {engine.LastRewardXp:0.###} XP　上个完整周期 {engine.Status.LastTickXp:0.##} XP　兴奋度 {engine.Save.Arousal:0.###}");
         if (engine.IsSolo || links?.SelfLinked == true)
         {
             var left = (int)engine.SoloSecondsLeft(now);
-            Theme.MutedWrapped($"今日单人额度剩余 {left / 60}:{left % 60:00}（{(engine.IsSolo ? "使用中" : "未使用")}）");
+            r.Add($"今日单人额度剩余 {left / 60}:{left % 60:00}（{(engine.IsSolo ? "使用中" : "未使用")}）");
         }
-        if (!settings.SlappyCumOnClimax) return;
+    }
+
+    private void DrawRawSlappy() => DrawReadings("rawSlappy", 14, CollectRawSlappy);
+
+    private void CollectRawSlappy(DebugReadout r)
+    {
+        var ipc = scene.DebugSlappyIpc;
+        r.Add(scene.IntegrationStatus);
+        r.Add(scene.DebugSlappyStatus);
+        r.Add(ipc.Report, Theme.Text);
+        r.Add("最近连接变化", Theme.VioletSoft);
+        r.Add(ipc.History);
+    }
+
+    private void DrawFluidDebug(SceneEngine engine)
+    {
+        DrawReadings("fluid", 12, r => CollectFluidDebug(r, engine));
+
+        Theme.MutedText("悬停查看加成规则");
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("体表覆盖值 1 / 10 / 25 / 50 / 100 分别对应 3% / 6% / 9% / 12% / 15%。体内按 Heart.Fill 各部位余量计算。0～50 单位线性增长，默认前穴 0～12%、后穴 0～10.5%。排出中仍有余量就算填充。缺少有效读数时回退到 Heart.State 的标志值 8。旧版只有标记时固定 +9%。");
+    }
+
+    private void CollectFluidDebug(DebugReadout r, SceneEngine engine)
+    {
+        if (!scene.UseSlappy) { r.Add("当前未使用 Slappy。"); return; }
+        var surface = engine.Coverage is { } skin
+            ? $"体表快照（只读反射）　液滴 {skin.Blobs} ＋ 液丝 {skin.Strands} × 4 ＝ {skin.Score} · {skin.Label}"
+            : "体表快照不可用，回退到 Heart.State";
+        r.Add($"SLP 射精事件（只读反射）　{scene.DebugShotStatus}");
+        r.Add($"填充检测　{engine.SlappyFillStatus}");
+        r.Add($"上次判定　{engine.SlappyEventStatus}");
+        r.Add(surface);
+        r.Add($"{scene.DebugSurfaceStatus}　{engine.SurfaceStatus}　60 秒内 {engine.RecentCoats}/3 次");
+        if (engine.Status.Partner is { } partner)
+            r.Add($"当前搭档覆盖经验冷却 {engine.SurfaceCooldown(partner.Key, DateTime.UtcNow):0} 秒");
+        if (engine.Coverage is { Regions: { } regions } mapped)
+        {
+            r.Add($"面部 {mapped.Face}/15 分　经验档位 {mapped.BonusTier(ModifierBook.For(engine.Save))}/5");
+            string Mark(SkinRegion part, string label) => (regions.HasFlag(part) ? "✓ " : "· ") + label;
+            r.Add(string.Join("　", Mark(SkinRegion.Face, "面部"), Mark(SkinRegion.Torso, "躯干"),
+                Mark(SkinRegion.LeftArm, "左臂"), Mark(SkinRegion.RightArm, "右臂"),
+                Mark(SkinRegion.LeftLeg, "左腿"), Mark(SkinRegion.RightLeg, "右腿")));
+        }
+        else r.Add("无体表快照或未能定位附着区域");
+        r.Add($"深度门槛 {SlappyDepth.DeepCm:0} cm，缺少读数时按骨骼 80%　{scene.DebugGoalDepth}");
+        r.Add($"体液状态　{engine.SlappyFluidStatus}　经验加成 +{engine.FluidBonus.Factor - 1:0.##%}");
+        if (engine.SlappyMarked) r.Add(FluidDetails(engine.FluidBonus));
+    }
+
+    private void DrawHeartDebug(SceneEngine engine) => DrawReadings("heart", 6, r => CollectHeartDebug(r, engine));
+
+    private void CollectHeartDebug(DebugReadout r, SceneEngine engine)
+    {
+        var now = DateTime.UtcNow;
+        var dps = scene.DebugSlappyPartner;
+        if (!scene.UseSlappy || !settings.SlappyCumOnClimax) r.Add("高潮联动关闭", Theme.Warning);
         var eta = engine.SecondsToFull(now);
         var until = engine.SlappySecondsLeft(now);
         var current = scene.DebugWarmupSent ? "已提交预热"
             : engine.Finish.Phase == FinishPhase.Waiting ? "等待双方就绪及满值预测"
             : dps is null ? "无匹配的 DPS 连接"
             : until is > 0 ? $"距预计结算 {until:0.0} 秒" : "无预热计划";
-        Theme.MutedWrapped($"预计满值 {(eta is null ? "未知" : $"{eta:0.0} 秒")}　预热　{current}");
+        r.Add($"预计满值 {(eta is null ? "未知" : $"{eta:0.0} 秒")}　预热　{current}");
         if (scene.DebugHeartState is { } mask)
-            Theme.MutedWrapped($"Heart.State = {mask}　大爱心 {((mask & 1) != 0 ? "可用" : "不可用")}　自身释放 {((mask & 2) != 0 ? "可用" : "不可用")}");
-        Theme.MutedWrapped($"上次请求　{scene.DebugSlappyPress}");
+            r.Add($"Heart.State = {mask}　大爱心 {((mask & 1) != 0 ? "可用" : "不可用")}　自身释放 {((mask & 2) != 0 ? "可用" : "不可用")}");
+        r.Add($"上次请求　{scene.DebugSlappyPress}");
     }
 
-    private void DrawSlappyLinks(bool showMatch)
+    private void CollectSlappyLinks(DebugReadout r, bool showMatch)
     {
         foreach (var link in scene.DisplayLinks)
             if (link.Target.Opening != null)
-                Theme.MutedWrapped($"SLP 深度（只读反射）　{link.Direction}　" +
+                r.Add($"SLP 深度（只读反射）　{link.Direction}　" +
                     (scene.DepthCm(link) is { } cm ? $"{cm:0.0} cm" : "无唯一读数，尝试骨骼检测"));
         if (scene.DebugSlappyLinks is { } links)
         {
             foreach (var spot in links.SelfSpots)
-                DrawSlappyLink("自己 → 自己", spot);
+                AddSlappyLink(r, "自己 → 自己", spot);
             foreach (var index in links.Partners.Order())
             {
                 if (links.ForPartner(index) is not { } targets) continue;
                 if (showMatch)
                 {
                     var label = scene.DebugSlappyMatches.GetValueOrDefault(index, "未在附近找到该玩家角色");
-                    Theme.MutedWrapped($"#{index}　{label}");
+                    r.Add($"#{index}　{label}");
                 }
                 foreach (var link in targets.Links)
-                    DrawSlappyLink(link.Entering ? $"自己 → #{index}" : $"#{index} → 自己", link.Spot);
+                    AddSlappyLink(r, link.Entering ? $"自己 → #{index}" : $"#{index} → 自己", link.Spot);
             }
         }
     }
 
-    private static void DrawSlappyLink(string direction, int spot)
+    private static void AddSlappyLink(DebugReadout r, string direction, int spot)
     {
         var part = SlappyTarget.PartName(spot);
-        ImGui.TextColored(Theme.PinkSoft, $"Live.Pairs　{direction}　{part}（Spot {spot}）");
+        r.Add($"Live.Pairs　{direction}　{part}（Spot {spot}）", Theme.PinkSoft);
     }
 
-    private void DrawSlappyContact(SceneEngine engine)
+    private void CollectSlappyContact(DebugReadout r, SceneEngine engine)
     {
         if (!engine.IsVerified || engine.IsSolo)
         {
-            Theme.MutedWrapped(engine.IsSolo ? "骨骼检测　单人场景不测深度" : "骨骼检测　等待双人场景验证");
+            r.Add(engine.IsSolo ? "骨骼检测　单人场景不测深度" : "骨骼检测　等待双人场景验证");
             return;
         }
-        Theme.MutedWrapped($"入口定位　{scene.FitStatus}");
+        r.Add($"入口定位　{scene.FitStatus}");
         var targets = scene.DebugContactTargets;
         var filtered = targets is { HasOpening: true };
         var state = scene.Contact;
@@ -547,8 +473,8 @@ public sealed partial class MainWindow
         if (filtered && scene.DebugRawContact is { } raw)
         {
             var matches = targets!.Links.Any(x => x.Matches(raw));
-            Theme.Pill(matches ? "方向和部位一致" : "骨骼与 IPC 不一致", matches ? Theme.Good : Theme.Warning);
-            Theme.MutedWrapped($"骨骼独立检测　{ContactText.Describe(raw, partner)}　深度 {raw.Depth:P0}");
+            r.Add(matches ? "方向和部位一致" : "骨骼与 IPC 不一致", matches ? Theme.Good : Theme.Warning);
+            r.Add($"骨骼独立检测　{ContactText.Describe(raw, partner)}　深度 {raw.Depth:P0}");
         }
         var reading = state.Contact is { } hit
             ? $"{ContactText.Describe(hit, partner)}　深度 {hit.Depth:P0}　{state.Strokes:0.#} 次/分钟"
@@ -556,7 +482,7 @@ public sealed partial class MainWindow
         var source = state.Contact?.BorrowedFrom is { } other ? $"SLP 纠正部位，借用{Zh.Part(other)}骨骼估算"
             : state.Contact?.Estimated == true ? "SLP 指定部位，骨盆或备用骨骼估算"
             : filtered ? "SLP 指定部位" : "骨骼";
-        Theme.MutedWrapped($"采用结果（{source}）　{reading}");
+        r.Add($"采用结果（{source}）　{reading}");
     }
 
     // ── 插件 API 自检 ────────────────────────────────────────────────
@@ -710,43 +636,48 @@ public sealed partial class MainWindow
     /// What the in-game spike needs: raw pose state, and what Penumbra serves for the current pose.
     private void DrawDetectionSpike()
     {
-        var me = Plugin.ObjectTable.LocalPlayer;
-        var pose = PoseReader.Read(me);
-        var race = PoseReader.RaceCode(me);
-        Theme.MutedText($"自己：{PoseReader.Describe(me)}；姿势 {pose?.ToString() ?? "无"}；种族 {race ?? "?"}; {DescribeRace(me)}");
-        var target = Plugin.TargetManager.Target as IPlayerCharacter;
-        Theme.MutedText($"目标：{(target is null ? "无" : $"{PoseReader.Describe(target)}；姿势 {PoseReader.Read(target)?.ToString() ?? "无"}; {DescribeRace(target)}")}");
-        var foundTarget = false;
-        foreach (var view in scene.Nearby)
+        DrawReadings("detection", 13, r =>
         {
-            var selected = target is not null && view.Player.Matches(target.Name.TextValue, target.HomeWorld.Value.Name.ExtractText());
-            var partner = scene.Engine?.Status.Partner?.Key == view.Player.Key;
-            if (!selected && !partner) continue;
-            foundTarget |= selected;
-            var observed = view.AnimLocked ? "AnimLock" : view.Pose?.ToString() ?? "无";
-            var result = !partner ? "未选为双人搭档"
-                : scene.Engine!.CountingSlappyDps ? "DPS 独立判定"
-                : scene.Engine.Status.SkippedPartnerPose ? "AnimLock，已跳过姿势校验"
-                : view.Tag.Paused ? "对方已暂停"
-                : view.Tag.Pose is null ? "未上报有效动作"
-                : SceneCheck.Describe(scene.Engine.Status.Failure);
-            Theme.MutedWrapped($"{(partner ? "搭档" : "目标")} {view.Player.Name}　上报 {view.Tag.Pose?.ToString() ?? "无"}　本机 {observed}　{result}");
-        }
-        if (target is not null && !foundTarget) Theme.MutedText("目标未进入附近搭档列表，无法核对动作上报。");
-        if (scene.DebugSlappyLinks is null) Theme.MutedWrapped($"Slappy　{scene.DebugSlappyStatus}");
-        else DrawSlappyLinks(showMatch: false);
-        if (scene.Engine is { } engine) DrawSlappyContact(engine);
-        if (scene.Contact.Contact is not null)
-            Theme.MutedText($"骨骼速度 {scene.Contact.Speed:0.00}　检测耗时 {scene.ContactCost:0.000} 毫秒/次");
-        Theme.MutedText($"同步信号：{scene.DebugOwnSignal?.Format() ?? "无"}；倒计时状态 {(scene.Engine?.Finish.Phase switch { FinishPhase.Asking => "已邀请", FinishPhase.Asked => "收到邀请", FinishPhase.Counting => "倒计时中", FinishPhase.Waiting => "等待就绪", _ => "空闲" })}");
-        Theme.MutedText($"落点标签：{scene.DebugOwnLanding?.Format() ?? "无"}；选择器 {(scene.Engine?.Picker is { } pick ? $"已打开，{pick.Spots.Count} 个落点" : "已关闭")}");
-        var nonLooping = acts.Candidates.Count(c => c.Pose is null);
-        Theme.MutedWrapped($"名牌：{plateRenderer.Diagnostics}");
-        Theme.MutedText($"候选动作：{acts.Candidates.Count}，其中 {nonLooping} 个非循环。手动勾选：{acts.File.Mods.Count}，自动计入文件夹：{acts.File.AutoFolders.Count}。");
-
-        if (ImGui.Button("分析当前姿势") && pose is { } current)
+            var me = Plugin.ObjectTable.LocalPlayer;
+            var pose = PoseReader.Read(me);
+            var race = PoseReader.RaceCode(me);
+            r.Add($"自己：{PoseReader.Describe(me)}；姿势 {pose?.ToString() ?? "无"}；种族 {race ?? "?"}; {DescribeRace(me)}");
+            var target = Plugin.TargetManager.Target as IPlayerCharacter;
+            r.Add($"目标：{(target is null ? "无" : $"{PoseReader.Describe(target)}；姿势 {PoseReader.Read(target)?.ToString() ?? "无"}; {DescribeRace(target)}")}");
+            var foundTarget = false;
+            foreach (var view in scene.Nearby)
+            {
+                var selected = target is not null && view.Player.Matches(target.Name.TextValue, target.HomeWorld.Value.Name.ExtractText());
+                var partner = scene.Engine?.Status.Partner?.Key == view.Player.Key;
+                if (!selected && !partner) continue;
+                foundTarget |= selected;
+                var observed = view.AnimLocked ? "AnimLock" : view.Pose?.ToString() ?? "无";
+                var result = !partner ? "未选为双人搭档"
+                    : scene.Engine!.CountingSlappyDps ? "DPS 独立判定"
+                    : scene.Engine.Status.SkippedPartnerPose ? "AnimLock，已跳过姿势校验"
+                    : view.Tag.Paused ? "对方已暂停"
+                    : view.Tag.Pose is null ? "未上报有效动作"
+                    : SceneCheck.Describe(scene.Engine.Status.Failure);
+                r.Add($"{(partner ? "搭档" : "目标")} {view.Player.Name}　上报 {view.Tag.Pose?.ToString() ?? "无"}　本机 {observed}　{result}");
+            }
+            if (target is not null && !foundTarget) r.Add("目标未进入附近搭档列表，无法核对动作上报。");
+            if (scene.DebugSlappyLinks is null) r.Add($"Slappy　{scene.DebugSlappyStatus}");
+            else CollectSlappyLinks(r, showMatch: false);
+            if (scene.Engine is { } engine) CollectSlappyContact(r, engine);
+            if (scene.Contact.Contact is not null)
+                r.Add($"骨骼速度 {scene.Contact.Speed:0.00}　检测耗时 {scene.ContactCost:0.000} 毫秒/次");
+            r.Add($"同步信号：{scene.DebugOwnSignal?.Format() ?? "无"}；倒计时状态 {(scene.Engine?.Finish.Phase switch { FinishPhase.Asking => "已邀请", FinishPhase.Asked => "收到邀请", FinishPhase.Counting => "倒计时中", FinishPhase.Waiting => "等待就绪", _ => "空闲" })}");
+            r.Add($"落点标签：{scene.DebugOwnLanding?.Format() ?? "无"}；选择器 {(scene.Engine?.Picker is { } pick ? $"已打开，{pick.Spots.Count} 个落点" : "已关闭")}");
+            var nonLooping = acts.Candidates.Count(c => c.Pose is null);
+            r.Add($"名牌：{plateRenderer.Diagnostics}");
+            r.Add($"候选动作：{acts.Candidates.Count}，其中 {nonLooping} 个非循环。手动勾选：{acts.File.Mods.Count}，自动计入文件夹：{acts.File.AutoFolders.Count}。");
+        });
+        if (ImGui.Button("分析当前姿势"))
         {
-            debugDump = string.Join("\n", detector.Explain(current, race).DefaultIfEmpty("当前姿势没有候选动作。"));
+            var me = Plugin.ObjectTable.LocalPlayer;
+            debugDump = PoseReader.Read(me) is { } current
+                ? string.Join("\n", detector.Explain(current, PoseReader.RaceCode(me)).DefaultIfEmpty("当前姿势没有候选动作。"))
+                : "当前无法读取姿势。";
             Plugin.Log.Information($"Corruption 检测详情：\n{debugDump}");
         }
         ImGui.SameLine();
@@ -755,11 +686,12 @@ public sealed partial class MainWindow
             foreach (var candidate in acts.Candidates.Where(c => c.Pose is null))
                 Plugin.Log.Information($"非循环：{candidate.ModName} / {candidate.Group} / {candidate.Option}: {candidate.Trigger}");
         }
-        if (debugDump.Length > 0)
+        if (debugDump.Length > 0 && ImGui.TreeNode("候选动作详情"))
         {
             ImGui.BeginChild("##dump", new Vector2(0, 120 * Scale), true, ImGuiWindowFlags.HorizontalScrollbar);
             ImGui.TextUnformatted(debugDump);
             ImGui.EndChild();
+            ImGui.TreePop();
         }
     }
 

@@ -13,6 +13,7 @@ public sealed class Settings : IPluginConfiguration
     public int Version { get; set; } = CurrentVersion;
 
 #if DEBUG
+    public System.Collections.Generic.HashSet<string> DebugIssues { get; set; } = [];
     public System.Collections.Generic.HashSet<string> DebugChecks { get; set; } = [];
 #endif
 

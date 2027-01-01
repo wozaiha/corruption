@@ -1,6 +1,8 @@
 #if DEBUG
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Numerics;
 using System.Linq;
 using System.Text;
 using Corruption.Core;
@@ -17,19 +19,22 @@ public sealed partial class MainWindow
     private int peerProgress = 100;
     private BellyTuning peerTuning = BellyTuning.Default;
 
-    private static void DrawTimeline(SceneEngine engine)
+    private void DrawTimeline(SceneEngine engine)
     {
-        if (ImGui.SmallButton("清空时间线")) engine.DebugTimeline.Clear();
-        ImGui.SameLine();
-        if (ImGui.SmallButton("复制时间线")) ImGui.SetClipboardText(string.Join("\n", engine.DebugTimeline));
+        if (ImGui.SmallButton("清空时间线"))
+        {
+            engine.DebugTimeline.Clear();
+            debugReadings.Remove("timeline");
+        }
         ImGui.SameLine();
         Theme.MutedText("最近 180 条 · 最新在前");
-        if (BeginLivePanel("##events", 10))
-            foreach (var entry in engine.DebugTimeline.Reverse()) ImGui.TextUnformatted(entry);
-        ImGui.EndChild();
+        DrawReadings("timeline", 10, r =>
+        {
+            foreach (var entry in engine.DebugTimeline.Reverse()) r.Add(entry, Theme.Text);
+        });
     }
 
-    private void DrawDebugTags()
+    private void DrawDebugTags() => DrawReadings("tags", 12, r =>
     {
         var pc = Plugin.TargetManager.Target as IPlayerCharacter;
         var now = DateTime.UtcNow;
@@ -40,13 +45,13 @@ public sealed partial class MainWindow
             tagSnapshot = $"自己 · {now.ToLocalTime():HH:mm:ss}\n{heels.DebugTags(0)}" +
                 (pc == null ? "未选中玩家" : $"目标 #{pc.ObjectIndex} · {pc.Name.TextValue}\n{heels.DebugTags(pc.ObjectIndex)}");
         }
-        if (ImGui.SmallButton("复制标签")) ImGui.SetClipboardText(tagSnapshot);
-        if (scene.Sandbox) { ImGui.SameLine(); Theme.MutedText("沙盒不发布自身标签"); }
-        if (BeginLivePanel("##rawTags", 12)) ImGui.TextUnformatted(tagSnapshot);
-        ImGui.EndChild();
-    }
+        if (scene.Sandbox) r.Add("沙盒不发布自身标签", Theme.VioletSoft);
+        r.Add(tagSnapshot);
+    });
 
-    private void DrawPluginChecks()
+    private readonly List<(string Name, string Status, Vector4 Color)> debugPlugins = [];
+
+    private void RefreshPluginChecks()
     {
         scene.DebugSlappyRequested = true;
         var now = DateTime.UtcNow;
@@ -55,6 +60,7 @@ public sealed partial class MainWindow
             nextPluginRead = now.AddSeconds(2);
             var pi = Plugin.PluginInterface;
             var installed = pi.InstalledPlugins.ToArray();
+            debugPlugins.Clear();
             var report = new StringBuilder();
             Check("Penumbra", () => penumbra.TryGetModDirectory() != null);
             Check("SimpleHeels", () => pi.GetIpcSubscriber<(int, int)>("SimpleHeels.ApiVersion").InvokeFunc().Item1 == 2);
@@ -73,13 +79,17 @@ public sealed partial class MainWindow
                 try { ok = probe(); }
                 catch (Exception ex) { ok = false; detail = ex.Message; }
                 var ms = cost ?? Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                debugPlugins.Add((name, ok ? "可用" : plugin == null ? "未加载" : "接口不可用", ok ? Theme.Good : plugin == null ? Theme.Muted : Theme.Danger));
                 report.AppendLine($"{name} {plugin?.Version?.ToString() ?? "未知版本"} · {(ok ? "可用" : "不可用")} · {ms:0.000} ms  {detail}");
             }
         }
-        if (ImGui.SmallButton("复制插件诊断")) ImGui.SetClipboardText(pluginSnapshot);
-        if (BeginLivePanel("##plugins", 8)) ImGui.TextUnformatted(pluginSnapshot);
-        ImGui.EndChild();
     }
+
+    private void DrawPluginChecks() => DrawReadings("plugins", 9, r =>
+    {
+        RefreshPluginChecks();
+        r.Add(pluginSnapshot);
+    });
 
     private void DrawPeerPreview()
     {

@@ -911,6 +911,10 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
 
         var refractory = Arousal.InRefractory(save, now);
         var gain = SecondGain(now, seenWatchers, refractory, title, bondLevel, partner is null) * ticker.RewardSeconds;
+#if DEBUG
+        var rate = save.Level >= balance.LevelCap ? 0 : LastRewardXp * (save.Setup?.XpMultiplier ?? 1) / ticker.RewardSeconds;
+        DebugRate = $"{rate:0.###} XP/秒 · 兴奋 +{gain / ticker.RewardSeconds:0.###}/秒 · ×{lastFactors.Total:0.###}";
+#endif
         save.Arousal = Math.Min(100, Math.Round(save.Arousal + gain, 10));
         save.ArousalAnchorUtc = now;
         dirty = true;
