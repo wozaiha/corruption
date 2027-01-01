@@ -16,6 +16,8 @@ public sealed partial class MainWindow
 
     private static readonly FocusCheck[] CurrentChecks =
     [
+        new("孕腹预览与 Customize+", DebugGroup.Bones, "debugBelly",
+            "在设置 → 怀孕预览足月效果，切页检查恢复。选用专用预设，真实进度下核对分孕期切换以及手动开启的预设不被关闭。"),
         new("角色偏好与互动邀请", DebugGroup.Scene, "debugSimulator",
             "设置身份、偏好和两个状态标签，检查名牌。通过模拟搭档测试邀请、回应、屏蔽及权限，沙盒内不外发。"),
         new("传送后恢复 Moodles", DebugGroup.Plugins, "debugPlugins",

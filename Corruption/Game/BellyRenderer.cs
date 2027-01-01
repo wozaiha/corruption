@@ -93,6 +93,7 @@ internal sealed class BellyRenderer : IDisposable
     }
 #endif
 
+    internal bool SettingsPreview;
     internal void Update(SceneEngine? engine, Settings settings, bool hidden, bool pregnancyApplied)
     {
 #if DEBUG
@@ -103,7 +104,7 @@ internal sealed class BellyRenderer : IDisposable
         var nowUtc = DateTime.UtcNow;
         var visual = engine == null ? null : PregnancyVisualPlan.Wanted(engine.Save, nowUtc,
             settings.RemoveVisualWhilePaused, settings.TierVisualsEnabled);
-        if (visual?.Kind != VisualKind.BoneBelly && !rig.Pending && active == null && Peers.Count == 0 && !Poses.Active && !Newborn.NeedsUpdate
+        if (!SettingsPreview && visual?.Kind != VisualKind.BoneBelly && !rig.Pending && active == null && Peers.Count == 0 && !Poses.Active && !Newborn.NeedsUpdate
 #if DEBUG
             && Preview == null
 #endif
@@ -132,7 +133,7 @@ internal sealed class BellyRenderer : IDisposable
         else if (hidden || Plugin.ClientState.IsGPosing || Plugin.PluginInterface.UiBuilder.CutsceneActive)
             Status = "清屏、拍照或过场暂停";
         else if (engine.IsExcluded || PoseReader.ExclusionOf(me) != Exclusion.None) Status = "角色不可用";
-        else if (pregnancyApplied || visual is { Kind: not VisualKind.BoneBelly })
+        else if (pregnancyApplied || engine.Save.Pregnancy.AppliedBellyProfile != null || visual is { Kind: not VisualKind.BoneBelly })
             Status = "孕期外观优先，骨骼孕腹已暂停";
 #if DEBUG
         else if (Preview is { } preview)
@@ -142,6 +143,7 @@ internal sealed class BellyRenderer : IDisposable
             if (progress == 0) Status = "预览进度为零";
         }
 #endif
+        else if (SettingsPreview) progress = BellyTag.GrowthProgress(1, false);
         else if (visual?.Kind != VisualKind.BoneBelly) Status = "未选择骨骼孕腹或尚未确认怀孕";
         else progress = BellyTag.GrowthProgress(engine.Save.Pregnancy, nowUtc);
         Peers.Update(settings.ShowPeerBellies && me != null && engine != null && !engine.IsExcluded &&

@@ -1,6 +1,6 @@
 namespace Corruption.Core;
 
-public enum VisualKind { Glamourer, Penumbra, BoneBelly }
+public enum VisualKind { Glamourer, Penumbra, BoneBelly, CustomizePlus }
 
 /// A look chosen for a tier or a pregnancy: a Glamourer design, or a Penumbra mod with one option per group. A slot
 /// can hold several at once, one design and any number of mods: the first is this one and the rest are in More.
@@ -42,7 +42,7 @@ public static class VisualSet
     /// Every part of a slot's choice, the design first. Empty for none.
     public static IReadOnlyList<TierVisual> Parts(TierVisual? first)
     {
-        if (first is null || first.Kind == VisualKind.BoneBelly) return [];
+        if (first is null || first.Kind is VisualKind.BoneBelly or VisualKind.CustomizePlus) return [];
         var all = new List<TierVisual> { first };
         all.AddRange(first.More);
         return [.. all.Where(p => p.Kind == VisualKind.Glamourer).Take(1), .. all.Where(p => p.Kind == VisualKind.Penumbra).DistinctBy(p => p.ModDirectory, StringComparer.Ordinal)];
@@ -133,6 +133,8 @@ public static class PregnancyVisualPlan
         if (stage is not (PregnancyStage.First or PregnancyStage.Second or PregnancyStage.Third)) return null;
         var visuals = save.Pregnancy.Visuals;
         if (trimestersOn && visuals.TryGetValue(Keys[(int)stage - 1], out var trimester)) return trimester;
-        return visuals.TryGetValue(BellyKey, out var belly) ? belly : null;
+        if (!visuals.TryGetValue(BellyKey, out var belly)) return null;
+        if (belly.Kind != VisualKind.CustomizePlus) return belly;
+        return save.Pregnancy.BellyProfiles.GetValueOrDefault(Keys[(int)stage - 1]);
     }
 }

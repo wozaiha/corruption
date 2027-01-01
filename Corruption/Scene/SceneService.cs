@@ -87,6 +87,7 @@ public sealed partial class SceneService : IDisposable, IEngineHost
             if (currentEngine == value) return;
             ResetCleaning();
             FinishMilkGrab();
+            Belly.SettingsPreview = false;
             Belly.Poses.Reset();
             Belly.Newborn.Reset();
             nextPoseCheck = 0;
@@ -410,7 +411,7 @@ public sealed partial class SceneService : IDisposable, IEngineHost
 
     private void UpdateBellyTag(SceneEngine? engine, DateTime now)
     {
-        BellyTag? wanted = engine != null && settings.ShareBoneBelly && !bridges.Visuals.PregnancyApplied &&
+        BellyTag? wanted = engine != null && engine.Save.Pregnancy.AppliedBellyProfile == null && settings.ShareBoneBelly && !bridges.Visuals.PregnancyApplied &&
             PregnancyVisualPlan.UsesBones(engine.Save, now, settings.RemoveVisualWhilePaused, settings.TierVisualsEnabled) &&
             engine.Save.Setup != null && !engine.Save.Hidden && !engine.Save.Paused && !engine.IsExcluded
             ? BellyTag.From(engine.Save.Pregnancy, now, settings.BoneBellyTuning) : null;

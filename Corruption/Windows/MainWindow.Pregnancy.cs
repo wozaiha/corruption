@@ -2,6 +2,8 @@ using System;
 using System.Numerics;
 using Corruption.Core;
 using Corruption.Scene;
+using Corruption.Bridges;
+using System.Collections.Generic;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility;
@@ -18,7 +20,9 @@ public sealed partial class MainWindow
     private bool draftBreed;
     private int draftCycleDay = PregnancyBook.DefaultStartDay;
     private bool confirmingPregnancyOff;
-    private static readonly string[] BellyKinds = ["无", "Glamourer 设计", "Penumbra 模组", "骨骼（试用）"];
+    private static readonly string[] BellyKinds = ["无", "Glamourer 设计", "Penumbra 模组", "骨骼（试用）", "Customize+"];
+    private bool bellyControlsDrawn;
+    private List<CustomizeProfile>? customizeProfiles;
     private PregnancyState? editingBelly;
     private int bellyKind;
     private string bellyFilter = "";
@@ -466,6 +470,7 @@ public sealed partial class MainWindow
         if (editingBelly != p)
         {
             editingBelly = p;
+            customizeProfiles = null;
             bellyKind = choice == null ? 0 : (int)choice.Kind + 1;
             bellyFilter = "";
         }
@@ -474,6 +479,7 @@ public sealed partial class MainWindow
         Theme.MutedWrapped(choice switch
         {
             null => "无",
+            { Kind: VisualKind.CustomizePlus } => "Customize+ 分孕期预设",
             { Kind: VisualKind.BoneBelly } => "骨骼孕腹（试用）",
             _ => VisualSet.Describe(choice),
         });
@@ -484,14 +490,48 @@ public sealed partial class MainWindow
             bellyFilter = "";
             if (bellyKind == 3 && choice?.Kind != VisualKind.BoneBelly)
                 SetVisual(slot, PregnancyVisualPlan.Bone());
+            else if (bellyKind == 4 && choice?.Kind != VisualKind.CustomizePlus)
+                SetVisual(slot, new TierVisual { Kind = VisualKind.CustomizePlus, Name = "Customize+" });
             else if (bellyKind == 0 && choice != null) SetVisual(slot, null);
         }
+        if (bridges.ProfileProblem is { } problem) ImGui.TextColored(Theme.Warning, problem);
         if (bellyKind is 1 or 2 && (choice == null || bellyKind != (int)choice.Kind + 1))
             Theme.MutedWrapped("可组合一个设计和多个模组。选择骨骼孕腹会替换整组外观。");
         if (bellyKind == 1) DrawDesignPicker(slot, ref bellyFilter);
         else if (bellyKind == 2) DrawModPicker(slot, ref bellyFilter);
+        else if (bellyKind == 4)
+        {
+            Theme.NewBadge(false);
+            Theme.MutedWrapped("每个孕期可选择一个 Customize+ 预设。未选的孕期不自动启用预设。手动开启的预设不会由 Corr 关闭。");
+            if (bridges.Customize.Problem is { } missing) Theme.MutedWrapped(missing);
+            else
+            {
+                if (ImGui.SmallButton("刷新预设") || customizeProfiles == null) customizeProfiles = bridges.Customize.Profiles() ?? [];
+                if (customizeProfiles.Count == 0) Theme.MutedText("没有可用预设。");
+            }
+            for (int i = 0; i < PregnancyVisualPlan.Keys.Count; i++)
+            {
+                var key = PregnancyVisualPlan.Keys[i];
+                p.BellyProfiles.TryGetValue(key, out var saved);
+                ImGui.SetNextItemWidth(240 * Scale);
+                if (!ImGui.BeginCombo(TrimesterNames[i + 1], saved?.Name ?? "无")) continue;
+                if (ImGui.Selectable("无", saved == null) && p.BellyProfiles.Remove(key)) scene.SaveProgress();
+                foreach (var profile in customizeProfiles ?? [])
+                {
+                    if (!ImGui.Selectable($"{profile.Name}##{profile.Id}", saved?.DesignId == profile.Id)) continue;
+                    p.BellyProfiles[key] = new TierVisual { Kind = VisualKind.CustomizePlus, DesignId = profile.Id, Name = profile.Name };
+                    scene.SaveProgress();
+                }
+                ImGui.EndCombo();
+            }
+        }
         else if (bellyKind == 3)
         {
+            bellyControlsDrawn = true;
+            if (ImGui.SmallButton(scene.Belly.SettingsPreview ? "结束孕腹预览" : "预览足月孕腹"))
+                scene.Belly.SettingsPreview = !scene.Belly.SettingsPreview;
+            Theme.NewBadge();
+            if (scene.Belly.SettingsPreview) Theme.MutedWrapped($"仅本地预览 · {scene.Belly.Status} · 离开本页自动结束。");
             Theme.MutedWrapped("默认仅自己可见，随孕期增长，拍照模式暂停。");
             ImGui.PushID("bellySettings");
             var share = settings.ShareBoneBelly;

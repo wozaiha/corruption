@@ -221,6 +221,7 @@ public sealed partial class MainWindow
     {
         HelpLinks.DropRequest();
         TourService.Current?.End();
+        scene.Belly.SettingsPreview = false;
         scene.Belly.Newborn.Preview = null;
 #if DEBUG
         debugReadings.Clear();

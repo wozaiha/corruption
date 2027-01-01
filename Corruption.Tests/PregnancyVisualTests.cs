@@ -83,6 +83,21 @@ public class PregnancyVisualTests
     }
 
     [Fact]
+    public void CustomizeIsExclusiveAndOnlyAppliesInItsConfiguredTrimester()
+    {
+        var save = Pregnant();
+        var p = save.Pregnancy;
+        var preset = new TierVisual { Kind = VisualKind.CustomizePlus, DesignId = Guid.NewGuid() };
+        p.BellyProfiles["Second"] = preset;
+        p.Visuals["Belly"] = new TierVisual { Kind = VisualKind.CustomizePlus };
+        Assert.Null(PregnancyVisualPlan.Wanted(save, T0, false, false));
+        Assert.Same(preset, PregnancyVisualPlan.Wanted(save, T0.AddDays(7), false, false));
+        Assert.Equal(VisualKind.Penumbra, PregnancyVisualPlan.Wanted(save, T0.AddDays(7), false, true)!.Kind);
+        p.Visuals["Belly"] = PregnancyVisualPlan.Bone();
+        Assert.True(PregnancyVisualPlan.UsesBones(save, T0.AddDays(7), false, false));
+    }
+
+    [Fact]
     public void FollowsTheTrimesterAlongsideTheTier()
     {
         var save = Pregnant();

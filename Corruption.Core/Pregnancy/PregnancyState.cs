@@ -149,5 +149,8 @@ public sealed class PregnancyState
     public Dictionary<string, int> ToldChildren { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// The chosen look per trimester, keyed First, Second and Third.
+    public Dictionary<string, TierVisual> BellyProfiles { get; set; } = [];
+    public Guid? AppliedBellyProfile { get; set; }
+
     public Dictionary<string, TierVisual> Visuals { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }

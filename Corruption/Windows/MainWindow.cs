@@ -117,6 +117,8 @@ public sealed partial class MainWindow : Window
             HelpLinks.Draw();
         }
         helpDrawn = false;
+        if (!bellyControlsDrawn) scene.Belly.SettingsPreview = false;
+        bellyControlsDrawn = false;
         if (!newbornControlsDrawn) scene.Belly.Newborn.Preview = null;
         newbornControlsDrawn = false;
     }

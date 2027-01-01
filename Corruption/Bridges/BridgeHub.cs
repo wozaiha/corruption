@@ -22,6 +22,48 @@ public sealed class BridgeHub : IDisposable
     public GlamourerIpc Glamourer { get; }
     public TierVisualService Visuals { get; }
     public IntifaceService Toys { get; } = new();
+    public CustomizePlusIpc Customize { get; } = new();
+    public string? ProfileProblem { get; private set; }
+    private SceneEngine? profileOwner;
+    private DateTime nextProfileCheck;
+    private Guid? previousProfile;
+
+    // Only undo profiles switched on here. A failed list read cannot establish that a profile was deleted.
+    private void UpdateProfile(SceneEngine engine, Guid? wanted, DateTime now)
+    {
+        var p = engine.Save.Pregnancy;
+        if (wanted == null && p.AppliedBellyProfile == null)
+        {
+            ProfileProblem = null;
+            previousProfile = null;
+            return;
+        }
+        if (wanted == previousProfile && now < nextProfileCheck) return;
+        previousProfile = wanted;
+        nextProfileCheck = now.AddSeconds(5);
+        profileOwner = engine;
+        ProfileProblem = Customize.Problem;
+        if (ProfileProblem != null) return;
+        if (Customize.Profiles() is not { } profiles) { ProfileProblem = "无法读取 Customize+ 预设。"; return; }
+        if (p.AppliedBellyProfile is { } old && old != wanted)
+        {
+            if (profiles.Any(x => x.Id == old && x.Enabled) && !Customize.Disable(old))
+            {
+                ProfileProblem = "未能停用上个孕期预设，暂停切换。";
+                return;
+            }
+            p.AppliedBellyProfile = null;
+            engine.Flush();
+        }
+        if (wanted is not { } id) return;
+        var selected = profiles.FirstOrDefault(x => x.Id == id);
+        if (selected.Name == null) { ProfileProblem = "找不到所选预设，请重新选择。"; return; }
+        if (selected.Enabled) return;
+        if (!Customize.Enable(id)) { ProfileProblem = "无法启用所选预设。"; return; }
+        p.AppliedBellyProfile = id;
+        engine.Flush();
+    }
+
     public MoodlesService Moodles { get; } = new();
 
     public BridgeHub(Settings settings, PenumbraIpc penumbra)
@@ -99,10 +141,14 @@ public sealed class BridgeHub : IDisposable
             return;
         }
         var save = engine.Save;
+        var visual = PregnancyVisualPlan.Wanted(save, now, settings.RemoveVisualWhilePaused, settings.TierVisualsEnabled);
+        var profile = visual?.Kind == VisualKind.CustomizePlus;
+        var wanted = profile && !bonePending && !Visuals.PregnancyApplied ? visual!.DesignId : (Guid?)null;
+        UpdateProfile(engine, wanted, now);
         Visuals.Update(now,
             settings.TierVisualsEnabled ? TierVisualPlan.Wanted(save, settings.RemoveVisualWhilePaused) : null,
             // Wait for the renderer to restore the previous pose before a design or mod redraws it.
-            bonePending ? null : PregnancyVisualPlan.Wanted(save, now, settings.RemoveVisualWhilePaused, settings.TierVisualsEnabled));
+            bonePending || profile || save.Pregnancy.AppliedBellyProfile != null ? null : visual);
 
         if (!settings.MoodlesEnabled || save.Hidden || save.Setup is null)
         {
@@ -164,6 +210,11 @@ public sealed class BridgeHub : IDisposable
     public void EndSession()
     {
         StopToysNow();
+        nextProfileCheck = default;
+        if (profileOwner != null) UpdateProfile(profileOwner, null, DateTime.UtcNow);
+        profileOwner = null;
+        previousProfile = null;
+        nextProfileCheck = default;
         Moodles.EndSession();
         Visuals.RemoveApplied();
     }
