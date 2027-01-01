@@ -16,6 +16,10 @@ public sealed partial class MainWindow
 
     private static readonly FocusCheck[] CurrentChecks =
     [
+        new("传送后恢复 Moodles", DebugGroup.Plugins, "debugPlugins",
+            "开启 Moodles 联动并添加自己的状态，跨区后核对缺失状态恢复。手动删单项、切换角色和关闭联动时不应恢复。"),
+        new("五人羁绊", DebugGroup.Character, "debugProgress",
+            "验证羁绊与申请合计可达 5 人，第 6 人被拒绝。新客户端可读取五人标签，旧版仅可读取三人以内。"),
         new("调试导航与快照", DebugGroup.Overview, "debugOverview",
             "切换宽窄窗口，搜索并定位到 Slappy 或家庭分栏。暂停读数并复制，核对场景仍在计时，恢复后数据更新。切换沙盒不应保留旧快照。"),
         new("实时收益与首次补发", DebugGroup.Rewards, "debugXp",

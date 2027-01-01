@@ -13,7 +13,7 @@ using MoodleTuple = (int Version, System.Guid Id, int IconId, string Title, stri
 namespace Corruption.Bridges;
 
 /// Corruption's statuses on the local player through Moodles, applied from data so nothing is added to the player's
-/// Moodles library. Only statuses with Corruption's fixed IDs are ever touched. Framework thread.
+/// Moodles library. Restore missing third-party statuses only after a zone change. Framework thread.
 public sealed class MoodlesService
 {
     /// Moodles' status tuple version this matches, as in Oathbound.
@@ -56,14 +56,57 @@ public sealed class MoodlesService
     private static MoodleReceipt Receipt(MoodleTuple entry)
         => new(entry.IconId, entry.Title, entry.Description, entry.CustomVfxPath, entry.ExpireTicks, entry.Type);
 
-    private IReadOnlyDictionary<Guid, MoodleReceipt> Read()
-        => clientStatuses.InvokeFunc().Where(s => Ids.Contains(s.Id)).ToDictionary(s => s.Id, Receipt);
+    private List<MoodleTuple> others = [];
+    private ulong owner;
+    private uint territory;
+    private bool zoning;
+
+    // Moodles clears the whole list on some teleports. Only restore a complete loss on the same character.
+    // V2 exposes the original duration, so restored timed effects start their duration again.
+    private void KeepOthers(IPlayerCharacter me, List<MoodleTuple> active)
+    {
+        var id = Plugin.PlayerState.ContentId;
+        var zone = Plugin.ClientState.TerritoryType;
+        if (id == 0 || zone == 0 || Suspended) return;
+        var moved = owner == id && (zoning || territory != zone);
+        (owner, territory, zoning) = (id, zone, false);
+        var current = active.Where(s => !Ids.Contains(s.Id)
+#if DEBUG
+            && s.Id != PreviewId
+#endif
+        ).ToList();
+        if (moved && others.Count > 0 && !others.Any(old => current.Any(s => s.Id == old.Id)))
+        {
+            foreach (var status in others) addByData.InvokeAction(status, me);
+            current.AddRange(others);
+        }
+        others = current;
+    }
 
     public void Update(IReadOnlyDictionary<MoodleKind, MoodleState> plan, string applier, DateTime now, bool force = false)
     {
+        if (applier.Length == 0)
+        {
+            others.Clear();
+            owner = 0;
+            zoning = false;
+        }
+        else if (Plugin.Condition[ConditionFlag.BetweenAreas] || Plugin.Condition[ConditionFlag.BetweenAreas51]) zoning = true;
         if (Plugin.ObjectTable.LocalPlayer is not { } me) return;
         try
         {
+            List<MoodleTuple>? snapshot = null;
+            if (applier.Length > 0 && !Suspended)
+            {
+                snapshot = clientStatuses.InvokeFunc();
+                KeepOthers(me, snapshot);
+            }
+            IReadOnlyDictionary<Guid, MoodleReceipt> Read()
+            {
+                var all = snapshot ?? clientStatuses.InvokeFunc();
+                snapshot = null;
+                return all.Where(s => Ids.Contains(s.Id)).ToDictionary(s => s.Id, Receipt);
+            }
             sync.Update(plan, now, Suspended, Read, (kind, state) =>
             {
                 var entry = Tuple(kind, state, applier, now);
