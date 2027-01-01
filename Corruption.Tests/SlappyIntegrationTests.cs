@@ -141,7 +141,12 @@ public class SlappyIntegrationTests
     [InlineData(0, 0, 0, null, 1)]
     [InlineData(4, 0, 0, null, 1.09)]
     [InlineData(8, 0, 0, null, 1)]
-    [InlineData(0, 1, 1, null, 1.18)]
+    [InlineData(0, 1, 1, null, 1.0045)]
+    [InlineData(0, 25, 0, null, 1.06)]
+    [InlineData(0, 0, 25, null, 1.0525)]
+    [InlineData(0, 25, 25, "both_ways", 1.1425)]
+    [InlineData(0, 49, 49, null, 1.2205)]
+    [InlineData(0, 51, 51, null, 1.2259)]
     [InlineData(0, 50, 50, null, 1.225)]
     [InlineData(0, 100, 100, null, 1.27)]
     [InlineData(0, 200, 0, null, 1.18)]
@@ -235,6 +240,25 @@ public class SlappyIntegrationTests
         Assert.Equal(1, r.Save.Goals.Stats["PartnerClimaxes"]);
         Assert.Equal(1, r.Save.Goals.Stats["Creampies"]);
         Assert.Equal(hole == Front ? 1.12 : 1.15, r.Engine.Status.Factors.Marked, 6);
+    }
+
+    [Theory]
+    [InlineData(CleanPart.Front, 100, true)]
+    [InlineData(CleanPart.Front, 50, false)]
+    [InlineData(CleanPart.Rear, 100, false)]
+    public void CleaningRebasesOnlyTheSampledSpot(CleanPart part, float next, bool credited)
+    {
+        var r = new EngineRig();
+        r.Engine.SelectFluidSource(FluidSource.Slappy);
+        var bob = new VisiblePlayer(r.Bob, 1, null, r.BobTag);
+        for (var i = 0; i <= 18; i++)
+        {
+            if (i == 13) r.Engine.NoteCleanedFill(part, 50);
+            r.Engine.Sample(r.Now.AddSeconds(i), new SceneSample(null, null, default, [bob],
+                Slappy: new(bob, 1, Heart: 8, Incoming: [(r.Bob, Front)]),
+                Levels: new((i < 13 ? 100 : next, 300, false), (0, 500, false))));
+        }
+        Assert.Equal(credited, r.Engine.DrippingHoles.Contains(Front));
     }
 
     [Fact]

@@ -497,7 +497,9 @@ public sealed partial class MainWindow
             settings.ShowNewborn = show;
             settings.Save();
         }
+        Theme.NewBadge();
         if (!show) return;
+        newbornControlsDrawn = true;
         Theme.MutedWrapped("仅自己可见。完全躺下后随用力进度出现，出生后保留 4 秒。襁褓需要 Penumbra，也可直接选用游戏宠物模型。");
         if (!settings.LieInLabour) Theme.MutedWrapped("请开启“分娩时自动躺下”，新生儿才会在分娩时显示。");
         var newborn = scene.Belly.Newborn;
@@ -528,6 +530,18 @@ public sealed partial class MainWindow
             settings.NewbornSize = size;
             settings.Save();
         }
+        var previewing = newborn.Preview.HasValue;
+        var blocked = !newborn.CanPreview || scene.Engine is not { IsPaused: false, InLabour: false } engine
+            || engine.Save.Hidden || Plugin.ClientState.IsGPosing;
+        ImGui.BeginDisabled(!previewing && blocked);
+        if (ImGui.Button(previewing ? "结束预览" : "预览新生儿模型"))
+            newborn.Preview = previewing ? null : 1f;
+        ImGui.EndDisabled();
+        Theme.NewBadge();
+        if (blocked) Theme.MutedWrapped("暂停、隐藏、合影或分娩演出期间无法预览。");
+        else if (newborn.Preview.HasValue)
+            Theme.MutedWrapped("正在角色前方预览，可切换模型和调整尺寸。离开页面或关闭窗口后自动回收。");
+        else Theme.MutedWrapped("可站立预览，仅自己可见，不改变分娩进度。");
         if (newborn.Problem is { } problem) Theme.MutedWrapped(problem);
     }
 
@@ -544,6 +558,7 @@ public sealed partial class MainWindow
                 settings.Save();
             }
             if (ImGui.IsItemHovered()) ImGui.SetTooltip("显示 50 星码内最近的 8 名分娩玩家。移动或播放其他动作时暂停。Slappy 仅能识别涉及本人的 DPS 连接。");
+            Theme.NewBadge();
             var showOthers = settings.ShowPeerBellies;
             if (ImGui.Checkbox("显示同步玩家分享的骨骼孕腹", ref showOthers))
             {
@@ -557,6 +572,7 @@ public sealed partial class MainWindow
                 if (ImGui.Checkbox("手动排乳时播放 Slappy 挤压动作", ref grab)) engine.SetGropeOnMilk(grab);
                 if (ImGui.IsItemHovered())
                     ImGui.SetTooltip("自己排乳或请求协助后检测到对方排乳时，临时切换目标并尝试播放 4 秒。需开启 DPS，对方需允许 Touch。\n有 DPS 连接、手部被占用或无法通过只读反射确认状态时跳过。不会影响排乳结算。");
+                Theme.NewBadge();
             }
             if (!p.Enabled)
             {
@@ -585,6 +601,7 @@ public sealed partial class MainWindow
             {
                 var lactation = p.LactationEnabled;
                 if (ImGui.Checkbox("产后泌乳", ref lactation)) engine.SetLactation(lactation);
+                Theme.NewBadge();
                 Theme.MutedWrapped($"分娩后泌乳 {Lactation.Days} 天，照护达到 70 / 100 点额外延长 1 / 2 天。初始储量 {PregnancyBook.MilkAtBirth}%，{Lactation.HoursToFull} 小时从空到满。满 {Lactation.MilkFrom}% 后可在主页、HUD 或用 /corr milk 排乳，场景中高潮也会自动排乳。满量奖励 {Lactation.SinsWhenFull} 罪币。");
                 Theme.MutedWrapped($"泌乳时兴奋增长 ×{Lactation.ArousalWhile}。北京时间 23 点结算时若满量且当日未排乳，胀痛期间改为 ×{Lactation.ArousalAching}，排乳后恢复。关闭会立即结束当前泌乳期。");
                 if (p.LactationEnabled)
@@ -595,11 +612,13 @@ public sealed partial class MainWindow
                         if (ImGui.Checkbox("排乳时播放 Slappy 特效", ref showMilk)) engine.SetShowMilk(showMilk);
                         if (ImGui.IsItemHovered())
                             ImGui.SetTooltip("成功排乳时执行一次 /slappy milk，需在 Slappy 开启 Cum。其他 Slappy 玩家可见。\n这会结束正在运行的泌乳循环。关闭此项不影响 Slappy 自身的自动泌乳设置。");
+                        Theme.NewBadge();
                     }
                     var milkPermission = Math.Max(0, Array.IndexOf(CarePermissionValues, p.MilkedBy));
                     ImGui.SetNextItemWidth(150 * Scale);
                     if (ImGui.Combo("允许谁协助排乳", ref milkPermission, CarePermissions, CarePermissions.Length))
                         engine.SetMilkedBy(CarePermissionValues[milkPermission]);
+                    Theme.NewBadge();
                     Theme.MutedWrapped("父亲指本次泌乳对应的孩子父亲。「伴侣」还包括羁绊伴侣和当前有效场景的主搭档。距离限 5 星码。选中泌乳中的玩家后，/corr milk 会向对方发出请求。");
                 }
                 var lie = settings.LieInLabour;
@@ -609,6 +628,7 @@ public sealed partial class MainWindow
                     settings.Save();
                 }
                 if (ImGui.IsItemHovered()) ImGui.SetTooltip("仅改变本机看到的姿势。移动、其他动作或 DPS 互动时暂停。");
+                Theme.NewBadge();
                 DrawNewbornSettings();
                 var rubHand = settings.ShowBellyRub;
                 if (ImGui.Checkbox("抚摸自己孕腹时播放右手动作", ref rubHand))
@@ -617,8 +637,10 @@ public sealed partial class MainWindow
                     settings.Save();
                 }
                 if (ImGui.IsItemHovered()) ImGui.SetTooltip("持续 4.5 秒。手部占用或动作冲突时跳过，不影响照护结算。");
+                Theme.NewBadge();
                 var labour = p.LabourEnabled;
                 if (ImGui.Checkbox("互动分娩", ref labour)) engine.SetLabour(labour);
+                Theme.NewBadge();
                 Theme.MutedWrapped($"到期后在主页、HUD 或用 /corr labour 开始。每 {Labour.Every} 秒宫缩一次，后 {Labour.Open} 秒可点击用力或输入 /corr push，每次照护 +{Nurture.Push}。独自需 {Labour.Pushes} 次，{Labour.ReachYalms} 星码内有玩家陪伴时需 {Labour.PushesWithCompany} 次。陪伴照护 +{Nurture.Companion}，父亲或羁绊伴侣共 +{Nurture.CloseCompanion}。在线 {balance.LabourSeconds / 60:0.#} 分钟后自动完成，离线暂停。关闭后到期自动分娩，进行中的分娩会立即完成。");
                 if (scene.UseSlappy)
                 {
@@ -626,12 +648,14 @@ public sealed partial class MainWindow
                     var showPush = p.ShowPush;
                     if (ImGui.Checkbox("用力时播放 Slappy 特效", ref showPush)) engine.SetShowPush(showPush);
                     ImGui.EndDisabled();
+                    Theme.NewBadge();
                     Theme.MutedWrapped("每次有效用力时触发 Squirt，其他 Slappy 玩家可见。需在 Slappy 配置前穴并开启 Cum。");
                 }
                 var permission = Math.Max(0, Array.IndexOf(CarePermissionValues, p.RubbedBy));
                 ImGui.SetNextItemWidth(150 * Scale);
                 if (ImGui.Combo("允许谁抚摸孕腹", ref permission, CarePermissions, CarePermissions.Length))
                     engine.SetRubbedBy(CarePermissionValues[permission]);
+                Theme.NewBadge();
                 Theme.MutedWrapped("「父亲和羁绊」允许孩子的父亲或已建立羁绊的玩家。「伴侣」还包括当前有效场景的主搭档。距离限 5 星码，每人每天一次，每天最多接受三次。");
                 var factor = (float)p.ChanceFactor;
                 ImGui.SetNextItemWidth(200 * Scale);

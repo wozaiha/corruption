@@ -30,7 +30,7 @@ def prepare():
         raise ValueError("Refusing to publish an older version")
     for key in ("AssemblyVersion", "DalamudApiLevel", "Name", "Description", "Punchline", "IconUrl", "Tags"):
         entry[key] = plugin[key]
-    entry.update(RepoUrl=repo, DownloadLinkInstall=url, DownloadLinkUpdate=url, LastUpdate=str(int(time.time())))
+    entry.update(RepoUrl=f"{repo}/tree/zh-cn", DownloadLinkInstall=url, DownloadLinkUpdate=url, LastUpdate=str(int(time.time())))
     path.write_text(json.dumps(entries, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     shutil.copyfile(package, package.with_name("Corruption.zip"))
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:

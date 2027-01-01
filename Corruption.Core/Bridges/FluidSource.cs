@@ -35,7 +35,8 @@ public readonly record struct SkinCoverage(int Blobs, int Strands, int Face = 0,
     public int Tier => TierFor(Score);
     public int BonusTier(Modifiers mods) => TierFor(Score + (mods.FaceWeight == 3 ? Face * 2 : 0));
     private static int TierFor(int score) => score switch { <= 0 => 0, < 10 => 1, < 25 => 2, < 50 => 3, < 100 => 4, _ => 5 };
-    public string Label => Tier switch
+    public string Label => TierLabel(Tier);
+    public static string TierLabel(int tier) => tier switch
     {
         0 => "干净", 1 => "零星沾染", 2 => "轻度沾染", 3 => "体液覆盖", 4 => "大量覆盖", _ => "浑身湿透",
     };

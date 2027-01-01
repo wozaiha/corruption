@@ -44,8 +44,9 @@ internal sealed unsafe class NewbornProp : IDisposable
     private float scale;
     private uint lastTerritory;
     private bool blockedUntilIdle;
-#if DEBUG
     internal float? Preview;
+    internal bool CanPreview => !display.Active && !blockedUntilIdle;
+#if DEBUG
     internal bool StopRequested;
     internal string Diagnostics => $"对象 {stage switch { Stage.Created => "已创建", Stage.Assigned => "已分配", Stage.Drawn => "显示中", Stage.Retiring => "等待回收", _ => "无" }}" +
         (IsOut ? $" · 槽位 {index} · 模型 {madeModel}" : "") +
@@ -69,9 +70,9 @@ internal sealed unsafe class NewbornProp : IDisposable
 
     internal bool IsOut => stage != Stage.Idle;
     internal bool Drawn => stage == Stage.Drawn;
-    internal bool NeedsUpdate =>
+    internal bool NeedsUpdate => Preview != null ||
 #if DEBUG
-        Preview != null || StopRequested ||
+        StopRequested ||
 #endif
         IsOut || display.Active || blockedUntilIdle;
 
@@ -116,8 +117,8 @@ internal sealed unsafe class NewbornProp : IDisposable
         blockedUntilIdle = false;
         Problem = null;
         retryAt = 0;
-#if DEBUG
         Preview = null;
+#if DEBUG
         StopRequested = false;
 #endif
     }
@@ -132,16 +133,15 @@ internal sealed unsafe class NewbornProp : IDisposable
             blocked = true;
         }
         lastTerritory = here;
-        float? preview = null;
 #if DEBUG
         if (StopRequested)
         {
             Reset();
             blockedUntilIdle = engine?.InLabour == true;
         }
-        if (blocked || !settings.ShowNewborn || engine?.InLabour == true) Preview = null;
-        preview = Preview;
 #endif
+        if (blocked || !settings.ShowNewborn || engine?.InLabour == true) Preview = null;
+        var preview = Preview;
         if (engine?.InLabour != true) blockedUntilIdle = false;
         if (!IsOut && !display.Active && preview == null && engine?.InLabour != true) return;
         try
@@ -232,9 +232,7 @@ internal sealed unsafe class NewbornProp : IDisposable
             Plugin.Log.Warning(ex, "Newborn update failed");
             blockedUntilIdle = true;
             display.Reset();
-#if DEBUG
             Preview = null;
-#endif
             Retire(now);
         }
     }

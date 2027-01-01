@@ -4,11 +4,11 @@
     "Name": "Corruption",
     "InternalName": "Corruption",
     "AssemblyVersion": "0.4.2.15",
-    "Description": "仅限成年人使用。与附近同样安装了本插件的玩家一起播放各自在 Penumbra 中选定的模组动作，即可获得经验和兴奋度。提升堕落阶段，与固定搭档建立羁绊，解锁并佩戴称号，在商店消费罪币。高潮时可通过 Cummy 添加涂层，也可自行开启怀孕系统。所有进度均保存在本机。\r\n需要 Penumbra、SimpleHeels 和 Lightless 等同步服务。Cummy、Glamourer、Moodles 和 Intiface Central 为可选插件。",
+    "Description": "仅限成年人使用。由 wozaiha 个人维护的中文版本，原作者为 Rayla Petal。通过选定的 Penumbra 动作或 Slappy DPS 互动积累经验和兴奋度，建立羁绊、解锁称号并使用罪币购买道具。怀孕与外观联动可选，进度保存在本机。\r\n普通双人动作需要双方安装 Corruption、Penumbra、SimpleHeels，并通过 Lightless 等服务同步。Slappy、Cummy、Glamourer、Moodles 和 Intiface Central 为可选联动。",
     "ApplicableVersion": "any",
     "DalamudApiLevel": 15,
     "Punchline": "与附近玩家一起播放选定的动作，提升堕落进度。",
-    "RepoUrl": "https://github.com/wozaiha/corruption",
+    "RepoUrl": "https://github.com/wozaiha/corruption/tree/zh-cn",
     "IconUrl": "https://raw.githubusercontent.com/wozaiha/corruption/zh-cn/Corruption/images/icon.png",
     "Tags": [
       "nsfw",

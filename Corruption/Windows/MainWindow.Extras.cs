@@ -603,7 +603,7 @@ public sealed partial class MainWindow
             Theme.Heading(FontAwesomeIcon.Smile, "Moodles");
             var enabled = settings.MoodlesEnabled;
             if (ImGui.Checkbox("在角色身上显示状态", ref enabled)) bridges.SetMoodlesEnabled(enabled);
-            Theme.MutedWrapped("根据实际情况显示兴奋、标记、被旁观、羁绊、不应期和衰减。开启怀孕后还会显示易孕、怀孕、渴求、未满足及恢复中。同步且安装 Moodles 的玩家可见，怀孕状态会显示父亲名字。不影响其他 Moodles 状态。");
+            Theme.MutedWrapped("根据实际情况显示兴奋、标记、被旁观、羁绊、蓄力、表演、不应期和衰减。Slappy 体表标记会显示覆盖程度和可识别的部位。开启怀孕后还会显示易孕、怀孕、孕吐、渴求、未满足、分娩、恢复、泌乳及胀痛。同步且安装 Moodles 的玩家可见，怀孕状态会显示父亲名字。不影响其他 Moodles 状态。");
             if (!settings.MoodlesEnabled) return;
             var showEffects = settings.MoodlesShowEffects;
             if (ImGui.Checkbox("显示道具效果、赦免和疲劳", ref showEffects))

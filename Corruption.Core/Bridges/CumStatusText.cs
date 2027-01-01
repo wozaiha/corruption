@@ -17,6 +17,33 @@ public static class CumStatusText
         var n => ("浑身湿透", $"全身覆着 {n} 层体液，正顺着肌肤往下滴。"),
     };
 
+    public static (string Title, string Description) Coverage(int tier, SkinRegion regions)
+    {
+        if (tier <= 0) return ("留下印记", "肌肤上还留着新鲜的体液。");
+        var parts = new List<string>();
+        if (regions.HasFlag(SkinRegion.Face)) parts.Add("面部");
+        if (regions.HasFlag(SkinRegion.Torso)) parts.Add("躯干");
+        Pair(SkinRegion.LeftArm, SkinRegion.RightArm, "臂");
+        Pair(SkinRegion.LeftLeg, SkinRegion.RightLeg, "腿");
+        var where = parts.Count == 0 ? "肌肤" : string.Join("、", parts);
+        var text = tier switch
+        {
+            1 => "上还沾着几滴体液。",
+            2 => "上依稀可见几道湿润的痕迹。",
+            3 => "上覆着薄薄一层体液，微微泛着光。",
+            4 => "上沾满了黏稠的体液，湿痕连成了一片。",
+            _ => "已经湿透，体液正顺着肌肤往下滴。",
+        };
+        return (SkinCoverage.TierLabel(tier), where + text);
+
+        void Pair(SkinRegion left, SkinRegion right, string limb)
+        {
+            if (regions.HasFlag(left | right)) parts.Add("双" + limb);
+            else if (regions.HasFlag(left)) parts.Add("左" + limb);
+            else if (regions.HasFlag(right)) parts.Add("右" + limb);
+        }
+    }
+
     /// By the dripping holes, as MoodlesPlan's mask: pussy, ass, or both.
     public static (string Title, string Description) Creampie(int holes) => holes switch
     {

@@ -6,7 +6,7 @@ namespace Corruption.Tests;
 public class AftercareTests
 {
     /// A duo scene with Cummy version 5 (stages known), ending in the local character's climax.
-    private static EngineRig ClimaxedWithBob(bool v5 = true)
+    private static EngineRig ClimaxedWithBob(bool v5 = true, bool slappy = false)
     {
         var r = new EngineRig(balance: new Balance().WithoutMoon());
         r.Save.Goals.Achievements.UnionWith(GoalCatalog.Achievements.Select(a => a.Id));
@@ -17,6 +17,7 @@ public class AftercareTests
             r.Stages = [];
             r.Blocked = [];
         }
+        if (slappy) r.Engine.SelectFluidSource(FluidSource.Slappy);
         r.Host.OntoAim = ["st", "ch"];
         r.Run(1);
         r.Save.Arousal = 99.9;
@@ -30,6 +31,49 @@ public class AftercareTests
         var total = r.Save.Xp;
         for (var level = 1; level < r.Save.Level; level++) total += Progression.XpToNext(level, r.Balance);
         return total;
+    }
+
+    [Fact]
+    public void SlappyCleaningRemainsAvailableButOnlyPaysOnce()
+    {
+        var r = ClimaxedWithBob(false, true);
+        var offer = Assert.IsType<SceneEngine.CleanWindow>(r.Engine.Cleaning);
+        Assert.Null(r.Engine.LickOfferAt(r.Now));
+        Assert.Equal(CleanPart.Belly, offer.Suggested);
+        var xp = TotalXp(r);
+        Assert.False(r.Engine.CreditCleaning(offer, true, offer.Until));
+        Assert.True(r.Engine.CreditCleaning(offer, false, r.Now));
+        Assert.Same(offer, r.Engine.Cleaning);
+        Assert.False(r.Engine.CreditCleaning(offer, true, r.Now));
+        Assert.Equal(xp + AftercareRules.LickXp, TotalXp(r), 4);
+        r.Engine.SelectFluidSource(FluidSource.Cummy);
+        Assert.Null(r.Engine.Cleaning);
+    }
+
+    [Fact]
+    public void CleanRequestExpiresBeforeItsReceipt()
+    {
+        var now = EngineRig.T0;
+        var ask = new CleanTag(BondHashes.Of("Bob@World"), now.Ticks, CleanPart.Front, CleanResult.Ask);
+        Assert.Equal(ask, CleanTag.Parse(ask.Format(), now));
+        Assert.Null(CleanTag.Parse(ask.Format(), now.AddSeconds(15)));
+        var done = ask with { Result = CleanResult.Done, Removed = 24.75f };
+        Assert.Equal(done, CleanTag.Parse(done.Format(), now.AddSeconds(20)));
+        Assert.Null(CleanTag.Parse(done.Format(), now.AddSeconds(25)));
+        Assert.Null(CleanTag.Parse(ask.Format() + "|1", now));
+        Assert.Null(CleanTag.Parse((ask with { Part = (CleanPart)99 }).Format(), now));
+    }
+
+    [Fact]
+    public void ReceiptAllowsOnlyTheFinalWholeStrandToExceedFifty()
+    {
+        var now = EngineRig.T0;
+        var ack = new CleanTag(BondHashes.Of("Bob@World"), now.Ticks, CleanPart.Belly, CleanResult.Done, 53, true);
+        Assert.Equal(ack, CleanTag.Parse(ack.Format(), now));
+        Assert.Null(CleanTag.Parse((ack with { Removed = 54 }).Format(), now));
+        Assert.Null(CleanTag.Parse((ack with { Removed = 2.5f }).Format(), now));
+        Assert.Null(CleanTag.Parse((ack with { Part = CleanPart.Rear }).Format(), now));
+        Assert.Null(CleanTag.Parse((ack with { Removed = 0 }).Format(), now));
     }
 
     [Fact]

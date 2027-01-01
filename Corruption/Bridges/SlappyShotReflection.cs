@@ -17,7 +17,7 @@ internal sealed class SlappyShotReflection
     private double sampledAt;
     internal string Status { get; private set; } = "未采样";
 
-    private static object? Capture(object owner, string type)
+    internal static object? Capture(object owner, string type)
     {
         foreach (var field in owner.GetType().GetFields(Fields))
             if (field.FieldType.FullName == type) return field.GetValue(owner);

@@ -83,23 +83,24 @@ public sealed class MoodlesService
     private static readonly Guid PreviewId = new("c0aa7105-0000-4c0e-9a11-ffffffffffff");
     private bool previewActive;
 
-    private MoodleTuple PreviewTuple(MoodleKind kind, int level, int? icon)
+    private MoodleTuple PreviewTuple(MoodleKind kind, MoodleState state, int? icon)
     {
-        var sample = Tuple(kind, MoodleCatalog.Sample(kind, level), "Corruption", DateTime.UtcNow, icon);
+        var sample = Tuple(kind, state, "Corruption", DateTime.UtcNow, icon);
         sample.Id = PreviewId;
         sample.Title = $"预览 · {sample.Title}";
         sample.ExpireTicks = 4000;
         return sample;
     }
 
-    public string Preview(MoodleKind kind, int level, int? icon = null)
+    public string Preview(MoodleKind kind, MoodleState state, int? icon = null, string? vfx = null)
     {
         if (Plugin.ObjectTable.LocalPlayer is not { } me) return "尚未登录角色。";
         try
         {
             if (clientStatuses.InvokeFunc().Any(s => s.Id == PreviewId))
                 return "上次预览尚未结束，请稍后重试。";
-            var sample = PreviewTuple(kind, level, icon);
+            var sample = PreviewTuple(kind, state, icon);
+            if (vfx != null) sample.CustomVfxPath = vfx;
             addByData.InvokeAction(sample, me);
             previewActive = true;
             if (!clientStatuses.InvokeFunc().Any(s => s.Id == PreviewId))
@@ -143,7 +144,7 @@ public sealed class MoodlesService
         var def = MoodleCatalog.All[kind];
         var (title, description) = MoodleCatalog.Text(kind, state);
         var type = kind == MoodleKind.Lactating && state.Level >= MoodlesPlan.MilkFull ? MoodleType.Special : def.Type;
-        return (TupleVersion, MoodleCatalog.Id(kind), icon ?? IconFor(kind), title, description, def.Vfx,
+        return (TupleVersion, MoodleCatalog.Id(kind), icon ?? IconFor(kind), title, description, MoodleCatalog.VfxFor(kind, state.Level),
             state.DurationMs(now), (int)type, 1, 0, 0u, Guid.Empty, 0, applier, "", false);
     }
 

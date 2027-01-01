@@ -27,58 +27,87 @@ public sealed partial class MainWindow
     private void DrawDebug(SceneEngine engine)
     {
         DrawSandbox(engine);
+        DrawDebugFocus();
         ImGui.Separator();
+        int group = (int)debugGroup;
+        if (Theme.Choice("debugGroup", DebugGroups, ref group)) debugGroup = (DebugGroup)group;
+        ImGui.BeginChild($"##debugSections{debugGroup}", Vector2.Zero);
         bool? expand = null;
-        if (ImGui.SmallButton("全部展开")) expand = true;
+        if (ImGui.SmallButton("展开本组")) expand = true;
         ImGui.SameLine();
-        if (ImGui.SmallButton("全部收起")) expand = false;
+        if (ImGui.SmallButton("收起本组")) expand = false;
 
         bool Open(string title)
         {
             ImGuiHelpers.ScaledDummy(3f);
-            if (expand.HasValue) ImGui.SetNextItemOpen(expand.Value, ImGuiCond.Always);
-            return ImGui.CollapsingHeader(title);
+            var jump = debugJump != null && title.EndsWith("###" + debugJump, StringComparison.Ordinal);
+            if (jump || expand.HasValue) ImGui.SetNextItemOpen(jump || expand == true, ImGuiCond.Always);
+            var open = ImGui.CollapsingHeader(title);
+            if (jump)
+            {
+                ImGui.SetScrollHereY(0);
+                debugJump = null;
+            }
+            return open;
         }
 
-        if (Open("经验结算明细###debugXp"))
+        switch (debugGroup)
         {
-            Theme.MutedText($"当前参与 {(engine.IsSolo ? 1 : engine.GroupSize)} 人 · 旁观 {engine.Status.Watchers} 人");
-            Theme.MutedWrapped(engine.DebugXp);
+            case DebugGroup.Scene:
+                if (Open("Slappy DPS###debugSlappy"))
+                {
+                    scene.DebugSlappyRequested = true;
+                    if (BeginLivePanel("##slappyReadings", 17)) DrawSlappyDps(engine);
+                    ImGui.EndChild();
+                }
+                if (Open("动作检测###debugDetection"))
+                {
+                    scene.DebugSlappyRequested = true;
+                    if (BeginLivePanel("##detectionReadings", 13)) DrawDetectionSpike();
+                    ImGui.EndChild();
+                }
+                if (Open("场景时间线###debugTimeline")) DrawTimeline(engine);
+                if (Open(scene.DebugPartnerActive ? "搭档模拟器 · 运行中###debugSimulator" : "搭档模拟器###debugSimulator"))
+                    DrawSimulator(engine);
+                break;
+            case DebugGroup.Rewards:
+                if (Open("Slappy 事后护理###debugClean")) DrawCleanDiagnostics(engine);
+                if (Open("经验结算明细###debugXp"))
+                {
+                    Theme.MutedText($"当前参与 {(engine.IsSolo ? 1 : engine.GroupSize)} 人 · 旁观 {engine.Status.Watchers} 人");
+                    Theme.MutedWrapped(engine.DebugXp);
+                }
+                break;
+            case DebugGroup.Character:
+                if (Open("角色进度与计时器###debugProgress")) DrawDebugProgress(engine);
+                if (Open("修改已锁定的角色资料###debugProfile")) DrawLockedProfile(engine);
+                if (Open("物品管理###debugItems")) DrawInventory(engine);
+                if (Open("增益管理###debugEffects")) DrawEffects(engine);
+                if (Open("每日与每周目标###debugGoals")) DrawGoalEditor(engine);
+                if (Open("称号管理###debugTitles")) DrawTitleEditor(engine);
+                if (Open("月相模拟###debugMoon")) DrawMoonTest(engine);
+                if (Open("转生模拟###debugPrestige")) DrawPrestigeTest(engine);
+                if (Open("离线衰减模拟###debugOffline")) DrawOfflineTest(engine);
+                break;
+            case DebugGroup.Family:
+                if (Open("怀孕###debugPregnancy")) DrawPregnancyDebug(engine);
+                break;
+            case DebugGroup.Visuals:
+                if (Open(scene.Belly.Preview.HasValue ? "骨骼孕腹（试用） · 预览中###debugBelly" : "骨骼孕腹（试用）###debugBelly"))
+                    DrawBellyDebug();
+                if (Open("目标孕腹与本地预览###debugPeerBelly")) DrawPeerPreview();
+                if (Open("Moodles 特效预览###debugMoodlesVfx")) DrawMoodlePreview(engine);
+                if (Open("候选特效测试 · NEW###debugVfxCandidates")) DrawVfxCandidates(engine);
+                if (Open("分娩音效测试###debugLabourAudio")) DrawLabourAudio();
+                if (Open("状态图标###debugIcons")) DrawStatusIconBrowser(engine);
+                break;
+            case DebugGroup.Plugins:
+                if (Open("插件连接与耗时###debugPlugins")) DrawPluginChecks();
+                if (Open("SimpleHeels 标签 · 自己与目标###debugTags")) DrawDebugTags();
+                if (Open("插件 API 自检###debugApi")) DrawApiSelfTest();
+                break;
         }
-        if (Open("场景时间线###debugTimeline")) DrawTimeline(engine);
-        if (Open("插件连接与耗时###debugPlugins")) DrawPluginChecks();
-        if (Open("SimpleHeels 标签 · 自己与目标###debugTags")) DrawDebugTags();
-        if (Open("目标孕腹与本地预览###debugPeerBelly")) DrawPeerPreview();
-        if (Open("物品管理###debugItems")) DrawInventory(engine);
-        if (Open("增益管理###debugEffects")) DrawEffects(engine);
-        if (Open("Moodles 特效预览###debugMoodlesVfx")) DrawMoodlePreview(engine);
-        if (Open("每日与每周目标###debugGoals")) DrawGoalEditor(engine);
-        if (Open("称号管理###debugTitles")) DrawTitleEditor(engine);
-        if (Open("月相模拟###debugMoon")) DrawMoonTest(engine);
-        if (Open("转生模拟###debugPrestige")) DrawPrestigeTest(engine);
-        if (Open("离线衰减模拟###debugOffline")) DrawOfflineTest(engine);
-        if (Open("Slappy DPS###debugSlappy"))
-        {
-            scene.DebugSlappyRequested = true;
-            if (BeginLivePanel("##slappyReadings", 17)) DrawSlappyDps(engine);
-            ImGui.EndChild();
-        }
-        if (Open("修改已锁定的角色资料###debugProfile")) DrawLockedProfile(engine);
-        if (Open("角色进度与计时器###debugProgress")) DrawDebugProgress(engine);
-        if (Open("动作检测###debugDetection"))
-        {
-            scene.DebugSlappyRequested = true;
-            if (BeginLivePanel("##detectionReadings", 13)) DrawDetectionSpike();
-            ImGui.EndChild();
-        }
-        if (Open(scene.DebugPartnerActive ? "搭档模拟器 · 运行中###debugSimulator" : "搭档模拟器###debugSimulator"))
-            DrawSimulator(engine);
-        if (Open(scene.Belly.Preview.HasValue ? "骨骼孕腹（试用） · 预览中###debugBelly" : "骨骼孕腹（试用）###debugBelly"))
-            DrawBellyDebug();
-        if (Open("怀孕###debugPregnancy")) DrawPregnancyDebug(engine);
-        if (Open("分娩音效测试###debugLabourAudio")) DrawLabourAudio();
-        if (Open("状态图标###debugIcons")) DrawStatusIconBrowser(engine);
-        if (Open("插件 API 自检###debugApi")) DrawApiSelfTest();
+        ImGui.EndChild();
     }
 
     // A changing pair count or a long action name must not move the controls in the next section.
@@ -91,19 +120,16 @@ public sealed partial class MainWindow
     private void DrawLabourAudio()
     {
         var audio = scene.AudioPreview;
-        Theme.MutedWrapped("仅本机试听，不触发分娩。建议先测直接路径，再用相同音量测试映射。两种方式都受游戏音量设置影响。");
+        Theme.MutedWrapped("仅本机试听，不触发分娩。需要 Penumbra，映射不可用时跳过播放。音量受游戏音效设置影响。");
         ImGui.SetNextItemWidth(220 * Scale);
         ImGui.Combo("音效", ref audioClip, DebugLabourAudio.Names, DebugLabourAudio.Names.Length);
         ImGui.SetNextItemWidth(220 * Scale);
         ImGui.SliderFloat("试听音量", ref audio.Volume, 0, 100, "%.0f%%", ImGuiSliderFlags.AlwaysClamp);
-        Theme.Choice("followLabour", ["不跟随", "跟随 · 直接路径", "跟随 · 映射"], ref audio.FollowMode);
+        ImGui.Checkbox("跟随分娩事件播放", ref audio.Follow);
         Theme.MutedWrapped("开启后自动播放本机宫缩、用力和出生音效，沙盒同样生效。重载后关闭。");
         ImGui.BeginDisabled(audio.Busy || audio.Volume <= 0);
-        if (ImGui.Button("直接路径播放")) audio.Queue(audioClip, audio.Volume / 100, false);
-        ImGui.SameLine();
-        if (ImGui.Button("Penumbra 映射播放")) audio.Queue(audioClip, audio.Volume / 100, true);
+        if (ImGui.Button("Penumbra 映射播放")) audio.Queue(audioClip, audio.Volume / 100);
         ImGui.EndDisabled();
-        Theme.MutedWrapped($"直接路径 · {audio.DirectResult}");
         Theme.MutedWrapped($"映射路径 · {audio.MappedResult}");
         Theme.MutedWrapped($"临时映射 · {audio.MappingState}");
     }
@@ -123,12 +149,11 @@ public sealed partial class MainWindow
         {
             var newborn = belly.Newborn;
             DrawNewbornSettings();
-            ImGui.BeginDisabled(!settings.ShowNewborn || scene.Engine?.InLabour == true);
+            ImGui.BeginDisabled(!settings.ShowNewborn || !newborn.CanPreview || scene.Engine?.InLabour == true);
             var amount = newborn.Preview ?? 0;
             ImGui.SetNextItemWidth(260 * Scale);
             if (ImGui.SliderFloat("预览进度", ref amount, 0, 1, "%.2f", ImGuiSliderFlags.AlwaysClamp))
                 newborn.Preview = amount > 0 ? amount : null;
-            if (ImGui.SmallButton("预览出生")) newborn.Preview = 1;
             ImGui.EndDisabled();
             ImGui.SameLine();
             if (ImGui.SmallButton("停止并回收")) newborn.StopRequested = true;
@@ -269,7 +294,7 @@ public sealed partial class MainWindow
             var limited = rig.Fit is { Profile: BellyProfile.Generic, Special: true, MainWeights: var weights } && weights == default ? "下脊柱" : "整体";
             Theme.MutedText($"大腿 {e.Leg:0.00}   胸部 {e.Chest:0.00}   {limited}保留 {adj.Limit:P0}   不含 SLP / C+");
             Theme.MutedText($"{(rig.Fit?.Special == true ? "腹骨" : "骨盆")}前后缩放 +{adj.Main.Gain.Z:P1}   前移 {adj.Main.Offset.Z * 1000:0.00} mm");
-            Theme.MutedText($"下脊柱前后缩放 +{adj.Spine.Gain.Z:P1}   前移 {adj.Spine.Offset.Z * 1000:0.00} mm");
+            Theme.MutedText($"下脊柱横向 +{adj.Spine.Gain.X:P1}   前后 +{adj.Spine.Gain.Z:P1}   前移 {adj.Spine.Offset.Z * 1000:0.00} mm");
             if (rig.Fit?.Sparse == true) Theme.MutedText("模型采样不足，采用保守参数，普通模式不移动骨盆");
             static string V(Vector3 v) => $"{v.X:0.000} / {v.Y:0.000} / {v.Z:0.000}";
             Theme.MutedText($"缩放 XYZ   读取 {V(rig.Current.Scale)}   恢复 {rig.Restored} 项");
@@ -283,6 +308,7 @@ public sealed partial class MainWindow
     {
         HelpLinks.DropRequest();
         TourService.Current?.End();
+        scene.Belly.Newborn.Preview = null;
 #if DEBUG
         scene.PreviewPeer = null;
         scene.Belly.EndPreview();
@@ -440,7 +466,7 @@ public sealed partial class MainWindow
                 ImGui.TreePop();
             }
             Theme.MutedWrapped($"体液状态　{engine.SlappyFluidStatus}　经验加成 +{engine.FluidBonus.Factor - 1:0.##%}");
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip("体表覆盖值 1 / 10 / 25 / 50 / 100 分别对应 3% / 6% / 9% / 12% / 15%。体内优先按 Heart.Fill 各部位余量判断，排出中仍有余量就算填充。缺少有效读数时回退到 Heart.State 的标志值 8。旧版只有标记时固定 +9%。");
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("体表覆盖值 1 / 10 / 25 / 50 / 100 分别对应 3% / 6% / 9% / 12% / 15%。体内按 Heart.Fill 各部位余量计算。0～50 单位线性增长，默认前穴 0～12%、后穴 0～10.5%。排出中仍有余量就算填充。缺少有效读数时回退到 Heart.State 的标志值 8。旧版只有标记时固定 +9%。");
             if (engine.SlappyMarked) Theme.MutedWrapped(FluidDetails(engine.FluidBonus));
         }
 
@@ -635,7 +661,7 @@ public sealed partial class MainWindow
         if (pickedIcon != 0)
         {
             ImGui.BeginDisabled(PreviewBlocked(engine) != null);
-            if (ImGui.Button("预览体表层数状态"))
+            if (ImGui.Button(scene.UseSlappy ? "预览体表覆盖状态" : "预览体表层数状态"))
                 PreviewMoodle(MoodleKind.Marked, 3, (int)pickedIcon);
             ImGui.SameLine();
             if (ImGui.Button("预览内射状态"))

@@ -19,7 +19,7 @@ namespace Corruption.Scene;
 
 /// The plugin's one running loop: finds the logged-in character, samples the game once a second, and connects the
 /// engine to the tag, Cummy and the nameplate text. Framework thread.
-public sealed class SceneService : IDisposable, IEngineHost
+public sealed partial class SceneService : IDisposable, IEngineHost
 {
     private static readonly TimeSpan SampleInterval = TimeSpan.FromSeconds(1);
 
@@ -85,6 +85,7 @@ public sealed class SceneService : IDisposable, IEngineHost
         private set
         {
             if (currentEngine == value) return;
+            ResetCleaning();
             FinishMilkGrab();
             Belly.Poses.Reset();
             Belly.Newborn.Reset();
@@ -235,6 +236,7 @@ public sealed class SceneService : IDisposable, IEngineHost
     public void Dispose()
     {
         Plugin.Framework.Update -= OnUpdate;
+        ResetCleaning();
         landings.Dispose();
 #if DEBUG
         AudioPreview.ClearMapping();
@@ -354,6 +356,10 @@ public sealed class SceneService : IDisposable, IEngineHost
 #if DEBUG
             DebugDetectedAct = act?.DisplayName;
 #endif
+            // Freeze the callback result before reading Heart.Fill. A later callback belongs to the next sample.
+            var cleaned = executing == default ? null : cleaner.Result;
+            if (cleaned == CleanResult.Done && received is { } completed && completed.Tag.Inside)
+                engine.NoteCleanedFill(completed.Tag.Part, cleaner.Remaining);
             var labelled = ReadNearby(now, me, engine, out var slappyPartner, out var loss, out var performer);
             engine.Busy = act is not null || slappyPartner is not null || !PoseReader.IsPlain(me)
                 || BusyFlags.Any(flag => Plugin.Condition[flag]);
@@ -371,6 +377,7 @@ public sealed class SceneService : IDisposable, IEngineHost
                 cummy.HasV5 ? cummy.Stages : null, cummy.HasV5 ? cummy.Blocked : null, cummy.HasV5 ? cummy.PartSizes : null,
                 cummy.HasV6 ? cummy.Creampies : null, PoseReader.ExclusionOf(me), contact.State, acts.File.CountSlappyDps ? slappyPartner : null, loss, slappy.HeartState, slappy.Levels, performer, shots, coverage, listening ? landed : null, depths),
                 partner => CountWatchers(me, partner, engine));
+            UpdateCleaning(now, engine, me, cleaned);
             UpdateBellyTag(Sandbox ? null : engine, now);
             if (engine.CountingSlappyDps) DpsAnimation = detector.DpsAnimation(now);
             if (!Sandbox && UseSlappy && settings.SlappyCumOnClimax && slappyPartner is { } link && engine.IsVerified

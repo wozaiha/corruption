@@ -18,7 +18,7 @@ public sealed record TitleDef(string Id, string Name, TitleSource Source, string
     {
         "painted" or "cum_dump" or "drenched" => $"体液经验加成上限提高至 {Bonus.MarkedCap - 1:0%}",
         "head_to_toe" => "体表每档加成提高至 4%，前后穴各按储量加成 12%～24%",
-        "both_ways" => "每个有储量的部位基础加成从 9% 提高至 12%",
+        "both_ways" => "每个部位的基础加成从 9% 提高至 12%，不足 50 单位时按比例计算",
         "glazed" => "计算体表经验加成时，面部覆盖分数按三倍计算",
         "seconds" => "同一部位仍有储量时再次被内射，获得 10 点兴奋度",
         _ => Effect,

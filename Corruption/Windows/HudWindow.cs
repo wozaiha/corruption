@@ -195,6 +195,7 @@ public sealed class HudWindow : Window
         if (ImGui.SmallButton(engine.OnStage ? "离开舞台" : "登台")) Notifier.Info(engine.ToggleStage());
         if (ImGui.IsItemHovered())
             ImGui.SetTooltip("登台后，其他 Corruption 玩家观看你的已识别动作可获得收益，每天最多 30 分钟，北京时间 23:00 重置。\n不影响你自己的收益。也可输入 /corr stage 切换。");
+        if (!engine.OnStage) Theme.NewBadge();
     }
 
     private static void Line(FontAwesomeIcon icon, string text, Vector4 color)

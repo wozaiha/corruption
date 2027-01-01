@@ -101,7 +101,12 @@ public sealed partial class MainWindow
             if (!afford) ImGui.EndDisabled();
             if (!afford && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                 ImGui.SetTooltip($"还差 {price - save.Wallet.Sins} 枚罪币。");
-            Theme.MutedText(item.EffectFor(scene.UseSlappy));
+            if (item.Id == ItemIds.CheckUp)
+            {
+                Theme.NewBadge(inline: false);
+                ImGui.SameLine();
+            }
+            Theme.MutedWrapped(item.EffectFor(scene.UseSlappy));
         });
     }
 

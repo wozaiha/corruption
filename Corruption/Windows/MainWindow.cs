@@ -108,6 +108,7 @@ public sealed partial class MainWindow : Window
     private static float Scale => ImGuiHelpers.GlobalScale;
 
     private bool helpDrawn;
+    private bool newbornControlsDrawn;
     public override void PostDraw()
     {
         if (!helpDrawn)
@@ -116,6 +117,8 @@ public sealed partial class MainWindow : Window
             HelpLinks.Draw();
         }
         helpDrawn = false;
+        if (!newbornControlsDrawn) scene.Belly.Newborn.Preview = null;
+        newbornControlsDrawn = false;
     }
 
     public override void Draw()

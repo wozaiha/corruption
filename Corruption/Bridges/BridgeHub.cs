@@ -119,7 +119,8 @@ public sealed class BridgeHub : IDisposable
             partner is not null && engine.Bonds.PaysWith(partner.Key),
             Arousal.InRefractory(save, now),
             Progression.IsFading(save, now),
-            Dripping: engine.DrippingHoles), save.Pregnancy, now);
+            Dripping: engine.DrippingHoles, Edge: engine.EdgeFraction, OnStage: engine.OnStage,
+            Slappy: engine.UsesSlappy, Coverage: engine.Coverage), save.Pregnancy, now);
         var plan = MoodlesPlan.Build(input, save, now, settings.MoodlesShowEffects, engine.Status.Fatigue);
         Moodles.Update(plan, selfKey, now);
     }

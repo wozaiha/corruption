@@ -612,6 +612,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             return;
         }
         lickOffer = null;
+        Cleaning = null;
         picker.Reset();
         landingWait.Clear();
         pendingShot = null;
@@ -1228,7 +1229,9 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         OpenPicker(now, partner);
         // Aftercare: with Cummy version 5, the partner can be licked clean for a while.
         // With version 6, a climax inside them is licked up from that hole.
-        if (partner is not null && stages is not null)
+        if (partner is not null && currentSource == FluidSource.Slappy)
+            OfferCleaning(partner, now);
+        else if (partner is not null && stages is not null)
             lickOffer = new LickOffer(partner, now + AftercareRules.OfferFor,
                 Hole: creampies is null ? null : host.InsideOnto(partner, save.Anatomy, BodyOf(partner)?.Anatomy ?? Anatomy.NotSet));
         host.SaveProgress();

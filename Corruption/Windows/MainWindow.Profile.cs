@@ -284,6 +284,7 @@ public sealed partial class MainWindow
             ImGui.SameLine(110 * Scale);
             var climax = setup.AutoClimax ? 0 : 1;
             if (Theme.Choice("profileClimax", ["达到 100 时自动触发", "仅手动"], ref climax)) engine.SetAutoClimax(climax == 0);
+            if (!setup.AutoClimax) Theme.NewBadge();
             Theme.MutedWrapped(setup.AutoClimax
                 ? "兴奋度达到 100 时自动高潮，也可输入 /corr climax 提前触发。"
                 : "默认兴奋度达到 70 可用 /corr climax，达到 100 显示高潮按钮。维持 90 以上蓄力 5 分钟，高潮经验翻倍。");

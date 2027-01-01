@@ -14,8 +14,8 @@ internal sealed class BellyCurve
 
     // 5% steps of the shared progression, relative spine contribution and vertical bias (mm).
     private static ReadOnlySpan<float> Amount =>
-        [0,.0005833f,.002f,.0053884f,.012f,.0277039f,.055f,.1033404f,.17f,.2500121f,.336f,
-         .413354f,.49f,.5705329f,.65f,.725322f,.796f,.8628906f,.92f,.96f,1];
+        [0,0,0,.00422222f,.01511111f,.03f,.0563879f,.09877581f,.15f,.21785906f,.30f,
+         .3891947f,.48f,.56261797f,.64187636f,.72f,.80632439f,.8915613f,.95f,.983034f,1];
 
     internal static float AmountAt(float progress)
     {
@@ -26,6 +26,7 @@ internal sealed class BellyCurve
 
     internal static float ProgressAt(float amount)
     {
+        if (amount <= 0) return 0;
         var keys = Amount;
         for (int i = 1; i < keys.Length; i++)
             if (amount <= keys[i])
@@ -61,15 +62,15 @@ internal sealed class BellyCurve
     {
         Profile = profile;
         BellyChange Joint(float gain, float y, float z) => new(Vector3.UnitZ * gain, new Vector3(0,y,z) * (.001f * height));
-        BellyChange Bulge(float gainY, float y, float z) => new(new(.49f,gainY,.38f), new Vector3(0,y,z) * (.001f * height));
+        BellyChange Bulge(float gainY, float y, float z) => new(new(.44f,gainY,.74f), new Vector3(0,y,z) * (.001f * height));
         // End pose and fraction of the middle band's forward movement supplied by the spine.
         var (main, spine, share) = profile switch
         {
-            BellyProfile.Belly04 => (Bulge(.59f,-31,84.0301f), Joint(.1012f,.21726f,3.00732f), .09172f),
-            BellyProfile.Eve => (Bulge(.46f,-15.5913f,66.497f), Joint(.0395518f,0,.38215f), .02347f),
-            BellyProfile.Rue => (Joint(.1073308f,3.15f,3.04448f), Joint(.1932156f,-2.94f,11.8904f), .40084f),
-            BellyProfile.Yab => (Joint(.213621f,3.5f,12.86434f), Joint(.3154128f,1.65313f,7.98844f), .32385f),
-            BellyProfile.Neo => (Joint(.1628727f,1.46505f,11.62989f), Joint(.2898242f,.08891f,9.80763f), .41067f),
+            BellyProfile.Belly04 => (Bulge(.66f,-21,112), Joint(.26f,1,10), .1541085f),
+            BellyProfile.Eve => (Bulge(.60f,-16,113), Joint(.16f,0,7), .0658923f),
+            BellyProfile.Rue => (Joint(.2130141f,6.25165f,6.04222f), Joint(.3130093f,-4.7628f,19.26246f), .4002797f),
+            BellyProfile.Yab => (Joint(.3076142f,5.04f,18.52465f), Joint(.444732f,2.33091f,11.2637f), .3192585f),
+            BellyProfile.Neo => (Joint(.2443091f,2.19757f,17.44483f), Joint(.4347363f,.13336f,14.71144f), .4106632f),
             _ => throw new ArgumentOutOfRangeException(nameof(profile))
         };
         for (int i = 1; i < keys.Length; i++)
@@ -84,7 +85,9 @@ internal sealed class BellyCurve
             }
             root = root.Multiply(factor);
             var support = spine.Multiply(factor * Rise[i]);
-            var lower = profile == BellyProfile.Rue ? .10307592f * height * factor : 0;
+            if (profile is BellyProfile.Belly04 or BellyProfile.Eve)
+                support = support with { Gain = support.Gain + Vector3.UnitX * (.075f * Amount[i]) };
+            var lower = profile == BellyProfile.Rue ? .114f * height * factor : 0;
             keys[i] = new(root, support, lower, measure(root, support, lower));
         }
     }
@@ -104,14 +107,13 @@ internal sealed class BellyCurve
         var moved = Vector3.Transform(main.Offset, turn);
         var extra = 1000 * Vector3.Distance(main.Offset, moved);
         main = main with { Offset = moved };
-        var special = Profile is BellyProfile.Belly04 or BellyProfile.Eve;
         var peaks = a.Peaks.At(1-u,b.Peaks,u).At(1,weights,extra);
         var retained = Profile == BellyProfile.Rue && !bypassRue ? RueFactor(t) : 1;
         var size = tuning.Size * retained;
-        var ratio = special ? peaks.Ratio : peaks.StandardRatio;
+        var ratio = peaks.ProfileRatio;
         // Keep oversized previews inside the pose writer's per-bone limits.
         var length = Math.Max(lower, Math.Max(moved.Length(), spine.Offset.Length()));
-        ratio = Math.Max(ratio, Math.Max(length / .11499f, main.Gain.Y / .75f));
+        ratio = Math.Max(ratio, Math.Max(length / .11499f, Math.Max(main.Gain.Y, main.Gain.Z) / .75f));
         var limit = 1 / Math.Max(1, size * ratio);
         var applied = size * limit;
         return new(main.Multiply(applied), spine.Multiply(applied), peaks.At(applied,default,0), limit)

@@ -27,7 +27,7 @@ internal sealed unsafe class FamilyPose(IPlayerCharacter actor)
     internal bool Pending { get; private set; }
     private Vector3 lastPosition = actor.Position;
     private readonly Part?[] parts = new Part?[64];
-    private int hips, upper, fore, hand;
+    private int hips, upper, fore, hand, knuckle;
     private Quaternion rest;
     private readonly LegSet[] legs = [new(), new()];
     private int[] fromUpper = [], fromFore = [];
@@ -194,6 +194,8 @@ internal sealed unsafe class FamilyPose(IPlayerCharacter actor)
         var upperLength = Vector3.Distance(shoulder, elbow);
         var foreLength = Vector3.Distance(elbow, wrist);
         if (upperLength < .001f || foreLength < .001f) return false;
+        if (knuckle >= 0 && bones[knuckle].Valid)
+            target = BellyRub.WristTarget(target, right, shoulder, elbow, wrist, bones[knuckle].Position, pole);
         var bent = BellyRub.Elbow(shoulder, target, upperLength, foreLength, pole);
         var weight = BellyRub.Weight(elapsed);
         Turn(bones, fromUpper, shoulder, LabourLie.Part(LabourLie.FromTo(elbow - shoulder, bent - shoulder), weight));
@@ -237,7 +239,7 @@ internal sealed unsafe class FamilyPose(IPlayerCharacter actor)
 
     private void Bind(hkaSkeleton* skeleton)
     {
-        hips = upper = fore = hand = -1;
+        hips = upper = fore = hand = knuckle = -1;
         legs[0] = new();
         legs[1] = new();
         var count = skeleton->Bones.Length;
@@ -248,6 +250,7 @@ internal sealed unsafe class FamilyPose(IPlayerCharacter actor)
             else if (name == BellyRub.UpperArm) upper = i;
             else if (name == BellyRub.Forearm) fore = i;
             else if (name == BellyRub.Hand) hand = i;
+            else if (name == "j_naka_a_r") knuckle = i;
             for (int side = 0; side < 2; side++)
             {
                 if (name == LabourLie.Thighs[side]) legs[side].Thigh = i;

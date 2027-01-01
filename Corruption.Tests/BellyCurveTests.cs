@@ -31,22 +31,25 @@ public class BellyCurveTests
     }
 
     [Theory]
-    [InlineData(BellyProfile.Belly04, 84.03f)]
-    [InlineData(BellyProfile.Eve, 66.497f)]
-    [InlineData(BellyProfile.Rue, 3.04448f)]
-    [InlineData(BellyProfile.Yab, 12.86434f)]
-    [InlineData(BellyProfile.Neo, 11.62989f)]
+    [InlineData(BellyProfile.Belly04, 112f)]
+    [InlineData(BellyProfile.Eve, 113f)]
+    [InlineData(BellyProfile.Rue, 6.04222f)]
+    [InlineData(BellyProfile.Yab, 18.52465f)]
+    [InlineData(BellyProfile.Neo, 17.44483f)]
     public void SkinSelectsCurveAndEveryStepStaysWithinLimits(BellyProfile profile, float offset)
     {
         var fit = Fit(profile);
         Assert.Equal(profile, fit.Profile);
         Assert.Equal(offset, fit.Adjust(1,BellyTuning.Default).Main.Offset.Z * 1000, 2);
+        var width = fit.Special ? .075f : 0;
+        Assert.Equal(width, fit.Adjust(1,BellyTuning.Default).Spine.Gain.X, 5);
+        Assert.Equal(width * .3f, fit.Adjust(.5f,BellyTuning.Default).Spine.Gain.X, 5);
         var initial = new BellyPose(Vector3.One,Vector3.UnitY);
         for (int i = 0; i <= 100; ++i)
         foreach (float angle in new[] { -45f, 0, 45f })
         {
             var a = fit.Adjust(i / 100f, new(1.5f, angle, angle));
-            Assert.InRange(fit.Special ? a.Estimate.Ratio : a.Estimate.StandardRatio, 0, 1.00001f);
+            Assert.InRange(a.Estimate.ProfileRatio, 0, 1.00001f);
             foreach (var change in new[] { a.Main, a.Spine, new BellyChange(default,Vector3.UnitZ*a.Lower) })
             {
                 var (scale,move) = change.Transform(Quaternion.Identity,Quaternion.Identity);
@@ -71,7 +74,7 @@ public class BellyCurveTests
         Assert.Equal(raw.Spine.Offset.Z*mid.Retained,mid.Spine.Offset.Z,6);
         Assert.Equal(raw.Lower*mid.Retained,mid.Lower,6);
         Assert.Equal(fit.Adjust(.9f,BellyTuning.Default,true),fit.Adjust(.9f,BellyTuning.Default));
-        Assert.Equal(.103076f,fit.Adjust(1,BellyTuning.Default).Lower,5);
+        Assert.Equal(.114f,fit.Adjust(1,BellyTuning.Default).Lower,5);
     }
 
     [Fact]

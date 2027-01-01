@@ -12,6 +12,10 @@ public sealed class Settings : IPluginConfiguration
 
     public int Version { get; set; } = CurrentVersion;
 
+#if DEBUG
+    public System.Collections.Generic.HashSet<string> DebugChecks { get; set; } = [];
+#endif
+
     public bool ProgressSealed { get; set; }
 
     public bool PlateShowOwn { get; set; } = true;
@@ -89,6 +93,10 @@ public sealed class Settings : IPluginConfiguration
 
     // The active fluid source is detected at runtime.
 
+    public bool AllowCleaning { get; set; } = true;
+    public bool CleanSurface { get; set; } = true;
+    public bool CleanInside { get; set; } = true;
+    public int AutoClean { get; set; }
     public bool SlappyCumOnClimax { get; set; }
     public bool StartSlappyLinks { get; set; } = true;
     public bool TakePussyCreampies { get; set; } = true;

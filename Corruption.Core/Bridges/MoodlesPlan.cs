@@ -9,10 +9,12 @@ public enum MoodleKind
     AfterglowWine = 17, HairTrigger = 18, CumMagnet = 19, StreakCharm = 20, FertilityCharm = 21,
     VirilityTonic = 22, Contraceptive = 23, Toy = 24, VanityMirror = 25, AfterglowCandle = 26,
     Absolution = 27, Fatigue = 28, Lactating = 29, InLabour = 30,
+    Queasy = 31, Settled = 32, Aching = 33, Charging = 34, Charged = 35, OnStage = 36,
 }
 
 // Compare absolute deadlines, not ticking seconds. Reapplying a timed item extends the same status.
-public readonly record struct MoodleState(int Level, DateTime? UntilUtc = null, string? Father = null)
+public readonly record struct MoodleState(int Level, DateTime? UntilUtc = null, string? Father = null,
+    bool Slappy = false, SkinRegion Regions = SkinRegion.None)
 {
     // Moodles V2 reads milliseconds, then truncates to whole seconds.
     public long DurationMs(DateTime now) => UntilUtc is { } end
@@ -30,7 +32,9 @@ public readonly record struct MoodleState(int Level, DateTime? UntilUtc = null, 
 public readonly record struct MoodlesInput(bool Visible, double Arousal, int LayersWorn, bool InScene, int Watchers,
     bool WithBondedPartner, bool Refractory, bool Fading,
     bool Fertile = false, int Trimester = 0, bool Craving = false, bool Unsatisfied = false, bool Recovering = false,
-    IReadOnlyCollection<string>? Dripping = null, string? Father = null, int Milk = 0, bool Labour = false);
+    IReadOnlyCollection<string>? Dripping = null, string? Father = null, int Milk = 0, bool Labour = false,
+    bool Queasy = false, bool Settled = false, bool Aching = false, double Edge = 0, bool OnStage = false,
+    bool Slappy = false, SkinCoverage? Coverage = null);
 
 public static class MoodlesPlan
 {
@@ -59,6 +63,9 @@ public static class MoodlesPlan
             Unsatisfied = pregnant && p.Unsatisfied,
             Recovering = stage == PregnancyStage.Recovering,
             Milk = !Lactation.IsLactating(p, now) ? 0 : Lactation.IsFull(p, now) ? MilkFull : MilkLactating,
+            Queasy = Nurture.IsQueasy(p, now),
+            Settled = Nurture.IsSettled(p, now),
+            Aching = p.Aching,
             Labour = pregnant && Labour.IsOn(p),
             Father = pregnant && ApiSnapshots.Split(p.FatherKey).Name.Trim() is { Length: > 0 } name ? name : null,
         };
@@ -83,7 +90,18 @@ public static class MoodlesPlan
         if (input.Refractory) plan[MoodleKind.Refractory] = 1;
         if (input.Fading) plan[MoodleKind.Fading] = 1;
         if (input.Fertile) plan[MoodleKind.Fertile] = 1;
-        if (input.Milk > 0) plan[MoodleKind.Lactating] = input.Milk;
+        if (input.OnStage) plan[MoodleKind.OnStage] = 1;
+        if (input.Edge > 0) plan[input.Edge >= 1 ? MoodleKind.Charged : MoodleKind.Charging] = 1;
+        if (input.Milk > 0)
+        {
+            if (input.Aching) plan[MoodleKind.Aching] = 1;
+            else plan[MoodleKind.Lactating] = input.Milk;
+        }
+        if (!input.Labour && input.Trimester == 1)
+        {
+            if (input.Queasy) plan[MoodleKind.Queasy] = 1;
+            else if (input.Settled) plan[MoodleKind.Settled] = 1;
+        }
         if (input.Labour) plan[MoodleKind.InLabour] = 1;
         else if (input.Trimester is >= 1 and <= 3) plan[MoodleKind.Pregnant] = input.Trimester;
         if (input.Craving) plan[MoodleKind.Craving] = 1;
@@ -103,6 +121,10 @@ public static class MoodlesPlan
             result[kind] = new(level, Father: kind == MoodleKind.Pregnant ? input.Father : null);
         if (!input.Visible) return result;
 
+        if (input.Slappy && result.ContainsKey(MoodleKind.Marked))
+            result[MoodleKind.Marked] = new(input.Coverage?.Tier ?? 0, Slappy: true,
+                Regions: input.Coverage?.Regions ?? SkinRegion.None);
+
         // These are base statuses, independent of whether the player shares item details.
         if (ItemBook.PreventsConception(save, now)) result.Remove(MoodleKind.Fertile);
         if (save.Xp <= 0 && save.Level <= Progression.TierFloor(save.Level))
@@ -113,7 +135,8 @@ public static class MoodlesPlan
         {
             if (!MoodleCatalog.Items.TryGetValue(id, out var kind) || !ItemBook.IsActive(save, id, now)
                 || ItemCatalog.Find(id) is not { } item || !ItemBook.IsOffered(save, item)) continue;
-            result[kind] = new(effect.UntilUtc.HasValue ? 1 : effect.UsesLeft, effect.UntilUtc);
+            result[kind] = new(effect.UntilUtc.HasValue ? 1 : effect.UsesLeft, effect.UntilUtc,
+                Slappy: kind == MoodleKind.CumMagnet && input.Slappy);
         }
         if (Absolution.IsActive(save, now)) result[MoodleKind.Absolution] = new(1, save.AbsolvedUntilUtc);
         if (input.InScene && fatigue < 1 && !ItemBook.NoFatigue(save, now))

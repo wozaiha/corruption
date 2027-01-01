@@ -45,6 +45,31 @@ public class BellyRubPoseTests
         Assert.Equal(centre.Z + 0.2f, big.Z, 5);
     }
 
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1)]
+    public void PalmFollowsTheCircleWithoutMovingWristHeightOrDepth(int side)
+    {
+        var right = Vector3.UnitX;
+        var shoulder = new Vector3(side * .18f, .38f, 0);
+        var elbow = shoulder - Vector3.UnitY * .27f;
+        var wrist = elbow + Vector3.UnitZ * .25f;
+        var finger = wrist + Vector3.UnitZ * .1f;
+        var pole = right * side - Vector3.UnitY * .6f - Vector3.UnitZ * .2f;
+        for (float t = 0; t < 2; t += .1f)
+        {
+            var target = BellyRub.HandAt(RubShape.Default, Vector3.Zero, Vector3.UnitZ, Vector3.UnitY, right, .08f, t);
+            var aim = BellyRub.WristTarget(target, right, shoulder, elbow, wrist, finger, pole);
+            Assert.Equal(target.Y, aim.Y);
+            Assert.Equal(target.Z, aim.Z);
+            Assert.True((aim.X - target.X) * side > 0);
+            var bent = BellyRub.Elbow(shoulder, aim, .27f, .25f, pole);
+            var palm = aim + Vector3.Normalize(aim - bent) * .05f;
+            Assert.InRange(MathF.Abs(palm.X - target.X), 0, .002f);
+            Assert.Equal(target, BellyRub.WristTarget(target, right, shoulder, elbow, wrist, wrist, pole));
+        }
+    }
+
     [Fact]
     public void TheElbowKeepsBothLengthsAndBendsTowardThePole()
     {

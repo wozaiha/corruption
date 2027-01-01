@@ -14,9 +14,9 @@ public class BellyTagTests
         Assert.Null(BellyTag.From(p, now, new(0, 0, 0)));
         Assert.Null(BellyTag.From(p, now.AddDays(7), BellyTuning.Default));
         var tag = BellyTag.From(p, now, new(1.25f, -15, 25));
-        Assert.Equal("G1|42", tag?.Format());
+        Assert.Equal("G1|38", tag?.Format());
         Assert.Equal(tag, BellyTag.Parse(tag!.Value.Format()));
-        Assert.InRange(tag.Value.Progress, .55f, .56f);
+        Assert.InRange(tag.Value.Progress, .54f, .55f);
         Assert.Equal(BellyTuning.Default, tag.Value.Tuning);
         p.Enabled = false;
         Assert.Null(BellyTag.From(p, now, BellyTuning.Default));
@@ -40,8 +40,9 @@ public class BellyTagTests
         var now = EngineRig.T0;
         var p = new PregnancyState { Enabled = true, ConfirmedUtc = now, ConceivedUtc = now.AddDays(-7),
             DueUtc = now.AddDays(7), Expecting = [new(), new()] };
-        Assert.Equal("G1|42", BellyTag.From(p, now, BellyTuning.Default)?.Format());
+        Assert.Equal("G1|38", BellyTag.From(p, now, BellyTuning.Default)?.Format());
         Assert.Equal("G1|80", BellyTag.From(p, now.AddDays(6), new(.8f, 0, 0))?.Format());
+        Assert.Equal(0f, BellyTag.GrowthProgress(.1f, true));
         Assert.Equal(1f, BellyTag.GrowthProgress(1f, true));
     }
 

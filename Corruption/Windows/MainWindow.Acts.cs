@@ -23,7 +23,6 @@ public sealed partial class MainWindow
             Theme.Icon(FontAwesomeIcon.Link, Theme.Pink);
             ImGui.SameLine();
             ImGui.TextColored(Theme.PinkSoft, "Slappy DPS 联动");
-            Theme.NextPill("新功能", Theme.VioletSoft);
 
             var countDps = acts.File.CountSlappyDps;
             if (ImGui.Checkbox("将 Slappy DPS 互动计入进度", ref countDps))
@@ -53,6 +52,8 @@ public sealed partial class MainWindow
         TourService.Anchor(TourAnchors.ActFolders);
         if (foldersOpen)
         {
+            Theme.NewBadge(inline: false);
+            ImGui.SameLine();
             Theme.MutedWrapped("自动计入包含子文件夹和以后新增的模组。移动模组后请刷新。取消扫描会同时关闭该文件夹的自动计入。");
             ImGui.BeginChild("##folders", new Vector2(0, 170 * Scale), true);
             foreach (var folder in acts.AllFolders)

@@ -29,7 +29,7 @@ public static class MoodleCatalog
                 "不应期", "高潮的余韵尚未散去，身体还需要一点时间恢复。"),
             [MoodleKind.Fading] = new([214735, 215108, 215466], Debuff, MoodleType.Negative,
                 "堕落消退", "许久未曾放纵，堕落的印记正渐渐淡去。"),
-            [MoodleKind.Fertile] = new([212586, 215125, 215071], Blossom, MoodleType.Special,
+            [MoodleKind.Fertile] = new([212586, 215125, 215071], "ev_cure_hit0f", MoodleType.Special,
                 "易孕期", "正值易孕期，比平时更容易受孕。"),
             [MoodleKind.Pregnant] = new([215861, 215101, 212632], Plum, MoodleType.Positive),
             [MoodleKind.Craving] = new([215153, 214147, 215459], Heart, MoodleType.Special,
@@ -38,10 +38,22 @@ public static class MoodleCatalog
                 "欲求不满", "昨天的渴求未能满足，心里仍有些空落落的。"),
             [MoodleKind.Recovering] = new([212626, 214345, 229930], AbdominalRing, MoodleType.Positive,
                 "产后恢复", "分娩过后，身体正在慢慢恢复。"),
-            [MoodleKind.Lactating] = new([215828, 215696], Sparkle, MoodleType.Positive,
-                "泌乳中", "产后仍在分泌乳汁。"),
+            [MoodleKind.Lactating] = new([215828, 215696], "dk05ht_tel0h", MoodleType.Positive,
+                "泌乳中", "产后开始泌乳，胸前渐渐有了些许胀意。\n比平时更容易兴奋。"),
             [MoodleKind.InLabour] = new([215101, 212632], AbdominalRing, MoodleType.Special,
-                "即将分娩", "宝宝就要出生了。"),
+                "即将分娩", "阵痛一阵紧过一阵，腹中的孩子就要出生了。"),
+            [MoodleKind.Queasy] = new([215603, 215004], "dk05ht_sles0t", MoodleType.Negative,
+                "孕吐", "平日里喜欢的气味，如今也会惹得胃里一阵翻腾。"),
+            [MoodleKind.Settled] = new([214763, 213912, 212626], "ev_cure_hit0f", MoodleType.Positive,
+                "孕吐缓解", "胸口的闷意渐渐散去，终于又有了些亲近的兴致。\n今日余下的时间里，兴奋速度略有加快。"),
+            [MoodleKind.Aching] = new([216404, 215190], "mon_dpop001f", MoodleType.Negative,
+                "胀痛", "积得太久的乳汁让双乳隐隐作痛，连衣料的摩擦也令人难受。\n排乳前，兴奋速度有所减缓。"),
+            [MoodleKind.Charging] = new([214278, 215507], Buff, MoodleType.Special,
+                "蓄力中", "越是克制，心底的渴望便越是强烈。\n高潮时依照蓄力程度获得额外经验和罪币。"),
+            [MoodleKind.Charged] = new([215864, 214845, 219901], "classchng_sp1t", MoodleType.Special,
+                "满蓄力", "一再压抑的渴望已到了极限，几乎再也按捺不住。\n此时达到高潮，经验翻倍并额外获得罪币。"),
+            [MoodleKind.OnStage] = new([214284, 216413, 213716], "cbbm_idle_sp_1c0m", MoodleType.Special,
+                "表演中", "迎着众人的目光，尽情展示着自己的身姿。\n驻足观看的人也能获得旁观收益。"),
             [MoodleKind.Dripping] = new([215927, 215828, 215696], AbdominalRing, MoodleType.Special),
 
             [MoodleKind.Aphrodisiac] = new([215268], Heart, MoodleType.Positive, "燥热难耐",
@@ -85,6 +97,9 @@ public static class MoodleCatalog
     private static readonly Dictionary<MoodleKind, Guid> Ids = All.Keys.ToDictionary(
         kind => kind, kind => new Guid($"c0aa7105-0000-4c0e-9a11-{(int)kind + 1:x12}"));
 
+    public static string VfxFor(MoodleKind kind, int level)
+        => kind == MoodleKind.Lactating && level >= MoodlesPlan.MilkFull ? "cft_mseed1f" : All[kind].Vfx;
+
     public static Guid Id(MoodleKind kind) => Ids[kind];
 
 #if DEBUG
@@ -102,8 +117,11 @@ public static class MoodleCatalog
         return kind switch
         {
             MoodleKind.Aroused => ($"性欲高涨 {Roman(state.Level)}", ArousalText(state.Level)),
+            MoodleKind.Marked when state.Slappy => CumStatusText.Coverage(state.Level, state.Regions),
+            MoodleKind.CumMagnet when state.Slappy => (def.Title,
+                $"仿佛有股奇妙的引力，让伴侣不由得想要靠近。\n体表覆盖经验翻倍，任务额外计入一次。冷却期间不消耗。（剩余 {state.Level} 次）"),
             MoodleKind.Marked => CumStatusText.Layers(state.Level),
-            MoodleKind.Lactating when state.Level >= MoodlesPlan.MilkFull => ("乳汁充盈", "双乳已经胀满，等待排乳。"),
+            MoodleKind.Lactating when state.Level >= MoodlesPlan.MilkFull => ("乳汁充盈", "双乳已被乳汁胀得沉甸甸的，稍一碰触便有些发紧。\n此时排乳可获得全额罪币奖励。"),
             MoodleKind.Dripping => CumStatusText.Creampie(state.Level),
             MoodleKind.Pregnant => ($"孕{(state.Level == 1 ? "早" : state.Level == 2 ? "中" : "晚")}期",
                 MoodlesPlan.PregnantDescription(state.Father) + (state.Level switch

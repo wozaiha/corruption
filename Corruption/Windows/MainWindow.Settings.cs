@@ -290,6 +290,29 @@ public sealed partial class MainWindow
                 settings.Save();
             }
             Theme.MutedWrapped("DPS 互动时自动预热，双人提前约 14 秒，单人提前约 9 秒。双人预热会带动互动组的动画，请先和搭档确认。Slappy 开始预热后无法通过 Corr 撤回。");
+            ImGui.Separator();
+            var allowClean = settings.AllowCleaning;
+            if (ImGui.Checkbox("允许搭档为我舔净", ref allowClean))
+            {
+                settings.AllowCleaning = allowClean;
+                settings.Save();
+            }
+            Theme.NewBadge();
+            if (!allowClean) return;
+            var auto = settings.AutoClean;
+            var surface = settings.CleanSurface;
+            var inside = settings.CleanInside;
+            var changed = ImGui.Combo("自动接受护理", ref auto, ["每次询问", "仅羁绊", "当前搭档", "所有人"], 4);
+            changed |= ImGui.Checkbox("允许体表清理", ref surface);
+            changed |= ImGui.Checkbox("允许体内清理", ref inside);
+            if (changed)
+            {
+                settings.AutoClean = auto;
+                settings.CleanSurface = surface;
+                settings.CleanInside = inside;
+                settings.Save();
+            }
+            Theme.MutedWrapped("仅限 3 星码内、最近两分钟内互动过的搭档。未自动接受时会在主页询问。体表按部位从新到旧清理，每次 50 分。液滴 1 分、液丝 4 分，跨区液丝整条移除，最多 53 分。体内每次最多减少 50 单位。两项均通过反射修改本机 Slappy 数据。");
         });
     }
 

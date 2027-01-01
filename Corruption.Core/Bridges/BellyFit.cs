@@ -5,9 +5,11 @@ namespace Corruption.Core;
 public readonly record struct BellyJoint(Vector3 Origin, Quaternion Rest)
 {
     // Vertex motion for a unit gain along character Z, before blending by skin weights.
-    internal Vector3 Forward(Vector3 point)
+    internal Vector3 Forward(Vector3 point) => Displacement(point, Vector3.UnitZ);
+
+    internal Vector3 Displacement(Vector3 point, Vector3 gain)
         => Vector3.Transform(Vector3.Transform(point - Origin, Quaternion.Inverse(Rest))
-            * BellyShape.Axes(Rest, Vector3.UnitZ), Rest);
+            * BellyShape.Axes(Rest, gain), Rest);
 }
 
 public readonly record struct BellyChange(Vector3 Gain, Vector3 Offset)
@@ -22,6 +24,7 @@ public readonly record struct BellyEstimate(float Back, float Waist, float Seat,
 {
     internal float Ratio => Math.Max(Math.Max(Back / 2, Waist / 2), Math.Max(Seat / 3, Math.Max(Leg / 2, Chest / 3)));
     internal float StandardRatio => Math.Max(Math.Max(Back / 7, Waist / 7), Math.Max(Seat / 9, Math.Max(Leg / 4, Chest / 7)));
+    internal float ProfileRatio => Math.Max(Math.Max(Back / 10, Waist / 15), Math.Max(Seat / 15, Math.Max(Leg / 6, Chest / 10)));
     internal BellyEstimate At(float amount, BellyEstimate weights, float extra)
         => new(Back * amount + weights.Back * extra, Waist * amount + weights.Waist * extra,
             Seat * amount + weights.Seat * extra, Leg * amount + weights.Leg * extra,
@@ -74,7 +77,8 @@ public sealed record BellyFit(bool Special, BellyChange Main, BellyChange Spine,
 public sealed class BellyFitter(BellyJoint hip, BellyJoint spine, BellyJoint? bulge)
 {
     private enum Area { Back, Waist, Seat, Leg, Chest }
-    private readonly record struct Point(Area Area, Vector3 Spine, Vector3 Hip, Vector3 Bulge, float S, float H, float B, float Lower, Vector3 Vertical);
+    private readonly record struct Point(Area Area, Vector3 Spine, Vector3 Hip, Vector3 BulgeX, float S, float H, float B,
+        float Lower, Vector3 BulgeY, Vector3 SpineX, Vector3 BulgeZ);
     private readonly List<Point> points = [];
     // Mean forward displacement per abdominal band, linear in the two gains and shifts.
     private readonly Vector4[] front = new Vector4[3];
@@ -118,12 +122,10 @@ public sealed class BellyFitter(BellyJoint hip, BellyJoint spine, BellyJoint? bu
         }
         if (!rearPoint && !leg && !chest) return;
         var upper = spine.Forward(vertex);
-        var local = bulge is { } joint ? Vector3.Transform(Vector3.Transform(vertex - joint.Origin,
-            Quaternion.Inverse(joint.Rest)) * BellyShape.Axes(joint.Rest, BulgeGain), joint.Rest) : Vector3.Zero;
-        var vertical = b > 0 && bulge is { } root
-            ? Vector3.Transform(Vector3.Transform(vertex - root.Origin, Quaternion.Inverse(root.Rest))
-                * BellyShape.Axes(root.Rest, Vector3.UnitY), root.Rest) : default;
-        var point = new Point(default, upper, hip.Forward(vertex), local, s, h, b, lower, vertical);
+        var point = new Point(default, upper, hip.Forward(vertex),
+            bulge?.Displacement(vertex, Vector3.UnitX) ?? default, s, h, b, lower,
+            bulge?.Displacement(vertex, Vector3.UnitY) ?? default,
+            spine.Displacement(vertex, Vector3.UnitX), bulge?.Forward(vertex) ?? default);
         if (rearPoint && p.Y is >= -.257f and < .253f)
         {
             var region = p.Y >= .008f ? Area.Back : p.Y >= -.052f ? Area.Waist : Area.Seat;
@@ -149,10 +151,10 @@ public sealed class BellyFitter(BellyJoint hip, BellyJoint spine, BellyJoint? bu
             var w = special ? p.B : p.H;
             // Sum lengths rather than vectors so turning the hips against the spine cannot hide a peak.
             var delta = special
-                ? p.Bulge * (main.Gain.X / BulgeGain.X) + p.Vertical * (main.Gain.Y - BulgeGain.Y * (main.Gain.X / BulgeGain.X))
+                ? p.BulgeX * main.Gain.X + p.BulgeY * main.Gain.Y + p.BulgeZ * main.Gain.Z
                 : p.Hip * main.Gain.Z;
             float value = weights ? w : 1000 * (p.Lower * lower + w * (delta + main.Offset).Length()
-                + p.S * (p.Spine * support.Gain.Z + support.Offset).Length());
+                + p.S * (p.Spine * support.Gain.Z + p.SpineX * support.Gain.X + support.Offset).Length());
             int i = (int)p.Area;
             peaks[i] = Math.Max(peaks[i], value);
         }

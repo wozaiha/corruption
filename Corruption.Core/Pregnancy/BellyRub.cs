@@ -39,6 +39,28 @@ public static class BellyRub
         return hips + up * (shape.Up + sin * shape.Radius) + forward * (shape.Forward + MathF.Max(0f, bellyOut)) + right * (cos * shape.Radius);
     }
 
+    // Predict the two arm rotations before writing the pose. Centre the palm laterally
+    // without changing the fitted wrist depth or the height of the circle.
+    public static Vector3 WristTarget(Vector3 target, Vector3 right, Vector3 shoulder, Vector3 elbow,
+        Vector3 wrist, Vector3 knuckle, Vector3 pole)
+    {
+        var palm = (knuckle - wrist) * .5f;
+        var upper = Vector3.Distance(shoulder, elbow);
+        var fore = Vector3.Distance(elbow, wrist);
+        if (!(palm.LengthSquared() > 0 && palm.LengthSquared() < fore * fore * .25f)) return target;
+
+        var aim = target;
+        for (int i = 0; i < 2; i++)
+        {
+            var bent = Elbow(shoulder, aim, upper, fore, pole);
+            var turn = LabourLie.FromTo(elbow - shoulder, bent - shoulder);
+            var bend = LabourLie.FromTo(Vector3.Transform(wrist - elbow, turn), aim - bent);
+            var offset = Vector3.Transform(palm, bend * turn);
+            aim = target - right * Vector3.Dot(offset, right);
+        }
+        return aim;
+    }
+
     /// Where the elbow goes so the wrist reaches the target: the arm's two lengths kept, bent toward the pole. A
     /// target too far away gets a straight arm pointing at it, and one too close a fully bent one.
     public static Vector3 Elbow(Vector3 shoulder, Vector3 target, float upper, float fore, Vector3 pole)

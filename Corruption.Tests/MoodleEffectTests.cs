@@ -13,11 +13,21 @@ public class MoodleEffectTests
         Assert.Null(ItemBook.Use(save, id, now));
     }
 
+    [Theory]
+    [InlineData(MoodleKind.Lactating, MoodlesPlan.MilkLactating, "dk05ht_tel0h")]
+    [InlineData(MoodleKind.Lactating, MoodlesPlan.MilkFull, "cft_mseed1f")]
+    [InlineData(MoodleKind.OnStage, 1, "cbbm_idle_sp_1c0m")]
+    [InlineData(MoodleKind.Settled, 1, "ev_cure_hit0f")]
+    [InlineData(MoodleKind.Charged, 1, "classchng_sp1t")]
+    [InlineData(MoodleKind.Fertile, 1, "ev_cure_hit0f")]
+    public void SelectedEffectsFollowStatusAndMilkLevel(MoodleKind kind, int level, string expected)
+        => Assert.Equal(expected, MoodleCatalog.VfxFor(kind, level));
+
     [Fact]
     public void EveryStatusHasItsOwnIdentityAndExplicitHitEffect()
     {
         var kinds = Enum.GetValues<MoodleKind>();
-        Assert.Equal(31, kinds.Length);
+        Assert.Equal(37, kinds.Length);
         Assert.Equal(kinds.Length, MoodleCatalog.All.Count);
         Assert.Distinct(kinds.Select(MoodleCatalog.Id));
         Assert.Distinct(kinds.Select(k => MoodleCatalog.All[k].Icons[0]));
@@ -151,6 +161,79 @@ public class MoodleEffectTests
         Use(save, ItemIds.NumbingBalm, Now.AddSeconds(2));
         var plan = MoodlesPlan.Build(Visible, save, Now.AddSeconds(2), true, 1);
         Assert.Equal(MoodleKind.NumbingBalm, Assert.Single(plan).Key);
+    }
+
+    [Fact]
+    public void EdgeAndStageChangeOnlyAtTransitions()
+    {
+        var input = Visible with { Edge = .2, OnStage = true };
+        var plan = MoodlesPlan.Plan(input);
+        Assert.Contains(MoodleKind.OnStage, plan.Keys);
+        Assert.Contains(MoodleKind.Charging, plan.Keys);
+        Assert.Equal(plan, MoodlesPlan.Plan(input with { Edge = .95 }));
+        Assert.Equal(MoodleKind.Charged, Assert.Single(MoodlesPlan.Plan(Visible with { Edge = 1 })).Key);
+        Assert.Empty(MoodlesPlan.Plan(input with { Visible = false }));
+        Assert.Empty(MoodlesPlan.Plan(Visible));
+    }
+
+    [Fact]
+    public void PregnancyAndMilkStatesReplaceOneAnother()
+    {
+        var p = new PregnancyState();
+        PregnancyBook.Enable(p, true, false, 4, Now);
+        KnownPregnancy.Conceive(p, Now, "Test@World");
+        bool Has(MoodleKind kind) => MoodlesPlan.Plan(MoodlesPlan.WithPregnancy(Visible, p, Now)).ContainsKey(kind);
+        Assert.True(Has(MoodleKind.Queasy));
+        p.SettledDay = ResetClock.DayKey(Now);
+        Assert.False(Has(MoodleKind.Queasy));
+        Assert.True(Has(MoodleKind.Settled));
+        p.ConfirmedUtc = null;
+        Assert.False(Has(MoodleKind.Settled));
+        Assert.False(Has(MoodleKind.Queasy));
+        p = new PregnancyState();
+        PregnancyBook.Enable(p, true, false, 4, Now);
+        Lactation.Start(p, Now, startLevel: 100);
+        p.Aching = true;
+        Assert.True(Has(MoodleKind.Aching));
+        Assert.False(Has(MoodleKind.Lactating));
+        Lactation.Milk(p, Now);
+        Assert.False(Has(MoodleKind.Aching));
+        Assert.True(Has(MoodleKind.Lactating));
+    }
+
+    [Theory]
+    [InlineData(1, "零星沾染")]
+    [InlineData(10, "轻度沾染")]
+    [InlineData(25, "体液覆盖")]
+    [InlineData(50, "大量覆盖")]
+    [InlineData(100, "浑身湿透")]
+    public void CoverageKeepsOnlyTierAndRegions(int score, string title)
+    {
+        var regions = SkinRegion.Face | SkinRegion.LeftArm | SkinRegion.RightLeg | SkinRegion.LeftLeg;
+        MoodleState State(SkinCoverage? skin) => MoodlesPlan.Build(Visible with
+            { LayersWorn = 1, Slappy = true, Coverage = skin }, new(), Now, false, 1)[MoodleKind.Marked];
+        var state = State(new(score, 0, Regions: regions));
+        Assert.Equal(state, State(new(score + 1, 0, Regions: regions)));
+        var text = MoodleCatalog.Text(MoodleKind.Marked, state);
+        Assert.Equal(title, text.Title);
+        Assert.Contains("面部、左臂、双腿", text.Description);
+        Assert.DoesNotContain("层", text.Title);
+        Assert.Equal("留下印记", MoodleCatalog.Text(MoodleKind.Marked, State(null)).Title);
+    }
+
+    [Fact]
+    public void MagnetAndLayersFollowSource()
+    {
+        var save = new CharacterSave();
+        Use(save, ItemIds.CumMagnet, Now);
+        var input = Visible with { LayersWorn = 3 };
+        var cummy = MoodlesPlan.Build(input, save, Now, true, 1);
+        var slappy = MoodlesPlan.Build(input with { Slappy = true }, save, Now, true, 1);
+        const MoodleKind magnet = MoodleKind.CumMagnet;
+        Assert.Contains("3 层", MoodleCatalog.Text(MoodleKind.Marked, cummy[MoodleKind.Marked]).Description);
+        Assert.Contains("痕迹", MoodleCatalog.Text(magnet, cummy[magnet]).Description);
+        Assert.Contains("覆盖经验", MoodleCatalog.Text(magnet, slappy[magnet]).Description);
+        Assert.Contains("剩余 3 次", MoodleCatalog.Text(magnet, slappy[magnet]).Description);
     }
 
     [Fact]

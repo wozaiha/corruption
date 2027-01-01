@@ -25,9 +25,8 @@ public readonly record struct SlappyFluidBonus(double Surface, double Front, dou
         double Inside(float amount, double step)
         {
             if (amount <= 0) return 0;
-            // The first unit grants the base. Interpolate to the 50-unit point, then cap at three extra layers.
-            double units = amount < 50 ? 50 * Math.Max(0, amount - 1d) / 49 : amount;
-            return (baseLayers + Math.Min(3, units / step)) * perLayer;
+            // Fade the base together with the volume bonus below the first 50 units.
+            return (baseLayers * Math.Min(1, amount / 50d) + Math.Min(3, amount / step)) * perLayer;
         }
         return new(marked ? (coverage?.BonusTier(mods) ?? 3) * perLayer : 0, Inside(levels.Front.Amount, 50), Inside(levels.Rear.Amount, 100),
             (mods.MarkedCap ?? balance.MarkedFactorCap) - 1);
@@ -69,10 +68,13 @@ public sealed partial class SceneEngine
     private const int Filled = 8;
     public bool SlappyOnly { get; set; }
     private FluidSource? currentSource;
+    public bool UsesSlappy => currentSource == FluidSource.Slappy;
     public void SelectFluidSource(FluidSource source)
     {
         if (currentSource == source) return;
         currentSource = source;
+        Cleaning = null;
+        lickOffer = null;
         // Basic mode retains Corr's own landing checks without sending anything to Cummy.
         SlappyOnly = source != FluidSource.Cummy;
         pendingShot = null;

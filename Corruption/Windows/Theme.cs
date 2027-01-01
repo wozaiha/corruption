@@ -234,6 +234,13 @@ internal static class Theme
         Pill(text, color);
     }
 
+    // Mark new controls at their entry point. Review these calls with the next release checklist.
+    public static void NewBadge(bool inline = true)
+    {
+        if (inline) SameLineOrWrap(PillWidth("NEW"));
+        Pill("NEW", VioletSoft);
+    }
+
     /// How wide a checkbox with this label is.
     public static float CheckboxWidth(string label)
         => ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X + ImGui.CalcTextSize(label.Split("##")[0]).X;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using Corruption.Core;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
@@ -13,11 +14,64 @@ public sealed partial class MainWindow
     /// How long the last lick's answer stays on screen after the offer closes.
     private static readonly TimeSpan LickMessageFor = TimeSpan.FromSeconds(20);
 
+    private long cleanHoverUntil;
+    private static readonly CleanPart[] CleanParts = [CleanPart.Face, CleanPart.Chest, CleanPart.Belly, CleanPart.Back,
+        CleanPart.Butt, CleanPart.Arms, CleanPart.Legs, CleanPart.Front, CleanPart.Rear];
+
+    private void DrawSlappyCleaning(SceneEngine engine, PeerRecord? onlyFor, DateTime now)
+    {
+        if (scene.Sandbox || engine.IsPaused || engine.Save.Hidden || engine.IsExcluded) return;
+        if (onlyFor == null && scene.PendingClean is { } ask && ask.Tag.Until > now)
+        {
+            bool inside = ask.Tag.Inside;
+            Theme.MutedWrapped($"{ask.Peer.Name} 想为你舔净{CleanTag.Name(ask.Tag.Part)}。" +
+                (inside ? "将减少最多 50 单位储量。" : "优先清理最新的 50 分，跨区液丝会整条移除。"));
+            if (ImGui.Button("接受##clean")) scene.AnswerClean(ask.Tag, true);
+            ImGui.SameLine();
+            if (ImGui.Button("拒绝##clean")) scene.AnswerClean(ask.Tag, false);
+            ImGui.SameLine();
+            Theme.MutedText($"剩余 {Math.Ceiling((ask.Tag.Until-now).TotalSeconds)} 秒");
+        }
+        if (engine.Cleaning is not { } offer || offer.Until <= now ||
+            onlyFor != null && offer.Partner.Key != onlyFor.Key) return;
+        if (scene.CleanWaiting)
+        {
+            Theme.MutedText($"等待 {offer.Partner.Name} 确认护理…");
+            return;
+        }
+        if (ImGui.Button($"为 {offer.Partner.Name} 舔净##slpClean")) scene.AskClean(offer, offer.Suggested);
+        var at = new Vector2(ImGui.GetItemRectMin().X, ImGui.GetItemRectMax().Y);
+        var tick = Environment.TickCount64;
+        if (ImGui.IsItemHovered()) cleanHoverUntil = tick + 300;
+        ImGui.SameLine();
+        Theme.MutedText($"剩余 {Math.Ceiling((offer.Until-now).TotalSeconds)} 秒" + (offer.Paid ? " · 已结算" : ""));
+        if (scene.CleanStatus is { } message) Theme.MutedWrapped(message);
+        if (tick >= cleanHoverUntil || scene.CleanWaiting) return;
+        ImGui.SetNextWindowPos(at, ImGuiCond.Always);
+        ImGui.SetNextWindowBgAlpha(.89f);
+        if (ImGui.Begin("##slpCleanParts", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoDecoration |
+            ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoMove))
+        {
+            if (ImGui.IsWindowHovered()) cleanHoverUntil = tick + 300;
+            Theme.MutedText("体表 · 每次 50 分，液丝整条移除");
+            foreach (var part in CleanParts)
+            {
+                if (part == CleanPart.Front) Theme.MutedText("体内 · 每次最多 50");
+                else if (part is not (CleanPart.Face or CleanPart.Butt)) ImGui.SameLine();
+                if (ImGui.Button(CleanTag.Name(part))) scene.AskClean(offer, part);
+            }
+            if (ImGui.Button($"自动选择 · {CleanTag.Name(offer.Suggested)}")) scene.AskClean(offer, offer.Suggested);
+            if (scene.CleanWaiting) cleanHoverUntil = 0;
+        }
+        ImGui.End();
+    }
+
     /// The Lick clean button and its state. With <paramref name="onlyFor"/>, only when the offer is for that player,
     /// such as on their Nearby card.
     private void DrawLickClean(SceneEngine engine, PeerRecord? onlyFor)
     {
         var now = DateTime.UtcNow;
+        if (scene.UseSlappy) { DrawSlappyCleaning(engine, onlyFor, now); return; }
         var open = engine.LickOfferAt(now);
         var last = engine.LastLick;
         var shown = open ?? (last is { Message: not null } && now - (last.Until - AftercareRules.OfferFor) < AftercareRules.OfferFor + LickMessageFor ? last : null);

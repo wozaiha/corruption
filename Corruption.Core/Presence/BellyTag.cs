@@ -9,17 +9,23 @@ public readonly record struct BellyTag(float Progress, BellyTuning Tuning, int? 
     public const string Key = "CorruptionBelly";
     public const string LegacyKey = "Corruption.Belly";
 
+    private static float ProgressOf(PregnancyState state, DateTime now)
+        => (float)(PregnancyBook.DaysPregnant(state, now) / PregnancyBook.DaysLong);
+
+    private static float Amount(float progress, bool twins)
+        => Math.Min(1f, BellyCurve.AmountAt(progress) * (twins ? 1.25f : 1f));
+
     public static float GrowthProgress(float progress, bool twins)
-        => twins ? BellyCurve.ProgressAt(BellyCurve.AmountAt(progress) * 1.25f) : progress;
+        => twins ? BellyCurve.ProgressAt(Amount(progress, true)) : progress;
 
     public static float GrowthProgress(PregnancyState state, DateTime now)
-        => GrowthProgress((float)(PregnancyBook.DaysPregnant(state, now) / PregnancyBook.DaysLong),
-            PregnancyBook.ExpectsTwins(state));
+        => GrowthProgress(ProgressOf(state, now), PregnancyBook.ExpectsTwins(state));
 
     public static BellyTag? From(PregnancyState state, DateTime now, BellyTuning tuning)
     {
         if (!PregnancyBook.IsConfirmed(state) || (state.DueUtc <= now && !Labour.IsOn(state))) return null;
-        var amount = BellyCurve.AmountAt(GrowthProgress(state, now)) * tuning.Clamped().Size;
+        // Quantize the amount directly. Inverting and reapplying the curve loses half-percent ties.
+        var amount = Amount(ProgressOf(state, now), PregnancyBook.ExpectsTwins(state)) * tuning.Clamped().Size;
         return amount > .005f ? FromPercent((int)MathF.Round(amount * 100)) : null;
     }
 

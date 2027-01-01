@@ -110,8 +110,10 @@ public class CummyRewardTests
         return r;
     }
 
-    [Fact]
-    public void LickGoalsWaitForCummyV5()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LickGoalsWaitForCummyV5OrSlappy(bool slappy)
     {
         var save = new CharacterSave { Goals = { Seed = 1 } };
         var book = new GoalBook(save);
@@ -120,7 +122,8 @@ public class CummyRewardTests
             book.Roll(EngineRig.T0.AddDays(day));
             Assert.DoesNotContain(save.Goals.Daily.Concat(save.Goals.Weekly), g => g.Id is "d_lick" or "w_lick");
         }
-        save.HadCummyV5 = true;
+        save.HadCummyV5 = !slappy;
+        save.HadSlappy = slappy;
         var seen = new HashSet<string>();
         for (var day = 300; day < 1200; day++)
         {
