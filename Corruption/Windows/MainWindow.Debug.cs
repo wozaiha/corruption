@@ -755,6 +755,7 @@ public sealed partial class MainWindow
         scene.DebugTag = tag;
         DrawSimulatedSignal(engine);
         DrawSimulatedLanding(engine);
+        DrawSimulatedInterest(engine);
 
         if (ImGui.Button("兴奋度 +10##simulator")) engine.DebugSetArousal(Math.Min(99, engine.Save.Arousal + 10), DateTime.UtcNow);
         ImGui.SameLine();

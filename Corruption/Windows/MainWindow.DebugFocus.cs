@@ -16,6 +16,8 @@ public sealed partial class MainWindow
 
     private static readonly FocusCheck[] CurrentChecks =
     [
+        new("角色偏好与互动邀请", DebugGroup.Scene, "debugSimulator",
+            "设置身份、偏好和两个状态标签，检查名牌。通过模拟搭档测试邀请、回应、屏蔽及权限，沙盒内不外发。"),
         new("传送后恢复 Moodles", DebugGroup.Plugins, "debugPlugins",
             "开启 Moodles 联动并添加自己的状态，跨区后核对缺失状态恢复。手动删单项、切换角色和关闭联动时不应恢复。"),
         new("五人羁绊", DebugGroup.Character, "debugProgress",

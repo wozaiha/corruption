@@ -23,6 +23,8 @@ public interface IEngineHost
     /// Writes the signal tag, or removes it when null. False when it couldn't be written.
     bool PublishSignalTag(string? value);
 
+    bool PublishInterestTag(string? value) => true;
+    bool PublishPingTag(string? value) => true;
     bool PublishStageTag(string? value);
     bool PublishKinTag(string? value);
     bool PublishBumpTag(string? value);
@@ -105,7 +107,7 @@ public interface IEngineHost
 public readonly record struct VisiblePlayer(PeerRecord Player, double Distance, PoseKey? Pose, PresenceTag Tag, ExtraTag? Extra = null,
     BodyTag? Body = null, string? TitleId = null, PersonaTag? Persona = null, SignalTag? Signal = null,
     LandingTag? Landing = null, BondsTag? Bonds = null, bool AnimLocked = false, bool OnStage = false, Vector3? Position = null, KinTag? Kin = null,
-    BumpTag? Bump = null, RubTag? Rub = null, MilkTag? Milk = null);
+    BumpTag? Bump = null, RubTag? Rub = null, MilkTag? Milk = null, InterestTag? Interest = null, PingTag? Ping = null);
 
 /// One second's worth of game state.
 /// <param name="LayersWorn">Cummy layer stages worn, 0 when Cummy can't say.</param>
@@ -274,14 +276,16 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     public PlateValues? PlateOf(PeerRecord player)
         => tags.TryGetValue(player.Key, out var tag)
             ? new PlateValues(tag.Level, tag.Arousal, StarsOf(player), TitleOf(player), PersonaOf(player)?.Personality, onStage.Contains(player.Key),
-                KinOf(player)?.Born ?? 0, KinOf(player)?.Fathered ?? 0)
+                KinOf(player)?.Born ?? 0, KinOf(player)?.Fathered ?? 0, Role: InterestCatalog.RoleName(InterestOf(player)?.Role ?? Role.NotSet),
+                Body: BodyLabelOf(player), StatusTags: InterestOf(player)?.StatusText ?? "")
             : null;
 
     /// A nearby player's stars, from their extra tag; 0 when they have none.
     public int StarsOf(PeerRecord player) => extras.TryGetValue(player.Key, out var extra) ? extra.Stars : 0;
 
     public PlateValues OwnPlate => new(save.Level, save.Arousal, save.Prestige, TitleBook.Equipped(save)?.Id, PersonaBook.Personality(save).Id, OnStage,
-        save.Pregnancy.Enabled ? save.Pregnancy.ChildrenBorn : 0, save.Pregnancy.Enabled ? save.Pregnancy.Fathered : 0);
+        save.Pregnancy.Enabled ? save.Pregnancy.ChildrenBorn : 0, save.Pregnancy.Enabled ? save.Pregnancy.Fathered : 0,
+        Role: InterestCatalog.RoleName(save.Role), Body: OwnBodyLabel, StatusTags: InterestBook.TagOf(save).StatusText);
 
     public PlateScene OwnPlateScene => new(Status.Act is not null && !save.Paused, lastOwnClimax);
 
@@ -300,6 +304,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         personaPublisher.Forget();
         lastSignal = null;
         lastLanding = null;
+        lastInterest = null;
         lastBonds = null;
     }
 
@@ -399,6 +404,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
 
         ObserveHeart(now, sample.SlappyHeart ?? sample.Slappy?.Heart, sample.Levels, sample.Coverage, sample.Landings != null);
         var climaxed = ReadTags(now, sample.Visible);
+        ReadInterest(now, sample.Visible);
         LandWaiting(now);
         NoticeFatherhood(sample.SelfKey, sample.Visible);
         var bondNews = Bonds.Observe(sample.SelfKey, sample.Visible.Select(v => (v.Player, v.Extra, v.Bonds)));
@@ -585,6 +591,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         if (picker.Update(now) is { Alone: true }) LayerSelfAlone(null);
         PublishTag(now, sample.OwnAct is null ? null : sample.OwnPose ?? sample.OwnAct.Pose);
         PublishStage();
+        PublishInterest(now);
         PublishKin();
         PublishCare(now);
         PayRewards();
@@ -620,6 +627,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         heldClimax = false;
         shared.Reset();
         ReadTags(now, []);
+        ReadInterest(now, []);
         ReadCare(now, []);
         ClearEdge();
         if (sceneStarted is not null)
@@ -634,6 +642,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         PublishTag(now, null);
         OnStage = false;
         PublishStage();
+        PublishInterest(now);
         PublishKin();
         PublishCare(now);
     }

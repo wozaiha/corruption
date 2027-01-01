@@ -21,6 +21,7 @@ public sealed partial class MainWindow
         DrawPregnancyCard(engine);
         DrawOtherRub(engine, scene);
         DrawProfileCard(engine);
+        DrawInterestCard(engine);
         DrawPrestigeCard(engine);
         DrawStory(engine);
     }

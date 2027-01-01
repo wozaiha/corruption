@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using Corruption.Bridges;
 using Corruption.Core;
 using Corruption.Ipc;
@@ -21,6 +22,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static ICommandManager CommandManager { get; private set; } = null!;
     [PluginService] internal static IClientState ClientState { get; private set; } = null!;
     [PluginService] internal static ICondition Condition { get; private set; } = null!;
+    [PluginService] internal static IContextMenu ContextMenu { get; private set; } = null!;
     [PluginService] internal static IPlayerState PlayerState { get; private set; } = null!;
     [PluginService] internal static IObjectTable ObjectTable { get; private set; } = null!;
     [PluginService] internal static IDataManager DataManager { get; private set; } = null!;
@@ -36,7 +38,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private const string CommandName = "/corr";
 
-    private const string Usage = "/corr, /corr hud, /corr climax, /corr close, /corr together, /corr stage, /corr rub, /corr labour, /corr push, /corr milk, /corr plate, /corr hide, /corr clear, /corr pause, /corr resume, /corr prestige, /corr changelog, /corr tour";
+    private const string Usage = "/corr, /corr hud, /corr climax, /corr close, /corr together, /corr stage, /corr rub, /corr labour, /corr push, /corr milk, /corr ping, /corr plate, /corr hide, /corr clear, /corr pause, /corr resume, /corr prestige, /corr changelog, /corr tour";
 
     private readonly WindowSystem windows = new("Corruption");
     private readonly Settings settings;
@@ -52,6 +54,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly ChangelogWindow changelog;
     private readonly RewardPopup popup;
     private readonly InfoBar infoBar;
+    private readonly PingMenu pingMenu;
 
     public Plugin()
     {
@@ -102,6 +105,8 @@ public sealed class Plugin : IDalamudPlugin
         mainWindow.OpenChangelog = changelog.ShowAll;
         windows.AddWindow(new HudWindow(settings, scene, balance, ToggleMainWindow));
         windows.AddWindow(new ClimaxPickerWindow(scene, cummy));
+        windows.AddWindow(new InterestPopup(settings, scene));
+        pingMenu = new PingMenu(settings, scene);
         infoBar = new InfoBar(settings, scene, ToggleMainWindow, ToggleHud);
 
         CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand) { HelpMessage = $"Corruption 可用命令：{Usage}" });
@@ -123,6 +128,7 @@ public sealed class Plugin : IDalamudPlugin
 #endif
 
         infoBar.Dispose();
+        pingMenu.Dispose();
         scene.KeyPressed -= OnKey;
         api.Dispose();
         scene.Dispose();
@@ -139,6 +145,7 @@ public sealed class Plugin : IDalamudPlugin
         if (scene.ScreenCleared)
         {
             popup.DropAll();
+            scene.Engine?.Inbox.Clear();
             return;
         }
         using var theme = Theme.Push();
@@ -232,6 +239,24 @@ public sealed class Plugin : IDalamudPlugin
         });
     }
 
+    /// `/corr ping <intent>` on the player targeted: play, top, bottom, watch, show or cuddle.
+    private void Ping(string rest)
+    {
+        if (scene.Engine is not { } engine) return;
+        var choices = string.Join(", ", InterestCatalog.Intents.Select(i => i.Id));
+        if (scene.TargetPeer() is not { } target)
+        {
+            Notifier.Info("请先选中玩家，再输入 /corr ping 和以下意向之一 " + choices + ".");
+            return;
+        }
+        if (InterestCatalog.MatchIntent(rest) is not { } intent)
+        {
+            Notifier.Info(rest.Length == 0 ? $"请使用 /corr ping 加上以下意向之一 {choices}." : $"无法识别「{rest}」，可用意向 {choices}.");
+            return;
+        }
+        if (engine.Ping(DateTime.UtcNow, target, intent.Id) is { } refusal) Notifier.Info(refusal);
+    }
+
     private void OnCommand(string command, string args)
     {
         var words = args.Trim();
@@ -278,6 +303,9 @@ public sealed class Plugin : IDalamudPlugin
                         ? rubbing.RubOther(DateTime.UtcNow, carrier)
                         : rubbing.RubOwnBelly(DateTime.UtcNow)) is { } whyNot)
                     Notifier.Info(whyNot);
+                break;
+            case "ping":
+                Ping(space < 0 ? "" : words[(space + 1)..].Trim());
                 break;
             case "clear":
                 scene.ScreenCleared = !scene.ScreenCleared;

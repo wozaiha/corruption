@@ -114,6 +114,20 @@ public class FakeHost : IEngineHost
         return TagsWork;
     }
 
+    public List<string?> InterestTags { get; } = [];
+    public List<string?> PingTags { get; } = [];
+
+    public bool PublishInterestTag(string? value)
+    {
+        if (TagsWork) InterestTags.Add(value);
+        return TagsWork;
+    }
+
+    public bool PublishPingTag(string? value)
+    {
+        if (TagsWork) PingTags.Add(value);
+        return TagsWork;
+    }
     public List<string?> RubTags { get; } = [];
     public bool PublishBumpTag(string? value)
     {
@@ -361,6 +375,8 @@ public sealed class EngineRig
     public KinTag? BobKin;
     public BumpTag? BobBump;
     public MilkTag? BobMilk;
+    public InterestTag? BobInterest = InterestTag.Empty;
+    public PingTag? BobPing;
     public RubTag? BobRub;
     public bool Playing = true;
     public PoseKey? BobSeenPose = BobPose;
@@ -408,7 +424,7 @@ public sealed class EngineRig
             // Move a little, as a player would.
             var position = new Vector3((Now - T0).Minutes % 2, 0, 0);
             Engine.Sample(Now, new SceneSample(Playing ? Act : null, Playing ? Act.Pose : null, position,
-                (BobVisible ? [new VisiblePlayer(Bob, Distance, BobSeenPose, BobTag, BobExtra, BobBody, BobTitle, BobPersona, BobSignal, BobLanding, BobBonds, Kin: BobKin, Bump: BobBump, Rub: BobRub, Milk: BobMilk)] : new List<VisiblePlayer>()).Concat(Others).ToList(), Watchers, LayersWorn, SelfKey, null, Stages, Blocked, PartSizes, Creampies, Exclusion, Contact, SlappyHeart: SlappyHeart, Performer: Performer));
+                (BobVisible ? [new VisiblePlayer(Bob, Distance, BobSeenPose, BobTag, BobExtra, BobBody, BobTitle, BobPersona, BobSignal, BobLanding, BobBonds, Kin: BobKin, Bump: BobBump, Rub: BobRub, Interest: BobInterest, Ping: BobPing, Milk: BobMilk)] : new List<VisiblePlayer>()).Concat(Others).ToList(), Watchers, LayersWorn, SelfKey, null, Stages, Blocked, PartSizes, Creampies, Exclusion, Contact, SlappyHeart: SlappyHeart, Performer: Performer));
             Now = Now.AddSeconds(1);
         }
     }

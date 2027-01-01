@@ -60,6 +60,14 @@ public sealed partial class MainWindow
             ImGui.NewLine();
             Theme.MutedWrapped("称号来自个人资料页的选择，不由阶段决定。即使关闭文字，称号仍可在名字上方显示。");
 
+            var interest = settings.ShowInterestLine;
+            if (ImGui.Checkbox("显示身份、角色偏好和状态标签", ref interest))
+            {
+                settings.ShowInterestLine = interest;
+                settings.Save();
+            }
+            Theme.NewBadge();
+
             var size = settings.PlateScale;
             ImGui.SetNextItemWidth(180 * Scale);
             if (ImGui.SliderFloat("大小", ref size, 0.5f, 2f, "%.2f"))
@@ -82,7 +90,7 @@ public sealed partial class MainWindow
             TextRow("平时", "##steady", settings.PlateTemplate, t => settings.PlateTemplate = t);
             TextRow("兴奋时", "##act", settings.PlateActTemplate, t => settings.PlateActTemplate = t);
             TextRow("高潮时", "##climax", settings.PlateClimaxTemplate, t => settings.PlateClimaxTemplate = t);
-            Theme.MutedText("占位符：{tier} 阶段、{level} 等级、{arousal} 兴奋度、{arousalBar} 兴奋条\n{prestige} 星级、{title} 称号、{personality} 性格、{children} 子女数");
+            Theme.MutedText("占位符：{tier} 阶段、{level} 等级、{arousal} 兴奋度、{arousalBar} 兴奋条\n{prestige} 星级、{title} 称号、{personality} 性格、{children} 子女数\n{role} 角色偏好、{body} 身份、{tags} 状态标签");
 
             var unknown = PlateComposer.UnknownTokens(settings.PlateTemplate + settings.PlateActTemplate + settings.PlateClimaxTemplate);
             if (unknown.Count > 0) ImGui.TextColored(Theme.Warning, $"未知占位符：{string.Join(", ", unknown)}");
@@ -124,6 +132,8 @@ public sealed partial class MainWindow
     private void DrawPlatePreview(RenderedPlate preview)
     {
         var title = settings.TitlePosition == TitlePosition.Off ? null : preview.Title;
+        if (settings.ShowInterestLine && preview.Interest.Length > 0)
+            DrawPreviewTitle(new PlateTitle(preview.Interest, PlateComposer.InterestColor));
         if (title is not null && settings.TitlePosition == TitlePosition.Above) DrawPreviewTitle(title);
         DrawPreviewText(preview);
         if (title is not null && settings.TitlePosition == TitlePosition.Below)

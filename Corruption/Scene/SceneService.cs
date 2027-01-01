@@ -457,11 +457,13 @@ public sealed partial class SceneService : IDisposable, IEngineHost
         var labels = new Dictionary<uint, RenderedPlate>();
         var titles = settings.TitlePosition != TitlePosition.Off;
 
-        // With the text turned off, the title can still show on its own.
+        // With the text turned off, the title and the interest line can still show on their own.
         RenderedPlate? Label(bool showText, PlateValues values, PlateScene scene)
         {
+            var interest = settings.ShowInterestLine ? values.Interest : "";
             var label = showText ? PlateComposer.ComposeNow(now, texts, values, scene) : titles ? PlateComposer.TitleOnly(values) : null;
-            return titles || label is null ? label : label with { Title = null };
+            if (label is null) return interest.Length > 0 ? new RenderedPlate("", Vector3.One, null, null, interest) : null;
+            return label with { Title = titles ? label.Title : null, Interest = interest };
         }
 
         if (!engine.IsExcluded && Label(settings.PlateShowOwn, engine.OwnPlate, engine.OwnPlateScene) is { } own) labels[me.EntityId] = own;
@@ -502,6 +504,8 @@ public sealed partial class SceneService : IDisposable, IEngineHost
         DebugOnStage = false;
         DebugBump = null;
         DebugRub = null;
+        DebugInterest = InterestTag.Empty;
+        DebugPing = null;
         DebugMilk = null;
         DebugKin = null;
         PreviewPeer = null;
@@ -529,6 +533,8 @@ public sealed partial class SceneService : IDisposable, IEngineHost
         heels.PublishKin(null);
         heels.PublishBump(null);
         heels.PublishRub(null);
+        heels.PublishInterest(null);
+        heels.PublishPing(null);
         heels.PublishMilk(null);
         if (id == 0) return;
         cummy.ReadLayerCount();
@@ -840,6 +846,7 @@ public sealed partial class SceneService : IDisposable, IEngineHost
             nearby.Add((pc.EntityId, new VisiblePlayer(player, distance, observed, tag, heels.ReadExtra(pc.ObjectIndex),
                 body, heels.ReadTitle(pc.ObjectIndex), heels.ReadPersona(pc.ObjectIndex), heels.ReadSignal(pc.ObjectIndex), heels.ReadLanding(pc.ObjectIndex), heels.ReadBonds(pc.ObjectIndex), AnimLocked: animLocked, OnStage: onStage, Position: pc.Position,
                 Kin: heels.ReadKin(pc.ObjectIndex), Bump: bump, Rub: heels.ReadRub(pc.ObjectIndex),
+                Interest: heels.ReadInterest(pc.ObjectIndex), Ping: heels.ReadPing(pc.ObjectIndex),
                 Milk: heels.ReadMilk(pc.ObjectIndex))));
             if (!linked || tag.Paused) continue;
             if (slappyPartner?.Partner is not { } best || distance < best.Distance)
@@ -866,7 +873,7 @@ public sealed partial class SceneService : IDisposable, IEngineHost
         if (DebugPartnerActive)
         {
             nearby.Add((0, new VisiblePlayer(new PeerRecord { Name = DebugName, World = DebugWorld }, DebugDistance,
-                DebugPartnerAnimLocked ? null : DebugTag.Pose, DebugTag, DebugExtra, DebugBody, DebugTitle, DebugPersona, DebugSignal, DebugLanding, AnimLocked: DebugPartnerAnimLocked, OnStage: DebugOnStage, Bump: DebugBump, Rub: DebugRub,
+                DebugPartnerAnimLocked ? null : DebugTag.Pose, DebugTag, DebugExtra, DebugBody, DebugTitle, DebugPersona, DebugSignal, DebugLanding, AnimLocked: DebugPartnerAnimLocked, OnStage: DebugOnStage, Bump: DebugBump, Rub: DebugRub, Interest: DebugInterest, Ping: DebugPing,
                 Milk: DebugMilk, Kin: DebugKin)));
             if (performer == null && DebugDistance <= balance.WatchRadiusYalms && AudienceCheck.IsPerforming(DebugOnStage, DebugTag))
                 performer = nearby[^1].Player.Player;
@@ -958,6 +965,8 @@ public sealed partial class SceneService : IDisposable, IEngineHost
 
     public bool PublishBumpTag(string? value) => Sandbox || heels.PublishBump(value);
     public bool PublishMilkTag(string? value) => Sandbox || heels.PublishMilk(value);
+    public bool PublishInterestTag(string? value) => Sandbox || heels.PublishInterest(value);
+    public bool PublishPingTag(string? value) => Sandbox || heels.PublishPing(value);
     public bool PublishRubTag(string? value) => Sandbox || heels.PublishRub(value);
 
     public bool PublishKinTag(string? value) => Sandbox || heels.PublishKin(value);
@@ -1230,6 +1239,10 @@ public sealed partial class SceneService : IDisposable, IEngineHost
     public PersonaTag? DebugPersona { get; set; }
     public SignalTag? DebugSignal { get; set; }
     public LandingTag? DebugLanding { get; set; }
+
+    /// The simulated player can be pinged, and can ping.
+    public InterestTag? DebugInterest { get; set; } = InterestTag.Empty;
+    public PingTag? DebugPing { get; set; }
 
     /// This character's own landing tag, as SimpleHeels has it.
     public LandingTag? DebugOwnLanding => heels.ReadLanding(0);

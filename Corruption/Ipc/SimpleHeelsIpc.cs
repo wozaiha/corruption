@@ -49,6 +49,8 @@ public sealed class SimpleHeelsIpc : IDisposable
         PublishKin(null);
         PublishBump(null);
         PublishRub(null);
+        PublishInterest(null);
+        PublishPing(null);
         PublishMilk(null);
         PublishClean(false, null);
         PublishClean(true, null);
@@ -126,6 +128,30 @@ public sealed class SimpleHeelsIpc : IDisposable
     }
 
     /// Writes that the local player has asked to rub someone's belly, or removes it when null.
+
+    /// Writes the local player's interest tag (role and status tags), or removes it when null.
+    public bool PublishInterest(string? value) => Write(InterestTag.Key, value);
+
+    /// Another player's interest tag, or null when their client has none.
+    public InterestTag? ReadInterest(int objectIndex)
+    {
+        if (!IsAvailable) return null;
+        try { return InterestTag.Parse(getTag.InvokeFunc(objectIndex, InterestTag.Key)); }
+        catch { return null; }
+    }
+
+    /// Writes that the local player has pinged someone, or removes it when null.
+    public bool PublishPing(string? value) => Write(PingTag.Key, value);
+
+    /// Another player's ping, or null when there's none.
+    public PingTag? ReadPing(int objectIndex)
+    {
+        if (!IsAvailable) return null;
+        try { return PingTag.Parse(getTag.InvokeFunc(objectIndex, PingTag.Key)); }
+        catch { return null; }
+    }
+
+
     public bool PublishRub(string? value) => Write(RubTag.Key, value);
 
     /// Another player's ask to rub a belly, or null when there's none.
@@ -210,6 +236,8 @@ public sealed class SimpleHeelsIpc : IDisposable
         ReadTag(BondsTag.Key, BondsTag.Parse);
         ReadTag(KinTag.Key, KinTag.Parse);
         ReadTag(BumpTag.Key, BumpTag.Parse);
+        ReadTag(InterestTag.Key, InterestTag.Parse);
+        ReadTag(PingTag.Key, PingTag.Parse);
         ReadTag(RubTag.Key, RubTag.Parse);
         ReadTag(MilkTag.Key, MilkTag.Parse);
         ReadTag<CleanTag>(CleanTag.AskKey, raw => CleanTag.Parse(raw, DateTime.UtcNow));

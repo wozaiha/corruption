@@ -47,7 +47,10 @@ public sealed partial class MainWindow
         ImGui.BeginChild($"##settingsPage{settingsTab}", Vector2.Zero);
         switch (settingsTab)
         {
-            case SettingsTab.General: DrawSettingsGeneral(); break;
+            case SettingsTab.General:
+                DrawSettingsGeneral();
+                DrawPingSettings(engine);
+                break;
             case SettingsTab.Display: DrawSettingsDisplay(); break;
             case SettingsTab.Integration:
                 DrawCummySettings(engine);
