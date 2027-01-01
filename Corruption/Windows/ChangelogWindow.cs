@@ -4,6 +4,7 @@ using Corruption.Core;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility;
+using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 
 namespace Corruption.Windows;
@@ -47,6 +48,14 @@ public sealed class ChangelogWindow : Window
         foreach (var entry in showing)
         {
             Theme.Heading(FontAwesomeIcon.Star, $"版本 {entry.Version}");
+            if (entry.Warning is { } warning)
+            {
+                using var color = ImRaii.PushColor(ImGuiCol.Text, Theme.Warning);
+                Theme.Icon(FontAwesomeIcon.ExclamationTriangle, Theme.Warning);
+                ImGui.SameLine();
+                ImGui.TextWrapped(warning);
+                ImGuiHelpers.ScaledDummy(4f);
+            }
             foreach (var note in entry.Notes)
             {
                 ImGui.Bullet();

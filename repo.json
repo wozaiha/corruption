@@ -20,7 +20,7 @@
     "IsTestingExclusive": false,
     "DownloadLinkInstall": "https://github.com/wozaiha/corruption/releases/download/zh-cn-0.4.2.15/Corruption.zip",
     "DownloadLinkUpdate": "https://github.com/wozaiha/corruption/releases/download/zh-cn-0.4.2.15/Corruption.zip",
-    "Changelog": "连续动作满 10 秒后补发前 10 秒收益，之后每秒结算经验和兴奋度。整场同步改为预测满值后倒计时 14 秒，双方需更新。Slappy 联动支持提前预热。",
+    "Changelog": "新增手动蓄力、舞台旁观收益、双胞胎、孕期照护和事后护理。优化 Slappy 联动及状态特效。已开启怀孕的玩家请检查「设置 → 怀孕」，互动分娩、产后泌乳及相关 Slappy 特效默认开启。",
     "LastUpdate": "1798723612"
   }
 ]

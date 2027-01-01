@@ -1,7 +1,7 @@
 namespace Corruption.Core;
 
 /// One release's notes, as players read them.
-public sealed record ChangelogEntry(string Version, IReadOnlyList<string> Notes);
+public sealed record ChangelogEntry(string Version, IReadOnlyList<string> Notes, string? Warning = null);
 
 /// What changed in each release, shown once after an update. Add the new release at the top of Entries, with the
 /// version it ships as in Corruption.csproj.
@@ -9,6 +9,14 @@ public static class Changelog
 {
     public static readonly IReadOnlyList<ChangelogEntry> Entries =
     [
+        new("0.4.2.16",
+        [
+            "动作文件夹可自动计入新增模组。新增手动蓄力、多人场景奖励和舞台旁观收益。",
+            "新增双胞胎、产检、孕期照护、互动分娩和产后泌乳。优化孕腹外观，支持预览新生儿模型。",
+            "联动优先使用 Slappy，优化体液加成和深度显示。新增事后护理，需双方更新。",
+            "新增 Moodles 状态和特效。设置按功能分组，新选项标有 NEW。",
+            "新增存档校验和备份恢复提示。每日、每周刷新时间分别为北京时间 23 点、周二 16 点。",
+        ], Warning: "已开启怀孕的玩家请检查「设置 → 怀孕」。互动分娩、产后泌乳及相关 Slappy 特效默认开启，请按个人偏好调整。"),
         new("0.4.2.15",
         [
             "新版 Slappy 按前后穴储量分别计算经验加成，与体表加成叠加，默认上限为 30%。",
