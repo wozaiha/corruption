@@ -21,6 +21,47 @@ public sealed class SlappyEventTests
     }
 
     [Theory]
+    [InlineData(0, Anatomy.Vagina, true, 1)]
+    [InlineData(1, Anatomy.Penis, true, 1)]
+    [InlineData(0, Anatomy.Penis, true, 0)]
+    [InlineData(0, Anatomy.Vagina, false, 0)]
+    [InlineData(1, Anatomy.Vagina, false, 0)]
+    [InlineData(2, Anatomy.Vagina, true, 0)]
+    public void ExplicitSpotOverridesOnlyGiverAnatomy(int spot, Anatomy receiver, bool enabled, int expected)
+    {
+        r.BobBody = BodyTag.Empty with { Flags = BodyFlags.Vagina | BodyFlags.CanBreed };
+        r.Save.Anatomy = receiver;
+        PregnancyBook.Enable(r.Save.Pregnancy, true, false, 5, r.Now);
+        if (spot == 0) r.Engine.TakePussyCreampies = enabled;
+        else r.Engine.TakeAssCreampies = enabled;
+        for (int i = 0; i <= 11; i++) Sample(i);
+        Sample(12, came: spot);
+        Assert.Equal(expected, Count("Creampies"));
+        Assert.Equal(expected == 1 && spot == 0, PregnancyBook.IsPregnant(r.Save.Pregnancy));
+    }
+
+    [Fact]
+    public void ExplicitSpotDoesNotOverrideBreedingConsent()
+    {
+        r.BobBody = BodyTag.Empty with { Flags = BodyFlags.Vagina };
+        PregnancyBook.Enable(r.Save.Pregnancy, true, false, 5, r.Now);
+        for (int i = 0; i <= 11; i++) Sample(i);
+        Sample(12, came: 0);
+        Assert.Equal(1, Count("Creampies"));
+        Assert.False(PregnancyBook.IsPregnant(r.Save.Pregnancy));
+    }
+
+    [Fact]
+    public void ReflectionAloneStillChecksGiverAnatomy()
+    {
+        r.BobBody = BodyTag.Empty with { Flags = BodyFlags.Vagina };
+        for (int i = 0; i <= 11; i++) Sample(i);
+        Sample(12, inside: true);
+        Assert.Equal(1, Count("PartnerClimaxes"));
+        Assert.Equal(0, Count("Creampies"));
+    }
+
+    [Theory]
     [InlineData(0, 1)]
     [InlineData(2, 0)]
     public void ExplicitSpotWinsAndRepeatedEventsDoNotPayAgain(int spot, int count)
@@ -31,6 +72,72 @@ public sealed class SlappyEventTests
         Assert.Equal(1, Count("PartnerClimaxes"));
         Assert.Equal(count, Count("Creampies"));
         Assert.Contains("Dps.Live.Came", r.Engine.SlappyEventStatus);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void ExplicitReportCompletesAnUnconfirmedReflection(bool inside, bool ambiguous)
+    {
+        PregnancyBook.Enable(r.Save.Pregnancy, true, false, 5, r.Now);
+        r.BobBody = BodyTag.Empty with { Flags = BodyFlags.CanBreed };
+        for (int i = 0; i < 12; i++) Sample(i);
+        Sample(12, corr: 1);
+        Sample(13, corr: 1, inside: inside, ambiguous: ambiguous);
+        Assert.Equal(0, Count("Creampies"));
+        Sample(14, corr: 1, came: 0);
+        Assert.True(PregnancyBook.IsPregnant(r.Save.Pregnancy));
+        Sample(15, corr: 1, came: 0);
+        Assert.Equal(1, Count("Creampies"));
+        Assert.Equal(1, Count("PartnerClimaxes"));
+    }
+
+    [Theory]
+    [InlineData(16, 0, 1)]
+    [InlineData(17, 2, 0)]
+    [InlineData(18, 0, 1)]
+    public void ExplicitReportReplacesOrDeduplicatesPendingCorrLanding(int reportAt, int spot, int expected)
+    {
+        r.Host.InsideHole = CreampieAim.Pussy;
+        for (int i = 0; i <= 24; i++)
+            Sample(i, corr: i >= 12 ? 1 : 0, came: i == reportAt ? spot : null);
+        Assert.Equal(expected, Count("Creampies"));
+        Assert.Equal(1, Count("PartnerClimaxes"));
+    }
+
+    [Fact]
+    public void LateReportDoesNotDuplicateReflectionOrExtendItsWindow()
+    {
+        for (int i = 0; i <= 27; i++)
+        {
+            Sample(i, inside: i == 12 ? true : null, came: i is 16 or 26 or 27 ? 0 : null);
+            if (i == 26) Assert.Equal(1, Count("Creampies"));
+        }
+        Assert.Equal(2, Count("Creampies"));
+        Assert.Equal(1, Count("PartnerClimaxes"));
+    }
+
+    [Theory]
+    [InlineData(14, 1, 1, 0)]
+    [InlineData(15, 2, 1, 0)]
+    [InlineData(59, 2, 1, 0)]
+    [InlineData(60, 2, 2, 1)]
+    public void ReportAndRewardBoundaries(int gap, int landings, int climaxes, int extraPayments)
+    {
+        var control = new SlappyEventTests();
+        foreach (var rig in new[] { r, control.r })
+            rig.Save.Goals.Achievements.UnionWith(GoalCatalog.Achievements.Select(a => a.Id));
+        for (int i = 0; i <= 12 + gap; i++)
+        {
+            Sample(i, came: i == 12 || i == 12 + gap ? 0 : null);
+            control.Sample(i, came: i == 12 ? 0 : null);
+        }
+        Assert.Equal(landings, Count("Creampies"));
+        Assert.Equal(climaxes, Count("PartnerClimaxes"));
+        var bonus = CreampieRules.Xp + r.Balance.ClimaxXp * r.Balance.PartnerClimaxShare;
+        static double TotalXp(EngineRig rig) => rig.Save.Xp + Enumerable.Range(1, rig.Save.Level - 1)
+            .Sum(level => Progression.XpToNext(level, rig.Balance));
+        Assert.Equal(TotalXp(control.r) + bonus * extraPayments, TotalXp(r), 6);
     }
 
     [Fact]

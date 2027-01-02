@@ -122,6 +122,7 @@ public sealed partial class SceneService : IDisposable, IEngineHost
         set => plates.Hidden = value;
     }
 
+    internal WornBodyCheck Worn { get; } = new();
     internal BellyRenderer Belly { get; } = new();
 
     private readonly ContactService contact = new();
@@ -355,6 +356,8 @@ public sealed partial class SceneService : IDisposable, IEngineHost
 
         if (Engine is { } engine && Plugin.ObjectTable.LocalPlayer is { } me)
         {
+            Worn.Update(me);
+            engine.NoteDetectedAnatomy(Worn.Current);
             var pose = PoseReader.Read(me);
             var act = detector.Update(now, pose, PoseReader.RaceCode(me));
 #if DEBUG
@@ -519,6 +522,7 @@ public sealed partial class SceneService : IDisposable, IEngineHost
 #endif
         slappy.Drain(reports);
         landings.Dispose();
+        Worn.Reset();
         contentId = id;
         Engine = null;
         ScreenCleared = false;
@@ -1293,7 +1297,7 @@ public sealed partial class SceneService : IDisposable, IEngineHost
         var anatomy = Engine?.BodyOf(new PeerRecord { Name = target.Name.TextValue, World = target.HomeWorld.Value.Name.ExtractText() })?.Anatomy ?? Anatomy.NotSet;
         DebugLog($"对方身体类型：{anatomy}.");
         if (AimFrom(me, target, anatomy) is null) DebugLog("无法同时读取双方的骨骼。");
-        var own = Engine?.Save.Anatomy ?? Anatomy.NotSet;
+        var own = Engine?.Save.OwnAnatomy ?? Anatomy.NotSet;
         InsideFrom(target, me, anatomy, own, entering: false);
         InsideFrom(me, target, own, anatomy, entering: true);
         DebugInside(target, me, "对方前端到我的各入口");

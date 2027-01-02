@@ -24,8 +24,8 @@ public sealed partial class SceneEngine
 
     private void OfferCleaning(PeerRecord who, DateTime now)
     {
-        var hole = host.InsideOnto(who, save.Anatomy, BodyOf(who)?.Anatomy ?? Anatomy.NotSet);
-        var part = (hole ?? host.AimOnto(who, save.Anatomy)?.FirstOrDefault()) switch
+        var hole = host.InsideOnto(who, save.OwnAnatomy, BodyOf(who)?.Anatomy ?? Anatomy.NotSet);
+        var part = (hole ?? host.AimOnto(who, save.OwnAnatomy)?.FirstOrDefault()) switch
         {
             CreampieAim.Pussy => CleanPart.Front, CreampieAim.Ass => CleanPart.Rear,
             "mo" => CleanPart.Face, "ch" => CleanPart.Chest, "bk" => CleanPart.Back,

@@ -639,6 +639,15 @@ public sealed partial class MainWindow
     /// What the in-game spike needs: raw pose state, and what Penumbra serves for the current pose.
     private void DrawDetectionSpike()
     {
+        if (scene.Engine is { } engine)
+        {
+            DrawReadings("anatomy", 6, r =>
+            {
+                var save = engine.Save;
+                r.Add($"身体特征 · {AnatomyNames[(int)save.Anatomy]}　{AnatomyResult(save, save.Anatomy, scene.Worn.Current)}");
+                foreach (var line in scene.Worn.Details) r.Add(line);
+            });
+        }
         DrawReadings("detection", 13, r =>
         {
             var me = Plugin.ObjectTable.LocalPlayer;

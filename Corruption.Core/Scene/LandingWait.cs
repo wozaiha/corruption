@@ -57,5 +57,7 @@ public sealed class LandingWait
         return due ?? (IReadOnlyList<LandingDue>)[];
     }
 
+    public void Forget(string giverKey) => waiting.Remove(giverKey);
+
     public void Clear() => waiting.Clear();
 }

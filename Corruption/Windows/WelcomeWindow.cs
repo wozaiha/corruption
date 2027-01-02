@@ -24,7 +24,6 @@ public sealed class WelcomeWindow : Window
     internal static readonly string[] DifficultyNames = ["轻松", "普通", "困难"];
     internal static readonly string[] DecayNames = ["关闭", "轻微", "普通", "严苛"];
     private static readonly string[] ClimaxNames = ["达到 100 时自动触发", "仅手动"];
-    private static readonly string[] AnatomyNames = ["未设置", "阴茎", "阴道", "两者都有"];
 
     private readonly Settings settings;
     private readonly SceneService scene;
@@ -382,8 +381,9 @@ public sealed class WelcomeWindow : Window
         Theme.CardBox("anatomy", () =>
         {
             Theme.Heading(FontAwesomeIcon.User, "身体特征");
-            Theme.Choice("anatomy", AnatomyNames, ref anatomy);
-            Theme.MutedWrapped("高潮时，对方客户端将按此设置确定起点。选择两者时采用阴茎，未设置时根据模型骨骼推断。");
+            Theme.Choice("anatomy", MainWindow.AnatomyNames, ref anatomy);
+            Theme.MutedWrapped(MainWindow.AnatomyResult(engine.Save, (Anatomy)anatomy, scene.Worn.Current));
+            Theme.MutedWrapped(MainWindow.AnatomyHint);
         });
 
         Theme.CardBox("pregnancy", () =>
@@ -503,7 +503,7 @@ public sealed class WelcomeWindow : Window
                 Line("性格", PersonaCatalog.FindPersonality(personality)?.Name ?? "未选择");
                 Line("特质", traits.Count == 0 ? "无" : string.Join(", ", traits.Select(id => PersonaCatalog.FindTrait(id)?.Name ?? id)));
             }
-            Line("身体特征", AnatomyNames[anatomy]);
+            Line("身体特征", MainWindow.AnatomyNames[anatomy]);
             Line("怀孕", !pregnancy ? "关闭" : carry && breed ? "可怀孕和使人受孕" : carry ? "可怀孕" : "可使人受孕");
             Line("高潮效果", scene.IntegrationName);
             if (scene.UseCummy) Line("伴侣添加覆盖效果", layered ? "开启" : "关闭");

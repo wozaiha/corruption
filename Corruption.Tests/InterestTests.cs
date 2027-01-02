@@ -22,7 +22,7 @@ public class InterestCatalogTests
     public void TheListsAreTheOnesAgreed()
     {
         Assert.Equal(["求欢中", "自由使用", "先询问", "仅旁观"], InterestCatalog.StatusTags.Select(t => t.Name));
-        Assert.Equal(["", "F", "F+", "M"], InterestCatalog.BodyLabels.Select(InterestCatalog.BodyName));
+        Assert.Equal(["", "女性", "扶她", "男性"], InterestCatalog.BodyLabels.Select(InterestCatalog.BodyName));
         Assert.Equal(2, InterestCatalog.MaxStatusTags);
         Assert.Equal(["一起互动", "我做攻方", "我做受方", "观看对方", "邀请对方观看", "拥抱"], InterestCatalog.Intents.Select(i => i.Name));
     }
@@ -54,8 +54,27 @@ public class InterestTagTests
     {
         Assert.Equal("L1|t|p|dtf,free", new InterestTag(Role.Top, BodyLabel.FemalePlus, ["dtf", "free"]).Format());
         Assert.Equal("L1|-|-|-", InterestTag.Empty.Format());
-        Assert.Equal("F+ · 攻 · 求欢中 · 自由使用", new InterestTag(Role.Top, BodyLabel.FemalePlus, ["dtf", "free"]).Line);
+        Assert.Equal("扶她 · 攻 · 求欢中 · 自由使用", new InterestTag(Role.Top, BodyLabel.FemalePlus, ["dtf", "free"]).Line);
         Assert.Equal("", InterestTag.Empty.Line);
+    }
+
+    [Fact]
+    public void ExtraLabelsKeepTheLegacyFirstLetterAndBothStatusSlots()
+    {
+        var save = new CharacterSave { BodyLabel = BodyLabel.Male, StatusTags = ["dtf", "free"] };
+        Assert.True(InterestBook.SetBody(save, BodyLabel.FemalePlus, true));
+        Assert.True(InterestBook.SetBody(save, BodyLabel.Female, true));
+        Assert.False(InterestBook.SetBody(save, BodyLabel.Female, true));
+        var tag = InterestBook.TagOf(save);
+        Assert.Equal("L1|-|f|dtf,free,alsofplus,alsom", tag.Format());
+        var read = InterestTag.Parse(tag.Format())!.Value;
+        Assert.Equal(tag, read);
+        Assert.Equal("女性/扶她/男性 · 求欢中 · 自由使用", read.Line);
+        Assert.True(InterestBook.SetBody(save, BodyLabel.Female, false));
+        Assert.Equal("L1|-|p|dtf,free,alsom", InterestBook.TagOf(save).Format());
+        Assert.True(InterestBook.SetBody(save, BodyLabel.Male, false));
+        Assert.True(InterestBook.SetBody(save, BodyLabel.FemalePlus, false));
+        Assert.Equal("求欢中 · 自由使用", InterestBook.TagOf(save).Line);
     }
 
     [Theory]
@@ -147,11 +166,13 @@ public class InterestBookTests
     public void TheChoicesAreSavedAndSurviveAReset()
     {
         var save = new CharacterSave { Role = Role.Switch, BodyLabel = BodyLabel.FemalePlus, StatusTags = ["dtf", "ask"], PingsFrom = PingConsent.Bonded };
+        save.MoreBodyLabels.Add(BodyLabel.Male);
         save.MutedPings.Add("Carol C@W");
         save.ResetProgress(EngineRig.T0);
         var back = JsonStore.Deserialize<CharacterSave>(JsonStore.Serialize(save))!;
         Assert.Equal(Role.Switch, back.Role);
         Assert.Equal(BodyLabel.FemalePlus, back.BodyLabel);
+        Assert.Equal("扶她/男性", InterestBook.TagOf(back).BodyText);
         Assert.Equal(["dtf", "ask"], back.StatusTags);
         Assert.Equal(PingConsent.Bonded, back.PingsFrom);
         Assert.Equal(["Carol C@W"], back.MutedPings);
@@ -265,7 +286,7 @@ public class InterestEngineTests
     {
         var r = Rig();
         r.Engine.SetRole(Role.Top);
-        r.Engine.SetBodyLabel(BodyLabel.Male);
+        r.Engine.SetBodyLabel(BodyLabel.Male, true);
         Assert.Null(r.Engine.SetStatusTag("dtf", true));
         r.Run(5);
         Assert.Equal(["L1|-|-|-", "L1|t|m|dtf"], r.Host.InterestTags);
@@ -344,9 +365,9 @@ public class InterestEngineTests
         r.BobBody = BodyTag.Empty with { Flags = Anatomies.Flags(Anatomy.Vagina) };
         r.BobInterest = new InterestTag(Role.Top, BodyLabel.FemalePlus, ["dtf", "newtag", "free"]);
         r.Run(1);
-        Assert.Equal("F+", r.Engine.BodyLabelOf(r.Bob));
-        Assert.Equal("F+ · 攻 · 求欢中 · 自由使用", r.Engine.LabelsOf(r.Bob));
-        Assert.Equal("F+ · 攻 · 求欢中 · 自由使用", r.Engine.PlateOf(r.Bob)!.Value.Interest);
+        Assert.Equal("扶她", r.Engine.BodyLabelOf(r.Bob));
+        Assert.Equal("扶她 · 攻 · 求欢中 · 自由使用", r.Engine.LabelsOf(r.Bob));
+        Assert.Equal("扶她 · 攻 · 求欢中 · 自由使用", r.Engine.PlateOf(r.Bob)!.Value.Interest);
     }
 
     [Fact]
@@ -379,13 +400,13 @@ public class InterestEngineTests
         var r = Rig();
         r.Save.Anatomy = Anatomy.Vagina;
         r.Host.PenisBones = true;
-        r.Engine.SetBodyLabel(BodyLabel.Male);
+        r.Engine.SetBodyLabel(BodyLabel.Male, true);
         r.Engine.SetRole(Role.Switch);
         r.Run(1);
-        Assert.Equal("M", r.Engine.OwnBodyLabel);
-        Assert.Equal("M · 双向", r.Engine.OwnPlate.Interest);
+        Assert.Equal("男性", r.Engine.OwnBodyLabel);
+        Assert.Equal("男性 · 双向", r.Engine.OwnPlate.Interest);
         Assert.Equal("L1|s|m|-", r.Host.InterestTags[^1]);
-        r.Engine.SetBodyLabel(BodyLabel.NotSet);
+        r.Engine.SetBodyLabel(BodyLabel.Male, false);
         r.Run(1);
         Assert.Equal("双向", r.Engine.OwnPlate.Interest);
     }
@@ -471,12 +492,12 @@ public class InterestEngineTests
     public void APingNamingThisCharacterShows()
     {
         var r = Rig();
-        r.BobInterest = new InterestTag(Role.Top, BodyLabel.Male, ["dtf"]);
+        r.BobInterest = InterestTag.Parse("L1|t|f|dtf,alsofplus");
         r.Run(1);
         BobPings(r);
         var ping = r.Engine.Inbox.Showing!;
         Assert.Equal("Bob B 想做你的攻方。", ping.Text);
-        Assert.Equal("M · 攻 · 求欢中", ping.Labels);
+        Assert.Equal("女性/扶她 · 攻 · 求欢中", ping.Labels);
         Assert.False(ping.IsYes);
     }
 
@@ -709,18 +730,18 @@ public class InterestPlateTests
     [Fact]
     public void TheLineJoinsWhatIsThere()
     {
-        Assert.Equal("F+ · 攻 · 求欢中 · 自由使用", new PlateValues(30, 0, Role: "攻", Body: "F+", StatusTags: "求欢中 · 自由使用").Interest);
-        Assert.Equal("M", new PlateValues(30, 0, Body: "M").Interest);
+        Assert.Equal("扶她 · 攻 · 求欢中 · 自由使用", new PlateValues(30, 0, Role: "攻", Body: "扶她", StatusTags: "求欢中 · 自由使用").Interest);
+        Assert.Equal("男性", new PlateValues(30, 0, Body: "男性").Interest);
         Assert.Equal("", new PlateValues(30, 0).Interest);
-        Assert.Equal("F · 先询问", new PlateValues(30, 0, Body: "F", StatusTags: "先询问").Interest);
+        Assert.Equal("女性 · 先询问", new PlateValues(30, 0, Body: "女性", StatusTags: "先询问").Interest);
     }
 
     [Fact]
     public void ThePlateCarriesTheLineWhateverTheArousal()
     {
-        var calm = PlateComposer.Compose(PlateComposer.DefaultTemplate, new PlateValues(30, 0, Role: "攻", Body: "M"));
-        var hot = PlateComposer.Compose(PlateComposer.DefaultTemplate, new PlateValues(30, 90, Role: "攻", Body: "M"));
-        Assert.Equal("M · 攻", calm.Interest);
+        var calm = PlateComposer.Compose(PlateComposer.DefaultTemplate, new PlateValues(30, 0, Role: "攻", Body: "男性"));
+        var hot = PlateComposer.Compose(PlateComposer.DefaultTemplate, new PlateValues(30, 90, Role: "攻", Body: "男性"));
+        Assert.Equal("男性 · 攻", calm.Interest);
         Assert.Equal(calm.Interest, hot.Interest);
         Assert.NotNull(hot.Glow);
         Assert.DoesNotContain("攻", calm.Text);
@@ -729,10 +750,10 @@ public class InterestPlateTests
     [Fact]
     public void TheTokensRenderAndLeaveNoStraySpace()
     {
-        var values = new PlateValues(30, 0, Role: "双向", Body: "F+", StatusTags: "求欢中 · 自由使用");
+        var values = new PlateValues(30, 0, Role: "双向", Body: "扶她", StatusTags: "求欢中 · 自由使用");
         var tier = Zh.Stage(values.Tier);
         Assert.Equal($"{tier} 双向", PlateComposer.Compose("{tier} {role}", values).Text);
-        Assert.Equal("F+ 求欢中 · 自由使用", PlateComposer.Compose("{body} {tags}", values).Text);
+        Assert.Equal("扶她 求欢中 · 自由使用", PlateComposer.Compose("{body} {tags}", values).Text);
         Assert.Equal(tier, PlateComposer.Compose("{tier} {role}", values with { Role = "" }).Text);
         Assert.Equal("", PlateComposer.Compose("{tags}", values with { StatusTags = "" }).Text);
         Assert.Empty(PlateComposer.UnknownTokens("{role} {body} {tags}"));

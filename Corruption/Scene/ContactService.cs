@@ -80,13 +80,13 @@ public sealed class ContactService
         {
             var outgoing = engine.AnimationPartner?.Key == record.Key && !theirs.Fit.Pending
                 ? ContactAim.Choose(ContactAim.Readings(own.Lookup, theirs.Lookup,
-                    ContactAim.Openings(engine.BodyOf(record)?.Anatomy ?? Anatomy.NotSet, engine.Save.Anatomy, own.Lookup)), requireClear: true)
+                    ContactAim.Openings(engine.BodyOf(record)?.Anatomy ?? Anatomy.NotSet, engine.Save.OwnAnatomy, own.Lookup)), requireClear: true)
                 : null;
             Outgoing.Observe(now, outgoing?.Opening);
-            var (contact, readable) = ContactAim.Between(own.Lookup, engine.Save.Anatomy, theirs.Lookup, engine.BodyOf(record)?.Anatomy ?? Anatomy.NotSet, targets, tracker.State.Contact);
+            var (contact, readable) = ContactAim.Between(own.Lookup, engine.Save.OwnAnatomy, theirs.Lookup, engine.BodyOf(record)?.Anatomy ?? Anatomy.NotSet, targets, tracker.State.Contact);
 #if DEBUG
             if (CompareBones)
-                RawContact = active is null ? contact : ContactAim.Between(own.Lookup, engine.Save.Anatomy, theirs.Lookup,
+                RawContact = active is null ? contact : ContactAim.Between(own.Lookup, engine.Save.OwnAnatomy, theirs.Lookup,
                     engine.BodyOf(record)?.Anatomy ?? Anatomy.NotSet).Contact;
 #endif
             tracker.Update(now, contact, readable);

@@ -320,7 +320,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     {
         var p = save.Pregnancy;
         // A plugin forcing creampies on this side tells partners' clients, which decide where a climax lands.
-        var anatomy = Anatomies.Flags(save.Anatomy) | (ForcesCreampies ? BodyFlags.AlwaysInside : 0);
+        var anatomy = Anatomies.Flags(save.OwnAnatomy) | (ForcesCreampies ? BodyFlags.AlwaysInside : 0);
         if (!p.Enabled) return BodyTag.Empty with { Flags = anatomy };
         var flags = anatomy | (p.CanCarry ? BodyFlags.CanCarry : 0) | (p.CanBreed ? BodyFlags.CanBreed : 0)
                     | (p.CanBreed && ItemBook.Virile(save, now) ? BodyFlags.Virile : 0);
@@ -406,7 +406,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         ObserveHeart(now, sample.SlappyHeart ?? sample.Slappy?.Heart, sample.Levels, sample.Coverage, sample.Landings != null);
         var climaxed = ReadTags(now, sample.Visible);
         ReadInterest(now, sample.Visible);
-        LandWaiting(now);
+        if (!SlappyOnly) LandWaiting(now);
         NoticeFatherhood(sample.SelfKey, sample.Visible);
         var bondNews = Bonds.Observe(sample.SelfKey, sample.Visible.Select(v => (v.Player, v.Extra, v.Bonds)));
         foreach (var news in bondNews) host.Notify(news);
@@ -574,6 +574,8 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         UpdateAudience(now, sample, holding);
 
         ObservePartnerEvents(now, sample, partner, climaxed);
+        // A live report takes precedence over a Corr choice expiring on the same sample.
+        if (SlappyOnly) LandWaiting(now);
 
         if (dirty && (now - lastSave).TotalSeconds >= balance.SaveIntervalSeconds)
         {
@@ -1012,7 +1014,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     /// the climax. Pays no layer XP.
     private void LayerSelfAlone(string? picked)
     {
-        var aimed = soloAim ?? SelfAimOrder(save.Anatomy, host.AimSelf(save.Anatomy));
+        var aimed = soloAim ?? SelfAimOrder(save.OwnAnatomy, host.AimSelf(save.OwnAnatomy));
         soloAim = null;
         if (!LayerSelfWhenAlone || selfKey is not { } key || key.IndexOf('@') is not (> 0 and var at)) return;
         var self = new PeerRecord { Name = key[..at], World = key[(at + 1)..] };
@@ -1247,7 +1249,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             OfferCleaning(partner, now);
         else if (partner is not null && stages is not null)
             lickOffer = new LickOffer(partner, now + AftercareRules.OfferFor,
-                Hole: creampies is null ? null : host.InsideOnto(partner, save.Anatomy, BodyOf(partner)?.Anatomy ?? Anatomy.NotSet));
+                Hole: creampies is null ? null : host.InsideOnto(partner, save.OwnAnatomy, BodyOf(partner)?.Anatomy ?? Anatomy.NotSet));
         host.SaveProgress();
         Climaxed?.Invoke();
     }
@@ -1270,7 +1272,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         var holePart = offer.Hole is { } hole ? CreampieAim.PartOf(hole) : null;
         var part = holePart is not null && blocks?.Contains(holePart) != true
             ? holePart
-            : (host.AimOnto(offer.Partner, save.Anatomy) ?? []).FirstOrDefault(p => blocks?.Contains(p) != true) ?? AftercareRules.FallbackPart;
+            : (host.AimOnto(offer.Partner, save.OwnAnatomy) ?? []).FirstOrDefault(p => blocks?.Contains(p) != true) ?? AftercareRules.FallbackPart;
         var outcome = host.SendLick(offer.Partner, part);
         if (outcome == "sent")
         {
@@ -1627,7 +1629,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         }
         if (partner is null)
         {
-            soloAim = SelfAimOrder(save.Anatomy, host.AimSelf(save.Anatomy));
+            soloAim = SelfAimOrder(save.OwnAnatomy, host.AimSelf(save.OwnAnatomy));
             if (!ChooseLanding || !LayerSelfWhenAlone)
             {
                 picker.Reset();
@@ -1640,7 +1642,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
             picker.Skip(now, partner, ownClimaxCount);
             return;
         }
-        var spots = partner is null ? CummyParts.All : LandingSpots.Offered(save.Anatomy, host.HasPenisBones(), BodyOf(partner));
+        var spots = partner is null ? CummyParts.All : LandingSpots.Offered(save.OwnAnatomy, host.HasPenisBones(), BodyOf(partner));
         if (SlappyOnly)
         {
             spots = spots.Where(LandingSpots.IsHole).ToArray();
@@ -1654,7 +1656,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
     private void ExpectLanding(DateTime now, PeerRecord peer)
     {
         var body = BodyOf(peer);
-        var hole = body is not null && creampies is not null ? host.InsideOf(peer, body.Value.Anatomy, save.Anatomy) ?? ForcedHole(body.Value) : null;
+        var hole = body is not null && creampies is not null ? host.InsideOf(peer, body.Value.Anatomy, save.OwnAnatomy) ?? ForcedHole(body.Value) : null;
         var parts = host.AimParts(peer, body?.Anatomy ?? Anatomy.NotSet) is { Count: > 0 } aimed ? aimed : null;
         var count = tags.TryGetValue(peer.Key, out var tag) ? tag.ClimaxCount : 0;
         if (landingWait.Expect(now, peer, count, new Landing(hole, parts, FullBodyDue(now), body)) is { } older) Land(now, older);
@@ -1676,7 +1678,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         var aimed = fallback.Parts ?? Shuffled();
         var (hole, parts) = due.Spot switch
         {
-            { } spot when LandingSpots.IsHole(spot) => (LandingSpots.CanTake(spot, body.Anatomy, save.Anatomy) ? spot : null, aimed),
+            { } spot when LandingSpots.IsHole(spot) => (LandingSpots.CanTake(spot, body.Anatomy, save.OwnAnatomy) ? spot : null, aimed),
             { } spot => (null, [spot, .. aimed.Where(p => p != spot)]),
             _ => (fallback.Hole, aimed),
         };
@@ -1700,6 +1702,7 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         if (SlappyOnly)
         {
             if (!(hole == CreampieAim.Pussy ? TakePussyCreampies : TakeAssCreampies)) return false;
+            lastCreampieFrom[peer.Key] = now;
             RewardCreampie(now, peer, hole, slappyFill.Creampie(now, hole));
             if (slappyFill.Holes.Count >= 2) save.BothWays = 1;
             return true;
@@ -2152,6 +2155,13 @@ public sealed partial class SceneEngine(CharacterSave save, Balance balance, IEn
         if (save.Setup is not { } setup) return;
         setup.ArousalGain = Math.Round(Math.Clamp(gain, ProfileSetup.MinArousalGain, ProfileSetup.MaxArousalGain), 2);
         host.SaveProgress();
+    }
+
+    public void NoteDetectedAnatomy(Anatomy? seen)
+    {
+        if (seen is not { } anatomy || anatomy == Anatomy.NotSet || save.DetectedAnatomy == anatomy) return;
+        save.DetectedAnatomy = anatomy;
+        dirty = true;
     }
 
     /// Settings: what this character has, sent to partners in the body tag.

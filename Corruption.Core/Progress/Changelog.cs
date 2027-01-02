@@ -9,6 +9,12 @@ public static class Changelog
 {
     public static readonly IReadOnlyList<ChangelogEntry> Entries =
     [
+        new("0.4.5.0",
+        [
+            "公开身份标签可多选。身体特征支持自动识别，手动设置优先。",
+            "修复 Slappy 内射漏记和重复结算，经验冷却不再影响成就计数。",
+            "孕腹设置新增骨架兼容性和衣物穿模提示。",
+        ]),
         new("0.4.2.17",
         [
             "羁绊上限增至 5 人。新增名牌偏好和互动邀请，可在设置中调整邀请权限。",

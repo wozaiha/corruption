@@ -29,6 +29,8 @@ internal sealed class BellyRenderer : IDisposable
     internal PeerBellies Peers { get; } = new();
     internal BellyOutfit Outfit { get; } = new();
     internal float Progress => progress;
+    // Null while paused, waiting for a pose or changing outfits.
+    internal bool? Applied { get; private set; }
     private long slappyUntil;
     private bool receiving;
     internal string PulseGate { get; private set; } = "未启用";
@@ -166,6 +168,7 @@ internal sealed class BellyRenderer : IDisposable
         UpdatePulse();
         if (progress <= 0)
         {
+            Applied = null;
             rig.ResetPulse();
             if (Status is "已应用" or "已恢复残留并应用") Status = "孕期进度为零";
             if (Peers.Count == 0 && !Poses.Active && !Newborn.NeedsUpdate) return;
@@ -211,6 +214,7 @@ internal sealed class BellyRenderer : IDisposable
     {
         if (hook != active || busy || failed || (progress <= 0 && !rig.Pending && Peers.Count == 0 && !Poses.Active && !Newborn.Drawn))
             return hook.Original(a,b,c,d);
+        Applied = null;
         if (!Plugin.Framework.IsInFrameworkUpdateThread)
         {
             Status = "非框架线程，跳过";
@@ -233,6 +237,7 @@ internal sealed class BellyRenderer : IDisposable
                     {
                         capture = rig.Apply(player, progress);
                         Status = rig.Result;
+                        if (capture || (rig.Bound && rig.Count == 0)) Applied = capture;
                     }
                     else if (rig.Pending) rig.Restore(player);
                     Peers.Apply();
@@ -261,6 +266,7 @@ internal sealed class BellyRenderer : IDisposable
 
     private void Fail(Exception ex)
     {
+        Applied = null;
         failed = true;
         Status = $"已停用 · {ex.GetType().Name}";
         Plugin.Log.Error(ex, "Bone belly disabled");

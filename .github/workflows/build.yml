@@ -41,7 +41,7 @@ jobs:
           "DALAMUD_HOME=$homeDir" >> $env:GITHUB_ENV
 
       - name: Build plugin
-        run: dotnet build Corruption/Corruption.csproj --configuration Release -p:ZhBuildNumber=${{ github.run_number }} -m:1 --disable-build-servers
+        run: dotnet build Corruption/Corruption.csproj --configuration Release -m:1 --disable-build-servers
 
       - name: Run tests
         run: dotnet run --project Corruption.Tests --configuration Release --disable-build-servers

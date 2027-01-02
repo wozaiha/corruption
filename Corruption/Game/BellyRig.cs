@@ -33,6 +33,8 @@ internal sealed unsafe class BellyRig(int peerIndex = -1, uint peerId = 0)
     internal BellyFit? Fit => dedicated ? Analysis?.Special : lower >= 0 ? Analysis?.Rue : Analysis?.Standard;
     internal BellyTuning Tuning { get; set; } = BellyTuning.Default;
     internal BellyMode Mode { get; set; }
+    internal bool UsesDedicated => dedicated;
+    internal bool UsesLower => lower >= 0;
     internal bool Bound => identity != default;
     internal bool HasBulge { get; private set; }
     internal bool HasHip => hips >= 0;

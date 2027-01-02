@@ -194,7 +194,8 @@ public sealed partial class SceneEngine
         public int Count;
     }
 
-    private readonly Dictionary<string, DateTime> lastCameTaken = new();
+    private readonly Dictionary<string, DateTime> lastCameTaken = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, DateTime> lastCreampieFrom = new(StringComparer.OrdinalIgnoreCase);
 
     private bool RecentCame(Dictionary<string, DateTime> times, string key, DateTime now) =>
         times.TryGetValue(key, out var last) && (now - last).TotalSeconds < balance.SlappyCameRepeatSeconds;
@@ -264,11 +265,6 @@ public sealed partial class SceneEngine
 
         var corr = climaxed.Count > 0 && climaxed.Any(p => p.Key == partner.Key);
         ObserveSurface(now, partner.Key, sample, climaxed);
-        if (pendingShot is { } old && now - old.At > MergeWindow)
-        {
-            if (!old.Resolved) ResolveShot(now, partner, old, null, null);
-            pendingShot = null;
-        }
         int? spot = null;
         if (sample.Cames != null)
             foreach (var report in sample.Cames)
@@ -278,7 +274,23 @@ public sealed partial class SceneEngine
                 else if (report.Spot is >= 0 and <= 2) spot ??= report.Spot;
             }
         if (RecentCame(lastCameTaken, partner.Key, now)) return;
-        if (spot.HasValue) lastCameTaken[partner.Key] = now;
+        if (spot.HasValue)
+        {
+            landingWait.Forget(partner.Key);
+            // A fallback may already have landed. A late duplicate must not restart its window.
+            if (RecentCame(lastCreampieFrom, partner.Key, now))
+            {
+                lastCameTaken[partner.Key] = lastCreampieFrom[partner.Key];
+                pendingShot = null;
+                return;
+            }
+            lastCameTaken[partner.Key] = now;
+        }
+        if (pendingShot is { } old && now - old.At > MergeWindow)
+        {
+            if (!spot.HasValue && !old.Resolved) ResolveShot(now, partner, old, null, null);
+            pendingShot = null;
+        }
         if (spot.HasValue || corr || fill != null || inside.HasValue)
         {
             if (pendingShot == null)
@@ -287,16 +299,17 @@ public sealed partial class SceneEngine
                 partnerClimaxes[partner.Key] = now;
                 CreditPartnerClimax(now, partner);
             }
-            if (pendingShot.Resolved) return;
+            // An outside or ambiguous reflection closes the fallback, not a confirmed IPC landing.
             if (spot.HasValue)
             {
                 ResolveShot(now, partner, pendingShot, null, scene, spot);
                 return;
             }
+            if (pendingShot.Resolved) return;
             if (corr && BodyOf(partner) is { } body && scene?.Incoming?.Count(l => l.Giver.Key == partner.Key) is not > 1)
             {
                 // Freeze the fallback at the time of the tag, before anyone moves.
-                pendingShot.Corr = new(host.InsideOf(partner, body.Anatomy, save.Anatomy) ?? ForcedHole(body), null, false, body);
+                pendingShot.Corr = new(host.InsideOf(partner, body.Anatomy, save.OwnAnatomy) ?? ForcedHole(body), null, false, body);
                 pendingShot.Count = tags[partner.Key].ClimaxCount;
             }
             pendingShot.FillHole ??= fill;
@@ -334,7 +347,6 @@ public sealed partial class SceneEngine
         {
             SlappyEventStatus = $"{partner.Name} · Corr 上报，按落点结算";
             if (landingWait.Expect(shot.At, partner, shot.Count, landing) is { } older) Land(now, older);
-            LandWaiting(now);
             return;
         }
         if (hole == null)
@@ -342,7 +354,9 @@ public sealed partial class SceneEngine
             if (!inside.HasValue) SlappyEventStatus = $"{partner.Name} · Corr 上报，部位或身体信息不明确";
             return;
         }
-        if (!LandingSpots.CanTake(hole, BodyOf(partner)?.Anatomy ?? Anatomy.NotSet, save.Anatomy)
+        // Dps.Live.Came confirms this landing even if the giver's Corr tag disagrees.
+        var giver = spot.HasValue ? Anatomy.Penis : BodyOf(partner)?.Anatomy ?? Anatomy.NotSet;
+        if (!LandingSpots.CanTake(hole, giver, save.OwnAnatomy)
             || !CreampieFor(now, partner, hole, []))
             SlappyEventStatus += " · 部位不允许";
         else if (shot.FillHole != null)

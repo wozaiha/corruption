@@ -531,7 +531,7 @@ public sealed partial class MainWindow
             if (ImGui.SmallButton(scene.Belly.SettingsPreview ? "结束孕腹预览" : "预览足月孕腹"))
                 scene.Belly.SettingsPreview = !scene.Belly.SettingsPreview;
             Theme.NewBadge();
-            if (scene.Belly.SettingsPreview) Theme.MutedWrapped($"仅本地预览 · {scene.Belly.Status} · 离开本页自动结束。");
+            DrawBellyCompatibility();
             Theme.MutedWrapped("默认仅自己可见，随孕期增长，拍照模式暂停。");
             ImGui.PushID("bellySettings");
             var share = settings.ShareBoneBelly;
@@ -553,6 +553,30 @@ public sealed partial class MainWindow
             ImGui.PopID();
         }
         ImGui.PopID();
+    }
+
+    private void DrawBellyCompatibility()
+    {
+        var belly = scene.Belly;
+        if (belly.SettingsPreview)
+            Theme.MutedWrapped(belly.Applied.HasValue ? "仅本地预览，离开本页自动结束。"
+                : $"仅本地预览 · {belly.Status} · 离开本页自动结束。");
+        if (belly.Applied is not { } applied || belly.Outfit.Result is not { } outfit) return;
+        if (!applied)
+        {
+            ImGui.TextColored(Theme.Danger, $"无法应用骨骼孕腹 · {belly.Status}");
+            return;
+        }
+
+        var rig = belly.Rig;
+        if (rig.UsesDedicated || rig.UsesLower)
+            ImGui.TextColored(Theme.Good, rig.UsesLower ? "下腹骨正常" : "专用腹骨正常");
+        else
+            ImGui.TextColored(Theme.Warning, "已使用普通骨架，隆起幅度受限。");
+
+        var risk = rig.UsesLower ? outfit.LowerCoverage.ClothingRisk
+            : outfit.Coverage.ClothingRisk || (!rig.UsesDedicated && outfit.LowerCoverage.ClothingRisk);
+        if (risk) ImGui.TextColored(new Vector4(1f, .55f, .25f, 1f), "当前衣物可能出现穿模。");
     }
 
     private string newbornFilter = "";

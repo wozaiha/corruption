@@ -13,7 +13,6 @@ namespace Corruption.Windows;
 public sealed partial class MainWindow
 {
     private static readonly string[] RoleNames = ["未设置", "攻", "受", "双向"];
-    private static readonly string[] BodyNames = ["未设置", "F", "F+", "M"];
     private static readonly string[] PingConsentNames = ["无人", "羁绊伴侣", "附近的 Corr 玩家"];
 
     private string? statusTagNotice;
@@ -35,9 +34,10 @@ public sealed partial class MainWindow
             ImGui.AlignTextToFramePadding();
             Theme.MutedText("身份");
             ImGui.SameLine(110 * Scale);
-            var body = (int)save.BodyLabel;
-            if (Theme.Choice("interestBody", BodyNames, ref body)) engine.SetBodyLabel((BodyLabel)body);
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip("F+ 表示拥有阴茎的女性身体。");
+            var shown = InterestBook.BodiesOf(save);
+            if (DrawBodyLabels(shown, "interestBody") is { } changed)
+                engine.SetBodyLabel(changed, !shown.Contains(changed));
+            Theme.MutedWrapped("身份可多选，仅用于公开展示，不影响身体判定。全部取消即可隐藏身份。");
 
             ImGui.AlignTextToFramePadding();
             Theme.MutedText("角色偏好");
@@ -68,6 +68,21 @@ public sealed partial class MainWindow
             if (statusTagNotice is { } notice) ImGui.TextColored(Theme.Warning, notice);
             Theme.MutedWrapped($"最多选择 {InterestCatalog.MaxStatusTags} 个状态标签。仅对与你同步的 Corr 玩家可见，不影响收益。");
         });
+    }
+
+    private static BodyLabel? DrawBodyLabels(System.Collections.Generic.List<BodyLabel> shown, string id)
+    {
+        BodyLabel? changed = null;
+        foreach (var label in InterestCatalog.BodyLabels)
+        {
+            if (label == BodyLabel.NotSet) continue;
+            if (label != BodyLabel.Female) ImGui.SameLine();
+            var on = shown.Contains(label);
+            if (ImGui.Checkbox($"{InterestCatalog.BodyName(label)}##{id}{(int)label}", ref on)) changed = label;
+            if (label == BodyLabel.FemalePlus && ImGui.IsItemHovered())
+                ImGui.SetTooltip("扶她对应英文版 F+，表示拥有阴茎的女性身体。");
+        }
+        return changed;
     }
 
     /// A nearby player's labels, and the ping button for one who can be pinged.
@@ -168,9 +183,17 @@ public sealed partial class MainWindow
             ImGui.SameLine();
             ImGui.SetNextItemWidth(100 * Scale);
             if (ImGui.Combo("角色偏好##simulated", ref simulatedRole, RoleNames, RoleNames.Length))
-                scene.DebugInterest = interest with { Role = (Role)simulatedRole };
+                interest = interest with { Role = (Role)simulatedRole };
             ImGui.SameLine();
-            if (ImGui.Button("F+ · 求欢中 · 自由使用##simulated")) scene.DebugInterest = interest with { Body = BodyLabel.FemalePlus, StatusTags = ["dtf", "free"] };
+            if (ImGui.Button("求欢中 · 自由使用##simulated")) interest = interest with { StatusTags = ["dtf", "free"] };
+            var shown = interest.Bodies.ToList();
+            if (DrawBodyLabels(shown, "simulatedBody") is { } changed)
+            {
+                if (!shown.Remove(changed)) shown.Add(changed);
+                shown.Sort();
+                interest = interest with { Body = shown.FirstOrDefault(), MoreBodies = [.. shown.Skip(1)] };
+            }
+            scene.DebugInterest = interest;
         }
         var mine = BondHashes.Of(key);
         if (ImGui.Button("模拟邀请 · 对方做攻方")) scene.DebugPing = new PingTag(mine, ++simulatedPing, "top");

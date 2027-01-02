@@ -31,6 +31,14 @@ public class BellyCoverageTests
         Assert.Equal(expected, fit.Compatible);
     }
 
+    [Theory]
+    [InlineData(0, 0, false)]
+    [InlineData(7, 2, false)]
+    [InlineData(8, 2, true)]
+    [InlineData(9, 2, false)]
+    public void ClothingWarningRequiresEnoughFollowingRegions(int following, int covered, bool expected)
+        => Assert.Equal(expected, new BellyCoverage(following, covered, 0).ClothingRisk);
+
     [Fact]
     public void RigidSkinNeedsOtherSkinToCountAsSplit()
     {

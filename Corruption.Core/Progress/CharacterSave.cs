@@ -62,11 +62,16 @@ public sealed class CharacterSave
 
     /// What this character has, for partners aiming a climax. A choice, not progress, so a reset keeps it.
     public Anatomy Anatomy { get; set; }
+    public Anatomy DetectedAnatomy { get; set; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Anatomy OwnAnatomy => Anatomy == Anatomy.NotSet ? DetectedAnatomy : Anatomy;
 
     /// The role, body label and status tags shown to others, who may ping this character, and whose pings are never shown, as
     /// `Name@World` keys. Choices, not progress, so a reset keeps them.
     public Role Role { get; set; }
     public BodyLabel BodyLabel { get; set; }
+    public List<BodyLabel> MoreBodyLabels { get; set; } = [];
     public List<string> StatusTags { get; set; } = [];
     public PingConsent PingsFrom { get; set; } = PingConsent.Anyone;
     public HashSet<string> MutedPings { get; set; } = new(StringComparer.OrdinalIgnoreCase);

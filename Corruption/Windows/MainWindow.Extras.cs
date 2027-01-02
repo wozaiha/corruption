@@ -411,7 +411,19 @@ public sealed partial class MainWindow
         }
     }
 
-    private static readonly string[] AnatomyNames = ["未设置", "阴茎", "阴道", "两者都有"];
+    internal static readonly string[] AnatomyNames = ["自动识别", "仅男性器官", "仅女性器官", "两者均有"];
+
+    internal static string AnatomyResult(CharacterSave save, Anatomy selected, Anatomy? current)
+    {
+        var seen = current ?? save.DetectedAnatomy;
+        var source = current.HasValue ? "当前模型" : "上次识别";
+        var result = seen == Anatomy.NotSet ? "暂未识别" : $"{source} · {AnatomyNames[(int)seen]}";
+        var use = selected != Anatomy.NotSet ? $"手动指定 · {AnatomyNames[(int)selected]}"
+            : seen == Anatomy.NotSet ? "按骨骼推断" : AnatomyNames[(int)seen];
+        return $"{result}　生效 · {use}";
+    }
+
+    internal const string AnatomyHint = "手动选择优先。自动识别会记住上次结果。搭档按生效值判断高潮起点，两者均有时采用阴茎。公开身份标签单独设置。";
 
     private void DrawCummySettings(SceneEngine engine)
     {
@@ -440,10 +452,11 @@ public sealed partial class MainWindow
             ImGuiHelpers.ScaledDummy(2f);
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted("身体特征");
-            ImGui.SameLine();
+            Theme.NewBadge();
             var anatomy = (int)engine.Save.Anatomy;
             if (Theme.Choice("anatomy", AnatomyNames, ref anatomy)) engine.SetAnatomy((Anatomy)anatomy);
-            Theme.MutedWrapped("高潮时，对方客户端将按此设置确定起点。选择两者时采用阴茎，未设置时根据模型骨骼推断。");
+            Theme.MutedWrapped(AnatomyResult(engine.Save, (Anatomy)anatomy, scene.Worn.Current));
+            Theme.MutedWrapped(AnatomyHint);
         });
     }
 

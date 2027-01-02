@@ -6,8 +6,9 @@ namespace Corruption.Core;
 // Based on GrabbySlappy's BellyBone.BulgeBoneWorn and SkinReading (GPL-3.0, upstream 5db6cf6).
 public readonly record struct BellyCoverage(int Following, int Covered, int Split)
 {
-    public bool Compatible => Following >= 8 && Covered * 4 < Following && Split < 3;
-    public string Reason => Following < 8 ? "跟随腹骨的区域不足" : Covered * 4 >= Following ? "衣物不跟随"
+    public bool ClothingRisk => Following >= 8 && Covered * 4 >= Following;
+    public bool Compatible => Following >= 8 && !ClothingRisk && Split < 3;
+    public string Reason => Following < 8 ? "跟随腹骨的区域不足" : ClothingRisk ? "衣物不跟随"
         : Split >= 3 ? "皮肤接缝可能撕裂" : "可用腹部骨骼";
 }
 

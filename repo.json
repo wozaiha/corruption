@@ -20,7 +20,7 @@
     "IsTestingExclusive": false,
     "DownloadLinkInstall": "https://github.com/wozaiha/corruption/releases/download/zh-cn-0.4.2.17/Corruption.zip",
     "DownloadLinkUpdate": "https://github.com/wozaiha/corruption/releases/download/zh-cn-0.4.2.17/Corruption.zip",
-    "Changelog": "新增手动蓄力、舞台旁观收益、双胞胎、孕期照护和事后护理。优化 Slappy 联动及状态特效。已开启怀孕的玩家请检查「设置 → 怀孕」，互动分娩、产后泌乳及相关 Slappy 特效默认开启。",
+    "Changelog": "公开身份标签可多选。身体特征支持自动识别，手动设置优先。修复 Slappy 内射漏记和重复结算，经验冷却不再影响成就计数。孕腹设置新增骨架兼容性和衣物穿模提示。",
     "LastUpdate": "1798863326"
   }
 ]

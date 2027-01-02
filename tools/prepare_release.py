@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import time
+from xml.etree import ElementTree
 from zipfile import ZipFile
 
 
@@ -17,9 +18,10 @@ def prepare():
         for filename in ("Corruption.dll", "Corruption.Core.dll", "balance.json"):
             archive.getinfo(filename)
     version = plugin["AssemblyVersion"]
+    expected = ElementTree.parse("Corruption/Corruption.csproj").findtext("./PropertyGroup/Version")
     if (plugin["InternalName"] != "Corruption" or not re.fullmatch(r"\d+\.\d+\.\d+\.\d+", version)
-            or version.split(".")[-1] != os.environ["GITHUB_RUN_NUMBER"]):
-        raise ValueError("Unexpected plugin or build number")
+            or version != expected):
+        raise ValueError("Unexpected plugin or project version")
     tag = f"zh-cn-{version}"
     repo = f'https://github.com/{os.environ["GITHUB_REPOSITORY"]}'
     url = f"{repo}/releases/download/{tag}/Corruption.zip"
