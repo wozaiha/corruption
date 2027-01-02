@@ -3,7 +3,7 @@
     "Author": "Rayla Petal",
     "Name": "Corruption",
     "InternalName": "Corruption",
-    "AssemblyVersion": "0.4.2.16",
+    "AssemblyVersion": "0.4.2.17",
     "Description": "仅限成年人使用。由 wozaiha 个人维护的中文版本，原作者为 Rayla Petal。通过选定的 Penumbra 动作或 Slappy DPS 互动积累经验和兴奋度，建立羁绊、解锁称号并使用罪币购买道具。怀孕与外观联动可选，进度保存在本机。\r\n普通双人动作需要双方安装 Corruption、Penumbra、SimpleHeels，并通过 Lightless 等服务同步。Slappy、Cummy、Glamourer、Moodles 和 Intiface Central 为可选联动。",
     "ApplicableVersion": "any",
     "DalamudApiLevel": 15,
@@ -18,9 +18,9 @@
     ],
     "IsHide": false,
     "IsTestingExclusive": false,
-    "DownloadLinkInstall": "https://github.com/wozaiha/corruption/releases/download/zh-cn-0.4.2.16/Corruption.zip",
-    "DownloadLinkUpdate": "https://github.com/wozaiha/corruption/releases/download/zh-cn-0.4.2.16/Corruption.zip",
+    "DownloadLinkInstall": "https://github.com/wozaiha/corruption/releases/download/zh-cn-0.4.2.17/Corruption.zip",
+    "DownloadLinkUpdate": "https://github.com/wozaiha/corruption/releases/download/zh-cn-0.4.2.17/Corruption.zip",
     "Changelog": "新增手动蓄力、舞台旁观收益、双胞胎、孕期照护和事后护理。优化 Slappy 联动及状态特效。已开启怀孕的玩家请检查「设置 → 怀孕」，互动分娩、产后泌乳及相关 Slappy 特效默认开启。",
-    "LastUpdate": "1798768614"
+    "LastUpdate": "1798863326"
   }
 ]
