@@ -79,7 +79,7 @@ public sealed class InterestPopup : Window
             if (ImGui.IsItemHovered()) ImGui.SetTooltip("忽略邀请，不通知对方。");
             ImGui.SameLine();
             if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.VolumeMute, "屏蔽")) engine.MutePing(now);
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Never show their pings。 Undo in Settings.");
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("不再显示此人的邀请。可在设置中解除屏蔽。");
         }
         if (engine.Inbox.Waiting > 0) Theme.MutedText(engine.Inbox.Waiting == 1 ? "还有 1 条邀请" : $"还有 {engine.Inbox.Waiting} 条邀请");
     }

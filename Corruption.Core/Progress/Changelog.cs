@@ -9,6 +9,13 @@ public static class Changelog
 {
     public static readonly IReadOnlyList<ChangelogEntry> Entries =
     [
+        new("0.4.2.17",
+        [
+            "羁绊上限增至 5 人。新增名牌偏好和互动邀请，可在设置中调整邀请权限。",
+            "支持预览足月孕腹，新增 Customize+ 分孕期预设。",
+            "新增 Slappy 主动方奖励、称号和道具。高潮联动可选仅自身释放。",
+            "改善跨区后的 Moodles 状态恢复，双倍剂量使用周身光环。",
+        ]),
         new("0.4.2.16",
         [
             "动作文件夹可自动计入新增模组。新增手动蓄力、多人场景奖励和舞台旁观收益。",

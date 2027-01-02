@@ -21,7 +21,7 @@ public class InterestCatalogTests
     [Fact]
     public void TheListsAreTheOnesAgreed()
     {
-        Assert.Equal(["DTF", "自由使用", "先询问", "仅旁观"], InterestCatalog.StatusTags.Select(t => t.Name));
+        Assert.Equal(["求欢中", "自由使用", "先询问", "仅旁观"], InterestCatalog.StatusTags.Select(t => t.Name));
         Assert.Equal(["", "F", "F+", "M"], InterestCatalog.BodyLabels.Select(InterestCatalog.BodyName));
         Assert.Equal(2, InterestCatalog.MaxStatusTags);
         Assert.Equal(["一起互动", "我做攻方", "我做受方", "观看对方", "邀请对方观看", "拥抱"], InterestCatalog.Intents.Select(i => i.Name));
@@ -54,7 +54,7 @@ public class InterestTagTests
     {
         Assert.Equal("L1|t|p|dtf,free", new InterestTag(Role.Top, BodyLabel.FemalePlus, ["dtf", "free"]).Format());
         Assert.Equal("L1|-|-|-", InterestTag.Empty.Format());
-        Assert.Equal("F+ · 攻 · DTF · 自由使用", new InterestTag(Role.Top, BodyLabel.FemalePlus, ["dtf", "free"]).Line);
+        Assert.Equal("F+ · 攻 · 求欢中 · 自由使用", new InterestTag(Role.Top, BodyLabel.FemalePlus, ["dtf", "free"]).Line);
         Assert.Equal("", InterestTag.Empty.Line);
     }
 
@@ -86,7 +86,7 @@ public class InterestTagTests
         var tag = InterestTag.Parse("L1|b|-|newtag,dtf")!.Value;
         Assert.Equal(["newtag", "dtf"], tag.StatusTags);
         Assert.Equal(["dtf"], tag.KnownStatusTags.Select(t => t.Id));
-        Assert.Equal("DTF", tag.StatusText);
+        Assert.Equal("求欢中", tag.StatusText);
     }
 
     [Fact]
@@ -345,8 +345,8 @@ public class InterestEngineTests
         r.BobInterest = new InterestTag(Role.Top, BodyLabel.FemalePlus, ["dtf", "newtag", "free"]);
         r.Run(1);
         Assert.Equal("F+", r.Engine.BodyLabelOf(r.Bob));
-        Assert.Equal("F+ · 攻 · DTF · 自由使用", r.Engine.LabelsOf(r.Bob));
-        Assert.Equal("F+ · 攻 · DTF · 自由使用", r.Engine.PlateOf(r.Bob)!.Value.Interest);
+        Assert.Equal("F+ · 攻 · 求欢中 · 自由使用", r.Engine.LabelsOf(r.Bob));
+        Assert.Equal("F+ · 攻 · 求欢中 · 自由使用", r.Engine.PlateOf(r.Bob)!.Value.Interest);
     }
 
     [Fact]
@@ -476,7 +476,7 @@ public class InterestEngineTests
         BobPings(r);
         var ping = r.Engine.Inbox.Showing!;
         Assert.Equal("Bob B 想做你的攻方。", ping.Text);
-        Assert.Equal("M · 攻 · DTF", ping.Labels);
+        Assert.Equal("M · 攻 · 求欢中", ping.Labels);
         Assert.False(ping.IsYes);
     }
 
@@ -709,7 +709,7 @@ public class InterestPlateTests
     [Fact]
     public void TheLineJoinsWhatIsThere()
     {
-        Assert.Equal("F+ · 攻 · DTF · 自由使用", new PlateValues(30, 0, Role: "攻", Body: "F+", StatusTags: "DTF · 自由使用").Interest);
+        Assert.Equal("F+ · 攻 · 求欢中 · 自由使用", new PlateValues(30, 0, Role: "攻", Body: "F+", StatusTags: "求欢中 · 自由使用").Interest);
         Assert.Equal("M", new PlateValues(30, 0, Body: "M").Interest);
         Assert.Equal("", new PlateValues(30, 0).Interest);
         Assert.Equal("F · 先询问", new PlateValues(30, 0, Body: "F", StatusTags: "先询问").Interest);
@@ -729,10 +729,10 @@ public class InterestPlateTests
     [Fact]
     public void TheTokensRenderAndLeaveNoStraySpace()
     {
-        var values = new PlateValues(30, 0, Role: "双向", Body: "F+", StatusTags: "DTF · 自由使用");
+        var values = new PlateValues(30, 0, Role: "双向", Body: "F+", StatusTags: "求欢中 · 自由使用");
         var tier = Zh.Stage(values.Tier);
         Assert.Equal($"{tier} 双向", PlateComposer.Compose("{tier} {role}", values).Text);
-        Assert.Equal("F+ DTF · 自由使用", PlateComposer.Compose("{body} {tags}", values).Text);
+        Assert.Equal("F+ 求欢中 · 自由使用", PlateComposer.Compose("{body} {tags}", values).Text);
         Assert.Equal(tier, PlateComposer.Compose("{tier} {role}", values with { Role = "" }).Text);
         Assert.Equal("", PlateComposer.Compose("{tags}", values with { StatusTags = "" }).Text);
         Assert.Empty(PlateComposer.UnknownTokens("{role} {body} {tags}"));

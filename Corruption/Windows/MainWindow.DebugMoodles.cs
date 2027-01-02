@@ -27,6 +27,7 @@ public sealed partial class MainWindow
         "mji_mark03h" => "上浮爱心",
         "dk07ht_wat0c" => "水花",
         "dk05ht_glnt0t" => "闪光",
+        "crabi_dbfr0c" => "周身光环",
         "dk05ht_slet0t" => "不应期波纹",
         "dk05th_stdn0t" => "通用减益",
         "itm_skhana0f" => "樱花瓣",
@@ -80,6 +81,18 @@ public sealed partial class MainWindow
 
     private static readonly VfxGroup[] VfxGroups =
     [
+        new(MoodleKind.StudsDraught, 1, [
+            ("dk05th_stup0t", "通用增益"),
+            ("crrac_dbfr0c", "周身短闪 · 检查移动跟随和亮度")]),
+        new(MoodleKind.SecondWind, 1, [
+            ("ev_cure_hit0f", "治疗光环"),
+            ("dk07ht_win0c", "头部风效 · 留意是否遮脸")]),
+        new(MoodleKind.DoubleDose, 1, [
+            ("dk05ht_glnt0t", "闪光"),
+            ("crabi_dbfr0c", "周身光环 · 检查范围和拖影")]),
+        new(MoodleKind.RutTonic, 1, [
+            ("mji_mark03h", "上浮爱心"),
+            ("gna_sympath0f", "头部光效 · 检查转头跟随和收尾")]),
         new(MoodleKind.Aching, 1, [
             ("ev_chest_light0f", "胸口闪光 · 留意末段拖影和亮度"),
             ("cft_mseed1f", "胸前短闪 · 检查是否偏低")]),

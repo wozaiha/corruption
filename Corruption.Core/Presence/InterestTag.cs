@@ -27,7 +27,7 @@ public static class InterestCatalog
 
     public static readonly IReadOnlyList<StatusTagDef> StatusTags =
     [
-        new("dtf", "DTF", "想找人互动。"),
+        new("dtf", "求欢中", "正在寻找愿意一起互动的搭档。"),
         new("free", "自由使用", "欢迎主动邀请。"),
         new("ask", "先询问", "互动前请先询问。"),
         new("watch", "仅旁观", "只想在旁边看看。"),

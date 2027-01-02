@@ -170,7 +170,7 @@ public sealed partial class MainWindow
             if (ImGui.Combo("角色偏好##simulated", ref simulatedRole, RoleNames, RoleNames.Length))
                 scene.DebugInterest = interest with { Role = (Role)simulatedRole };
             ImGui.SameLine();
-            if (ImGui.Button("F+, DTF + 自由使用##simulated")) scene.DebugInterest = interest with { Body = BodyLabel.FemalePlus, StatusTags = ["dtf", "free"] };
+            if (ImGui.Button("F+ · 求欢中 · 自由使用##simulated")) scene.DebugInterest = interest with { Body = BodyLabel.FemalePlus, StatusTags = ["dtf", "free"] };
         }
         var mine = BondHashes.Of(key);
         if (ImGui.Button("模拟邀请 · 对方做攻方")) scene.DebugPing = new PingTag(mine, ++simulatedPing, "top");

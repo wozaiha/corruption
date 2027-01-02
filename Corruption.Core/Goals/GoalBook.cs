@@ -263,11 +263,11 @@ public static class GoalCatalog
 
         // Through Cummy's plugin API 6.
         // Through Slappy & Grabby 0.2.83, which says when this character came inside a partner.
-        new("deep_deposit", "深入其中", "内射搭档 25 次", 750, 25, s => Stat(s, GoalKind.CreampiesGiven)),
-        new("deep_deposit_2", "深入其中 II", "内射搭档 100 次", 1500, 100, s => Stat(s, GoalKind.CreampiesGiven), Series: "deep_deposit"),
-        new("deep_deposit_3", "深入其中 III", "内射搭档 250 次", 2500, 250, s => Stat(s, GoalKind.CreampiesGiven), Series: "deep_deposit"),
+        new("deep_deposit", "倾囊相授", "内射搭档 25 次", 750, 25, s => Stat(s, GoalKind.CreampiesGiven)),
+        new("deep_deposit_2", "倾囊相授 II", "内射搭档 100 次", 1500, 100, s => Stat(s, GoalKind.CreampiesGiven), Series: "deep_deposit"),
+        new("deep_deposit_3", "倾囊相授 III", "内射搭档 250 次", 2500, 250, s => Stat(s, GoalKind.CreampiesGiven), Series: "deep_deposit"),
         new("sower", "播种者", "内射 5 名不同搭档", 750, 5, s => s.CreampieGivenPartners.Count),
-        new("two_for_two", "双管齐下", "30 分钟内分别内射同一搭档的前穴和后穴", 500, 1, s => s.GivenBothWays),
+        new("two_for_two", "前后兼顾", "30 分钟内分别内射同一搭档的前穴和后穴", 500, 1, s => s.GivenBothWays),
         new("topped_up", "满上", "10 分钟内再次内射同一搭档的同一部位", 300, 1, s => s.GivenRefreshes),
         new("filled", "满溢", "被内射 25 次", 750, 25, s => Stat(s, GoalKind.Creampies)),
         new("both_ways", "双管齐下", "阴道和肛门同时滴漏", 500, 1, s => s.BothWays),

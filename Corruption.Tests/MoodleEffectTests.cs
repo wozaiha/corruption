@@ -16,6 +16,7 @@ public class MoodleEffectTests
     [Theory]
     [InlineData(MoodleKind.Lactating, MoodlesPlan.MilkLactating, "dk05ht_tel0h")]
     [InlineData(MoodleKind.Lactating, MoodlesPlan.MilkFull, "cft_mseed1f")]
+    [InlineData(MoodleKind.DoubleDose, 1, "crabi_dbfr0c")]
     [InlineData(MoodleKind.OnStage, 1, "cbbm_idle_sp_1c0m")]
     [InlineData(MoodleKind.Settled, 1, "ev_cure_hit0f")]
     [InlineData(MoodleKind.Charged, 1, "classchng_sp1t")]

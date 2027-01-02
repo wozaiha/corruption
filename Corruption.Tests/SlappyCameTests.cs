@@ -62,6 +62,29 @@ public class SlappyCameTests
         Assert.Equal(quiet.Save.Arousal, r.Save.Arousal);
     }
 
+    [Theory]
+    [InlineData("deep_deposit", "balls_deep")]
+    [InlineData("two_for_two", "both_ways")]
+    public void GiverTitlesAreDistinctFromExistingTitles(string giver, string existing)
+        => Assert.NotEqual(TitleCatalog.Find(existing)!.Name, TitleCatalog.Find(giver)!.Name);
+
+    [Fact]
+    public void GiverBonusesStackOncePerReport()
+    {
+        var r = Giving();
+        var quiet = Giving();
+        r.Save.Titles.Unlocked.Add("deep_deposit_3");
+        r.Save.Titles.Equipped = "deep_deposit_3";
+        r.Save.Effects[ItemIds.StudsDraught] = new ActiveEffect { UntilUtc = r.Now.AddHours(1) };
+        r.Save.Effects[ItemIds.DoubleDose] = new ActiveEffect { UsesLeft = 2 };
+        Came(r, Carol);
+        Came(r, Carol);
+        Run(quiet, 2);
+        Assert.Equal(175, GivenXp(r) - GivenXp(quiet), 3);
+        Assert.Equal(2, Given(r));
+        Assert.Equal(1, r.Save.Effects[ItemIds.DoubleDose].UsesLeft);
+    }
+
     [Fact]
     public void StudsDraughtDoublesIt()
     {

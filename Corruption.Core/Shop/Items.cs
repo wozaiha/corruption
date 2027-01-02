@@ -99,9 +99,9 @@ public static class ItemCatalog
         new(ItemIds.DoNotDisturb, "请勿打扰门牌", 75, ItemKind.Instant, ItemRole.Anyone, "今日单人时长增加 20 分钟"),
         new(ItemIds.VanityMirror, "梳妆镜", 65, ItemKind.Timed, ItemRole.Anyone, "单人场景额外计入 1 位旁观者", Minutes(60)),
         new(ItemIds.StudsDraught, "雄风药剂", 75, ItemKind.Timed, ItemRole.Anyone, "主动内射经验 ×2", Minutes(60)),
-        new(ItemIds.SecondWind, "重振旗鼓", 90, ItemKind.Counted, ItemRole.Anyone, "内射搭档时结束自身不应期", Uses: 2),
-        new(ItemIds.DoubleDose, "双倍剂量", 90, ItemKind.Counted, ItemRole.Anyone, "主动内射的次数和经验按双倍计算", Uses: 2),
-        new(ItemIds.RutTonic, "发情补剂", 65, ItemKind.Timed, ItemRole.Anyone, "内射搭档时兴奋度 +15", Minutes(30)),
+        new(ItemIds.SecondWind, "重振旗鼓", 90, ItemKind.Counted, ItemRole.Anyone, "主动内射时结束自身不应期，仅在不应期内消耗次数", Uses: 2),
+        new(ItemIds.DoubleDose, "双倍剂量", 90, ItemKind.Counted, ItemRole.Anyone, "主动内射计作两次，经验翻倍", Uses: 2),
+        new(ItemIds.RutTonic, "发情补剂", 65, ItemKind.Timed, ItemRole.Anyone, "主动内射时兴奋度 +15", Minutes(30)),
         new(ItemIds.AfterglowCandle, "余韵蜡烛", 90, ItemKind.Counted, ItemRole.Anyone, "接下来单人高潮可获得全额经验", Uses: 2),
     ];
 
