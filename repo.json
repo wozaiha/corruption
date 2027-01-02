@@ -3,7 +3,7 @@
     "Author": "Rayla Petal",
     "Name": "Corruption",
     "InternalName": "Corruption",
-    "AssemblyVersion": "0.4.2.17",
+    "AssemblyVersion": "0.4.5.0",
     "Description": "仅限成年人使用。由 wozaiha 个人维护的中文版本，原作者为 Rayla Petal。通过选定的 Penumbra 动作或 Slappy DPS 互动积累经验和兴奋度，建立羁绊、解锁称号并使用罪币购买道具。怀孕与外观联动可选，进度保存在本机。\r\n普通双人动作需要双方安装 Corruption、Penumbra、SimpleHeels，并通过 Lightless 等服务同步。Slappy、Cummy、Glamourer、Moodles 和 Intiface Central 为可选联动。",
     "ApplicableVersion": "any",
     "DalamudApiLevel": 15,
@@ -18,9 +18,9 @@
     ],
     "IsHide": false,
     "IsTestingExclusive": false,
-    "DownloadLinkInstall": "https://github.com/wozaiha/corruption/releases/download/zh-cn-0.4.2.17/Corruption.zip",
-    "DownloadLinkUpdate": "https://github.com/wozaiha/corruption/releases/download/zh-cn-0.4.2.17/Corruption.zip",
+    "DownloadLinkInstall": "https://github.com/wozaiha/corruption/releases/download/zh-cn-0.4.5.0/Corruption.zip",
+    "DownloadLinkUpdate": "https://github.com/wozaiha/corruption/releases/download/zh-cn-0.4.5.0/Corruption.zip",
     "Changelog": "公开身份标签可多选。身体特征支持自动识别，手动设置优先。修复 Slappy 内射漏记和重复结算，经验冷却不再影响成就计数。孕腹设置新增骨架兼容性和衣物穿模提示。",
-    "LastUpdate": "1798863326"
+    "LastUpdate": "1798872097"
   }
 ]
